@@ -42,7 +42,7 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& aud
 
     corpusBar.onSettings = [this] {
         settingsLauncher.show(corpusBar, [this] {
-            std::unique_ptr<ArsNovaUI::SettingsMenu> content = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *interfaceSettings, *scaledView, colourPresets, undoManager);
+            std::unique_ptr<ArsNovaUI::SettingsMenu> content = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView, colourPresets, undoManager);
 
             const juce::Point<int> size = content->narrowestSize();
 
