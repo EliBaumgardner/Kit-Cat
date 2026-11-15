@@ -33,10 +33,12 @@ class SlicePlayer
 public:
     struct Command;
 
-    void prepare      (double sampleRate);
-    void push         (Command command);
-    void triggerGrain (int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample);
-    void render       (juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus);
+    void prepare         (double sampleRate);
+    void push            (Command command);
+    void checkGeneration (const CorpusAnalysis::Result* corpus);
+    void triggerGrain    (int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample);
+    void triggerSlice    (int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample = 0);
+    void render          (juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus);
 
     enum class CommandKind
     {

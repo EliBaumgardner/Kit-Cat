@@ -30,6 +30,11 @@ KitCatAudioProcessor::KitCatAudioProcessor()
     settings.setProperty(StateIdentifiers::PitchWeight, pitchWeight.load(), nullptr);
     settings.setProperty(StateIdentifiers::CandidateCount, candidateCount.load(), nullptr);
     settings.setProperty(StateIdentifiers::RepetitionPenalty, repetitionPenalty.load(), nullptr);
+    settings.setProperty(StateIdentifiers::MidiMappings, juce::String(), nullptr);
+
+    for (auto& mapping : midiMappings) {
+        mapping.store(-1, std::memory_order_relaxed);
+    }
 }
 
 void KitCatAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -52,6 +57,27 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     juce::ScopedNoDenormals noDenormals;
 
     CorpusPublisher::BlockScope block { corpusPublisher };
+
+    slicePlayer.checkGeneration(block.corpus);
+
+    for (const auto metadata : midiMessages) {
+        const auto message = metadata.getMessage();
+
+        if (message.isNoteOn()) {
+            const int noteNumber = message.getNoteNumber();
+            const float velocity = message.getFloatVelocity();
+            const int sliceIndex = midiMappings[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
+
+            if (sliceIndex >= 0 && block.corpus != nullptr) {
+                slicePlayer.triggerSlice(sliceIndex, velocity, *block.corpus, metadata.samplePosition);
+                audioUIBridge.pushFlash(sliceIndex);
+            }
+
+            audioUIBridge.pushMidiNote(noteNumber, velocity, true);
+        } else if (message.isNoteOff()) {
+            audioUIBridge.pushMidiNote(message.getNoteNumber(), 0.0f, false);
+        }
+    }
 
     const int numSamples    = buffer.getNumSamples();
     const int inputChannels = getTotalNumInputChannels();
@@ -243,6 +269,96 @@ void KitCatAudioProcessor::valueTreePropertyChanged(juce::ValueTree& tree, const
 
     if (property == StateIdentifiers::RepetitionPenalty) {
         repetitionPenalty.store(static_cast<double>(tree[property]));
+    }
+
+    if (property == StateIdentifiers::MidiMappings) {
+        deserializeMappings(tree[property].toString());
+    }
+}
+
+void KitCatAudioProcessor::setNoteMapping(int noteNumber, int sliceIndex, juce::UndoManager* undo)
+{
+    if (noteNumber < 0 || noteNumber >= 128) {
+        return;
+    }
+
+    midiMappings[static_cast<size_t>(noteNumber)].store(sliceIndex, std::memory_order_relaxed);
+    settings.setProperty(StateIdentifiers::MidiMappings, serializeMappings(), undo);
+}
+
+int KitCatAudioProcessor::getNoteMapping(int noteNumber) const
+{
+    if (noteNumber < 0 || noteNumber >= 128) {
+        return -1;
+    }
+
+    return midiMappings[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
+}
+
+void KitCatAudioProcessor::clearNoteMapping(int noteNumber, juce::UndoManager* undo)
+{
+    if (noteNumber < 0 || noteNumber >= 128) {
+        return;
+    }
+
+    midiMappings[static_cast<size_t>(noteNumber)].store(-1, std::memory_order_relaxed);
+    settings.setProperty(StateIdentifiers::MidiMappings, serializeMappings(), undo);
+}
+
+void KitCatAudioProcessor::clearSliceMappings(int sliceIndex, juce::UndoManager* undo)
+{
+    for (size_t note = 0; note < midiMappings.size(); ++note) {
+        if (midiMappings[note].load(std::memory_order_relaxed) == sliceIndex) {
+            midiMappings[note].store(-1, std::memory_order_relaxed);
+        }
+    }
+
+    settings.setProperty(StateIdentifiers::MidiMappings, serializeMappings(), undo);
+}
+
+void KitCatAudioProcessor::clearAllMappings(juce::UndoManager* undo)
+{
+    for (auto& mapping : midiMappings) {
+        mapping.store(-1, std::memory_order_relaxed);
+    }
+
+    settings.setProperty(StateIdentifiers::MidiMappings, juce::String(), undo);
+}
+
+juce::String KitCatAudioProcessor::serializeMappings() const
+{
+    juce::StringArray pairs;
+
+    for (int note = 0; note < 128; ++note) {
+        const int slice = midiMappings[static_cast<size_t>(note)].load(std::memory_order_relaxed);
+
+        if (slice >= 0) {
+            pairs.add(juce::String(note) + ":" + juce::String(slice));
+        }
+    }
+
+    return pairs.joinIntoString(",");
+}
+
+void KitCatAudioProcessor::deserializeMappings(const juce::String& text)
+{
+    for (auto& mapping : midiMappings) {
+        mapping.store(-1, std::memory_order_relaxed);
+    }
+
+    const juce::StringArray pairs = juce::StringArray::fromTokens(text, ",", "");
+
+    for (const auto& pair : pairs) {
+        const int colonPos = pair.indexOfChar(':');
+
+        if (colonPos > 0) {
+            const int note  = pair.substring(0, colonPos).getIntValue();
+            const int slice = pair.substring(colonPos + 1).getIntValue();
+
+            if (note >= 0 && note < 128 && slice >= 0) {
+                midiMappings[static_cast<size_t>(note)].store(slice, std::memory_order_relaxed);
+            }
+        }
     }
 }
 

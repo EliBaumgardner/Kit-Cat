@@ -7,6 +7,7 @@
 #include "Plugin/CorpusLoader.h"
 #include "UI/CorpusBar.h"
 #include "UI/ParameterPanel.h"
+#include "UI/KeyboardBar.h"
 
 #include <ArsNovaUI/PopupWindow.h>
 #include <ArsNovaUI/ScaledView.h>
@@ -32,7 +33,10 @@
 
 class KitCatAudioProcessor;
 
-class KitCatAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::ChangeListener, private juce::Timer
+class KitCatAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                   private juce::ChangeListener,
+                                   private juce::Timer,
+                                   private juce::ValueTree::Listener
 {
 public:
     explicit KitCatAudioProcessorEditor(KitCatAudioProcessor& audioProcessor);
@@ -46,8 +50,17 @@ private:
     void chooseAnalysisToSave ();
     void chooseAnalysisToLoad ();
 
-    void changeListenerCallback (juce::ChangeBroadcaster* source) override;
-    void timerCallback          () override;
+    void handleSliceSelected        (int sliceIndex);
+    void handleKeyClicked           (int noteNumber);
+    void handleUnmapClicked         ();
+    void handleClearAllClicked      ();
+    void syncMidiMappingsToKeyboard ();
+
+    void changeListenerCallback   (juce::ChangeBroadcaster* source) override;
+    void timerCallback            () override;
+    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+
+    KitCatAudioProcessor& audioProcessor;
 
     AudioUIBridge&     audioUIBridge;
     CorpusPublisher&   corpusPublisher;
@@ -74,6 +87,8 @@ private:
     ParameterPanel parameterPanel;
 
     CorpusMap corpusMap;
+
+    KeyboardBar keyboardBar;
 
     int panelWidth = ParameterPanel::defaultWidth;
 

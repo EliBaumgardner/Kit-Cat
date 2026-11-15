@@ -62,20 +62,21 @@ void SlicePlayer::triggerGrain(int sliceIndex, float gain, const CorpusAnalysis:
                       .targetGain  = gain };
 }
 
-void SlicePlayer::render(juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus)
+void SlicePlayer::checkGeneration(const CorpusAnalysis::Result* corpus)
 {
-    std::uint64_t generation = 0;
-
-    fadeSamples = fadeSeconds.load() * hostSampleRate;
-
-    if (corpus != nullptr) {
-        generation = corpus->generation;
-    }
+    const std::uint64_t generation = (corpus != nullptr) ? corpus->generation : 0;
 
     if (generation != playingGeneration) {
         slots.fill({});
         playingGeneration = generation;
     }
+}
+
+void SlicePlayer::render(juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus)
+{
+    checkGeneration(corpus);
+
+    fadeSamples = fadeSeconds.load() * hostSampleRate;
 
     takeCommands(corpus);
 
@@ -111,6 +112,15 @@ void SlicePlayer::takeCommands(const CorpusAnalysis::Result* corpus)
 
 void SlicePlayer::startSlice(int sliceIndex, const CorpusAnalysis::Result& corpus)
 {
+    triggerSlice(sliceIndex, 1.0f, corpus, 0);
+}
+
+void SlicePlayer::triggerSlice(int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample)
+{
+    if (sliceIndex < 0 || sliceIndex >= static_cast<int>(corpus.slices.size())) {
+        return;
+    }
+
     const CorpusAnalysis::Slice& slice = corpus.slices[static_cast<size_t>(sliceIndex)];
 
     const double fileEnd       = static_cast<double>(corpus.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
@@ -137,8 +147,10 @@ void SlicePlayer::startSlice(int sliceIndex, const CorpusAnalysis::Result& corpu
     slots[chosen] = { .state       = SlotState::Playing,
                       .kind        = SlotKind::Slice,
                       .fileIndex   = slice.fileIndex,
+                      .startDelay  = startSample,
                       .position    = static_cast<double>(slice.sound.startSample),
-                      .endPosition = endPosition };
+                      .endPosition = endPosition,
+                      .targetGain  = gain };
 }
 
 void SlicePlayer::renderSlot(Slot& slot, juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result& corpus) const
@@ -180,7 +192,7 @@ void SlicePlayer::renderSlot(Slot& slot, juce::AudioBuffer<float>& buffer, const
             const float attack  = static_cast<float>(std::min(1.0, slot.elapsedSamples / fadeSamples));
             const float release = static_cast<float>(std::clamp((slot.endPosition - slot.position) / (fadeSamples * speed), 0.0, 1.0));
 
-            value = interpolated * attack * release * slot.fadeGain;
+            value = interpolated * attack * release * slot.fadeGain * slot.targetGain;
         }
 
         for (int channel = 0; channel < channelCount; ++channel) {

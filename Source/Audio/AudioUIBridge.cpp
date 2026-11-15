@@ -9,3 +9,8 @@ void AudioUIBridge::pushFlash(int sliceIndex)
 {
     flashFifo.push({ sliceIndex });
 }
+
+void AudioUIBridge::pushMidiNote(int noteNumber, float velocity, bool isNoteOn)
+{
+    midiFifo.push({ noteNumber, velocity, isNoteOn });
+}

@@ -54,6 +54,11 @@ public:
     std::shared_ptr<const CorpusAnalysis::Result> corpus;
 
     std::function<void(int sliceIndex)> onSlicePicked;
+    std::function<void(int sliceIndex)> onSliceSelected;
+
+    juce::Colour getSliceColour   (int sliceIndex) const;
+    void         setSelectedSlice (int sliceIndex);
+    int          getSelectedSlice () const { return selectedSlice; }
 
     MapState state = MapState::Playable;
 
@@ -86,6 +91,7 @@ private:
 
     juce::AffineTransform viewTransform;
 
-    int hoveredSlice = -1;
-    int playedSlice  = -1;
+    int hoveredSlice  = -1;
+    int playedSlice   = -1;
+    int selectedSlice = -1;
 };

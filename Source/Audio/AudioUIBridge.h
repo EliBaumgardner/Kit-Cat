@@ -84,9 +84,18 @@ public:
         int sliceIndex = -1;
     };
 
-    void pushPuck  (juce::Point<float> position, float rms, bool active);
-    void pushFlash (int sliceIndex);
+    struct MidiNoteEvent
+    {
+        int   noteNumber = 0;
+        float velocity   = 0.0f;
+        bool  isNoteOn   = false;
+    };
 
-    CommandFifo<LivePuck, 64>   puckFifo;
-    CommandFifo<SliceFlash, 64> flashFifo;
+    void pushPuck     (juce::Point<float> position, float rms, bool active);
+    void pushFlash    (int sliceIndex);
+    void pushMidiNote (int noteNumber, float velocity, bool isNoteOn);
+
+    CommandFifo<LivePuck, 64>      puckFifo;
+    CommandFifo<SliceFlash, 64>    flashFifo;
+    CommandFifo<MidiNoteEvent, 64> midiFifo;
 };

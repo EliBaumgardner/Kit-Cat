@@ -32,4 +32,5 @@ public:
     static const juce::Identifier PitchWeight;
     static const juce::Identifier CandidateCount;
     static const juce::Identifier RepetitionPenalty;
+    static const juce::Identifier MidiMappings;
 };

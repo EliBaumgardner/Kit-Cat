@@ -78,6 +78,17 @@ public:
 
     AudioUIBridge audioUIBridge;
 
+    void setNoteMapping     (int noteNumber, int sliceIndex, juce::UndoManager* undo = nullptr);
+    int  getNoteMapping     (int noteNumber) const;
+    void clearNoteMapping   (int noteNumber, juce::UndoManager* undo = nullptr);
+    void clearSliceMappings (int sliceIndex, juce::UndoManager* undo = nullptr);
+    void clearAllMappings   (juce::UndoManager* undo = nullptr);
+
+    juce::String serializeMappings () const;
+    void deserializeMappings (const juce::String& text);
+
+    std::array<std::atomic<int>, 128> midiMappings;
+
     std::atomic<bool>   liveMatchingEnabled { false };
     std::atomic<float>  inputGateThresholdDb { -40.0f };
     std::atomic<double> pitchWeight { 0.5 };

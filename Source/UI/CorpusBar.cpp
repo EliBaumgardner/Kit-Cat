@@ -31,6 +31,7 @@ void CorpusBar::resized()
 
     const int paneWidth     = filePane.idealWidth(bounds.getHeight());
     const int settingsWidth = settingsPane.idealWidth(bounds.getHeight());
+    const int analysisWidth = panelWidth - (getWidth() - bounds.getRight()) - settingsWidth - contentSpacing;
 
     statusLabel.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight));
     statusLabel.setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
@@ -39,7 +40,7 @@ void CorpusBar::resized()
     bounds.removeFromLeft(contentSpacing);
     settingsPane.setBounds(bounds.removeFromRight(settingsWidth));
     bounds.removeFromRight(contentSpacing);
-    analysisPane.setBounds(bounds.removeFromRight(analysisPaneWidth));
+    analysisPane.setBounds(bounds.removeFromRight(analysisWidth));
     bounds.removeFromRight(contentSpacing);
     statusLabel.setBounds(bounds);
 }

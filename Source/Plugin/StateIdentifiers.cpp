@@ -22,3 +22,4 @@ const juce::Identifier StateIdentifiers::InputGateThreshold { "InputGateThreshol
 const juce::Identifier StateIdentifiers::PitchWeight { "PitchWeight" };
 const juce::Identifier StateIdentifiers::CandidateCount { "CandidateCount" };
 const juce::Identifier StateIdentifiers::RepetitionPenalty { "RepetitionPenalty" };
+const juce::Identifier StateIdentifiers::MidiMappings { "MidiMappings" };

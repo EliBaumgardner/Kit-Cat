@@ -20,7 +20,8 @@
     valueTreePropertyChanged, so every control shows an undo or a restored state. Analysis settings
     take effect at the next analysis, the others at once through KitCatAudioProcessor's atomics.
     resizer, on the left edge, reports drags to KitCatAudioProcessorEditor, which keeps the width
-    between minimumWidth and maximumWidth.
+    between minimumWidth and maximumWidth. When the sections are taller than the panel, the mouse
+    wheel or trackpad scrolls them by scrollOffset, kept within contentHeight.
 */
 
 class ParameterPanel : public ArsNovaUI::Bar, private juce::ValueTree::Listener
@@ -32,15 +33,17 @@ public:
 
     ArsNovaUI::PanelResizer resizer;
 
-    static constexpr int defaultWidth = 260;
-    static constexpr int minimumWidth = 220;
-    static constexpr int maximumWidth = 480;
-    static constexpr int labelWidth   = 120;
-    static constexpr int sectionInset = 8;
-    static constexpr int sectionGap   = 8;
+    static constexpr int defaultWidth        = 260;
+    static constexpr int minimumWidth        = 220;
+    static constexpr int maximumWidth        = 480;
+    static constexpr int labelWidth          = 120;
+    static constexpr int sectionInset        = 8;
+    static constexpr int sectionGap          = 8;
+    static constexpr int wheelScrollDistance = 224;
 
 private:
     void paintOverBar             (juce::Graphics& graphics) override;
+    void mouseWheelMove           (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
 
     juce::ValueTree settings;
@@ -71,4 +74,7 @@ private:
     ArsNovaUI::LabeledEditor lengthEditor;
 
     std::array<juce::Rectangle<int>, 3> sectionBounds;
+
+    int scrollOffset  = 0;
+    int contentHeight = 0;
 };

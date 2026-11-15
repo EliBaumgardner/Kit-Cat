@@ -156,6 +156,10 @@ void ParameterPanel::resized()
 
     juce::Rectangle<int> bounds = getLocalBounds().reduced(ArsNovaUI::Theme::windowGutter);
 
+    scrollOffset = juce::jlimit(0, juce::jmax(0, contentHeight - bounds.getHeight()), scrollOffset);
+
+    int top = bounds.getY() - scrollOffset;
+
     resizer.setBounds(getLocalBounds().removeFromLeft(ArsNovaUI::Theme::windowGutter));
 
     for (ArsNovaUI::CaptionLabel* heading : headings) {
@@ -180,7 +184,7 @@ void ParameterPanel::resized()
         const int rowCount = static_cast<int>(sectionRows[section].size()) + 1;
         const int height   = rowCount * rowHeight + (rowCount - 1) * spacing + sectionInset * 2;
 
-        juce::Rectangle<int> rowArea = bounds.removeFromTop(height).reduced(sectionInset);
+        juce::Rectangle<int> rowArea = bounds.withY(top).withHeight(height).reduced(sectionInset);
 
         sectionBounds[section] = rowArea.expanded(sectionInset);
 
@@ -191,8 +195,10 @@ void ParameterPanel::resized()
             row->setBounds(rowArea.removeFromTop(rowHeight));
         }
 
-        bounds.removeFromTop(sectionGap);
+        top += height + sectionGap;
     }
+
+    contentHeight = top - sectionGap - bounds.getY() + scrollOffset;
 
     slicingModeLabel.setBounds(slicingModeSelector.getBounds().withWidth(labelWidth));
     slicingModeSelector.setBounds(slicingModeSelector.getBounds().withTrimmedLeft(labelWidth + spacing));
@@ -211,6 +217,15 @@ void ParameterPanel::paintOverBar(juce::Graphics& graphics)
     for (const juce::Rectangle<int>& section : sectionBounds) {
         lookAndFeel.drawPane(graphics, section.toFloat());
     }
+}
+
+void ParameterPanel::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    scrollOffset -= juce::roundToInt(wheel.deltaY * wheelScrollDistance);
+
+    resized();
+
+    repaint();
 }
 
 void ParameterPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)

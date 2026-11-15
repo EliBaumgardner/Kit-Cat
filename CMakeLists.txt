@@ -56,6 +56,7 @@ target_sources(KitCat PRIVATE
         Source/Map/CorpusMap.cpp
         Source/UI/CorpusBar.cpp
         Source/UI/ParameterPanel.cpp
+        Source/UI/KeyboardBar.cpp
         Source/Audio/CorpusPublisher.cpp
         Source/Audio/SlicePlayer.cpp
         Source/Audio/AudioUIBridge.cpp
@@ -115,6 +116,7 @@ add_executable(KitCat_Tests
         Tests/Unit/TargetAnalyserTests.cpp
         Tests/Unit/BridgeTests.cpp
         Tests/Unit/MapLayoutTests.cpp
+        Tests/Unit/MidiMappingTests.cpp
         Tests/Integration/LiveMatchingTests.cpp
         Tests/Integration/CorpusFileTests.cpp
 )
