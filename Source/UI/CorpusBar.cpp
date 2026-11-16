@@ -1,19 +1,20 @@
 #include "UI/CorpusBar.h"
 
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <ArsNovaUI/Theme/IconLibrary.h>
 
 CorpusBar::CorpusBar()
     : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)
 {
-    ArsNovaUI::IconButton& saveButton = analysisPane.addButton(nullptr, "Save the slices and the map to a file", [this] { onSaveAnalysis(); });
-    ArsNovaUI::IconButton& loadButton = analysisPane.addButton(nullptr, "Load slices and a map saved before", [this] { onLoadAnalysis(); });
+    ArsNovaUI::IconButton& saveButton = analysisPane.addButton("Save the slices and the map to a file", [this] { onSaveAnalysis(); });
+    ArsNovaUI::IconButton& loadButton = analysisPane.addButton("Load slices and a map saved before", [this] { onLoadAnalysis(); });
 
     saveButton.setText("Save analysis");
     loadButton.setText("Load analysis");
 
-    filePane.addButton(&ArsNovaUI::CustomLookAndFeel::drawImportIcon, "Load a sample or a folder", [this] { onLoad(); });
-    filePane.addButton(&ArsNovaUI::CustomLookAndFeel::drawReloadIcon, "Analyse again with the current settings", [this] { onAnalyse(); });
-    settingsPane.addButton(&ArsNovaUI::CustomLookAndFeel::drawSettingsIcon, "Settings", [this] { onSettings(); });
+    filePane.addButton(ArsNovaUI::IconLibrary::get().import, "Load a sample or a folder", [this] { onLoad(); });
+    filePane.addButton(ArsNovaUI::IconLibrary::get().reload, "Analyse again with the current settings", [this] { onAnalyse(); });
+    settingsPane.addButton(ArsNovaUI::IconLibrary::get().settings, "Settings", [this] { onSettings(); });
 
     statusLabel.setJustificationType(juce::Justification::centredLeft);
 

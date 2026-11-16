@@ -10,7 +10,7 @@ NoteMapper::NoteMapper(NoteMappings& noteMappings, KeyboardBar& keyboardBar, Cor
 
 void NoteMapper::sliceSelected(int sliceIndex)
 {
-    const int selectedKey  = keyboardBar.pianoKeyboard.getSelectedKey();
+    const int selectedKey  = keyboardBar.pianoKeyboard.selectedKey;
     const int mappedNote   = noteMappings.firstNoteFor(sliceIndex);
     const int sampleNumber = sliceIndex + 1;
 
@@ -45,7 +45,7 @@ void NoteMapper::keyClicked(int noteNumber)
     const size_t noteIndex = static_cast<size_t>(noteNumber);
 
     const int selectedSlice = corpusMap.selectedSlice;
-    const int selectedKey   = keyboardBar.pianoKeyboard.getSelectedKey();
+    const int selectedKey   = keyboardBar.pianoKeyboard.selectedKey;
     const int mappedSlice   = noteMappings.slices[noteIndex].load(std::memory_order_relaxed);
 
     if (selectedSlice >= 0 && selectedKey != noteNumber) {
@@ -86,7 +86,7 @@ void NoteMapper::noteReceived(int noteNumber)
     const size_t noteIndex = static_cast<size_t>(noteNumber);
 
     const int selectedSlice = corpusMap.selectedSlice;
-    const int selectedKey   = keyboardBar.pianoKeyboard.getSelectedKey();
+    const int selectedKey   = keyboardBar.pianoKeyboard.selectedKey;
     const int mappedSlice   = noteMappings.slices[noteIndex].load(std::memory_order_relaxed);
 
     if (selectedSlice >= 0 && mappedSlice != selectedSlice && selectedKey < 0) {
@@ -98,7 +98,7 @@ void NoteMapper::noteReceived(int noteNumber)
 
 void NoteMapper::unmapSelection()
 {
-    const int selectedKey   = keyboardBar.pianoKeyboard.getSelectedKey();
+    const int selectedKey   = keyboardBar.pianoKeyboard.selectedKey;
     const int selectedSlice = corpusMap.selectedSlice;
     const int sampleNumber  = selectedSlice + 1;
 
@@ -131,7 +131,7 @@ void NoteMapper::clearAll()
 
 void NoteMapper::showMappings()
 {
-    const int selectedKey = keyboardBar.pianoKeyboard.getSelectedKey();
+    const int selectedKey = keyboardBar.pianoKeyboard.selectedKey;
 
     keyboardBar.pianoKeyboard.clearAllMappings();
 

@@ -50,13 +50,13 @@ TEST_CASE("PianoKeyboard moves both ends of its range up 12 notes for one octave
 
     keyboard.shiftOctave(1);
 
-    CHECK(keyboard.getLowestNote() == ArsNovaUI::PianoKeyboard::defaultLowestNote + notesPerOctave);
-    CHECK(keyboard.getHighestNote() == ArsNovaUI::PianoKeyboard::defaultHighestNote + notesPerOctave);
+    CHECK(keyboard.lowestNote == ArsNovaUI::PianoKeyboard::defaultLowestNote + notesPerOctave);
+    CHECK(keyboard.highestNote == ArsNovaUI::PianoKeyboard::defaultHighestNote + notesPerOctave);
 
     keyboard.shiftOctave(-1);
 
-    CHECK(keyboard.getLowestNote() == ArsNovaUI::PianoKeyboard::defaultLowestNote);
-    CHECK(keyboard.getHighestNote() == ArsNovaUI::PianoKeyboard::defaultHighestNote);
+    CHECK(keyboard.lowestNote == ArsNovaUI::PianoKeyboard::defaultLowestNote);
+    CHECK(keyboard.highestNote == ArsNovaUI::PianoKeyboard::defaultHighestNote);
 }
 
 TEST_CASE("PianoKeyboard reports a mapped key with the marker colour it was given", "[piano]")
@@ -87,7 +87,7 @@ TEST_CASE("PianoKeyboard reports the key it was told to select", "[piano]")
 
     keyboard.setSelectedKey(60);
 
-    CHECK(keyboard.getSelectedKey() == 60);
+    CHECK(keyboard.selectedKey == 60);
 }
 
 TEST_CASE("PianoKeyboard reports no selected key after its selection is cleared", "[piano]")
@@ -97,7 +97,7 @@ TEST_CASE("PianoKeyboard reports no selected key after its selection is cleared"
     keyboard.setSelectedKey(60);
     keyboard.clearSelection();
 
-    CHECK(keyboard.getSelectedKey() == -1);
+    CHECK(keyboard.selectedKey == -1);
 }
 
 TEST_CASE("NoteMappings starts with every note unmapped", "[midi]")

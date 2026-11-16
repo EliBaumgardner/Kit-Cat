@@ -1,36 +1,36 @@
 #include "UI/KeyboardBar.h"
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
+#include <ArsNovaUI/Theme/IconLibrary.h>
 
 KeyboardBar::KeyboardBar()
     : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio),
-      unmapButton   (actionsPane.addButton(nullptr, "Unmap the selected note or sample"))
+      unmapButton   (actionsPane.addButton("Unmap the selected note or sample"))
 {
-    ArsNovaUI::IconButton& octaveDownButton = octavePane.addButton(nullptr, "Shift keyboard one octave down", [this] {
+    ArsNovaUI::IconButton& clearButton = actionsPane.addButton("Clear all MIDI note mappings", [this] { onClearAllClicked(); });
+
+    octavePane.addButton(ArsNovaUI::IconLibrary::get().chevronLeft, "Shift keyboard one octave down", [this] {
         pianoKeyboard.shiftOctave(-1);
 
         showRange();
     });
 
-    ArsNovaUI::IconButton& octaveUpButton = octavePane.addButton(nullptr, "Shift keyboard one octave up", [this] {
+    octavePane.addButton(ArsNovaUI::IconLibrary::get().chevronRight, "Shift keyboard one octave up", [this] {
         pianoKeyboard.shiftOctave(1);
 
         showRange();
     });
 
-    ArsNovaUI::IconButton& clearButton = actionsPane.addButton(nullptr, "Clear all MIDI note mappings", [this] { onClearAllClicked(); });
-
-    octaveDownButton.setText("<");
-    octaveUpButton.setText(">");
     unmapButton.setText("Unmap");
     clearButton.setText("Clear all");
+
     statusLabel.setText("Click a sample or key to map", juce::dontSendNotification);
+    statusLabel.setJustificationType(juce::Justification::centredLeft);
 
     unmapButton.setEnabled(false);
 
     unmapButton.onClick = [this] { onUnmapClicked(); };
 
     rangeLabel.setJustificationType(juce::Justification::centred);
-    statusLabel.setJustificationType(juce::Justification::centredLeft);
 
     addAndMakeVisible(octavePane);
     addAndMakeVisible(rangeLabel);
@@ -75,8 +75,8 @@ void KeyboardBar::resized()
 
 void KeyboardBar::showRange()
 {
-    const juce::String lowestName  = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.getLowestNote());
-    const juce::String highestName = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.getHighestNote());
+    const juce::String lowestName  = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.lowestNote);
+    const juce::String highestName = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.highestNote);
     const juce::String rangeText   = lowestName + " - " + highestName;
 
     rangeLabel.setText(rangeText, juce::dontSendNotification);

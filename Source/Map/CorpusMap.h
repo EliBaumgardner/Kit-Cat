@@ -2,6 +2,8 @@
 
 #include "Analysis/CorpusAnalysis.h"
 
+#include <ArsNovaUI/Canvas/PanZoom.h>
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
@@ -75,8 +77,6 @@ public:
     static constexpr float pickRadius          = 20.0f;
     static constexpr float minimumZoom         = 0.5f;
     static constexpr float maximumZoom         = 40.0f;
-    static constexpr float wheelZoomStep       = 0.15f;
-    static constexpr float wheelScrollDistance = 100.0f;
 
     static constexpr int loadingSpinnerSize = 40;
 
@@ -89,13 +89,12 @@ private:
     std::optional<juce::Point<float>> livePuckPosition;
 
     float livePuckRms = 0.0f;
-    float zoom        = 1.0f;
 
     bool livePuckActive = false;
 
     std::vector<float> sliceFlashes;
 
-    juce::AffineTransform viewTransform;
+    ArsNovaUI::PanZoom view { minimumZoom, maximumZoom };
 
     int hoveredSlice = -1;
     int playedSlice  = -1;

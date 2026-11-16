@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ArsNovaUI/Bars/Bar.h>
+#include <ArsNovaUI/Buttons/ToggleSwitch.h>
 #include <ArsNovaUI/Editors/LabeledEditor.h>
 #include <ArsNovaUI/Menus/ItemSelector.h>
 #include <ArsNovaUI/PanelResizer.h>
@@ -16,8 +17,8 @@
     penalty) and Playback (crossfade and slice length). Each control writes one property of the
     settings ValueTree through the undo manager, under its StateIdentifiers key.
 
-    The value editors are bound to their properties, and the three selectors follow theirs through
-    valueTreePropertyChanged, so every control shows an undo or a restored state. Analysis settings
+    The value editors are bound to their properties, and the two selectors and the live matching switch follow
+    theirs through valueTreePropertyChanged, so every control shows an undo or a restored state. Analysis settings
     take effect at the next analysis, the others at once through KitCatAudioProcessor's atomics.
     resizer, on the left edge, reports drags to KitCatAudioProcessorEditor, which keeps the width
     between minimumWidth and maximumWidth. When the sections are taller than the panel, the mouse
@@ -37,6 +38,7 @@ public:
     static constexpr int minimumWidth        = 220;
     static constexpr int maximumWidth        = 480;
     static constexpr int labelWidth          = 120;
+    static constexpr int toggleWidth         = 40;
     static constexpr int sectionInset        = 8;
     static constexpr int sectionGap          = 8;
     static constexpr int wheelScrollDistance = 224;
@@ -62,7 +64,8 @@ private:
 
     ArsNovaUI::ItemSelector slicingModeSelector;
     ArsNovaUI::ItemSelector metricSelector;
-    ArsNovaUI::ItemSelector liveMatchingSelector;
+
+    ArsNovaUI::ToggleSwitch liveMatchingSwitch;
 
     ArsNovaUI::LabeledEditor thresholdEditor;
     ArsNovaUI::LabeledEditor minimumSliceEditor;

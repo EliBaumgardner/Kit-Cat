@@ -13,7 +13,7 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
       undoManager            (undoManager),
       slicingModeSelector    (undoManager),
       metricSelector         (undoManager),
-      liveMatchingSelector   (undoManager),
+
       thresholdEditor        (undoManager),
       minimumSliceEditor     (undoManager),
       coefficientEditor      (undoManager),
@@ -26,6 +26,10 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
       fadeEditor             (undoManager),
       lengthEditor           (undoManager)
 {
+    const std::array<ArsNovaUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
+
+    const std::array<ArsNovaUI::CaptionLabel*, 14> softLabels { &slicingModeLabel, &metricLabel, &liveMatchingLabel, &thresholdEditor.label, &minimumSliceEditor.label, &coefficientEditor.label, &neighbourEditor.label, &minimumDistanceEditor.label, &gateThresholdEditor.label, &pitchWeightEditor.label, &candidateCountEditor.label, &repetitionPenaltyEditor.label, &fadeEditor.label, &lengthEditor.label };
+
     analysisHeading.setText("Analysis", juce::dontSendNotification);
     slicingModeLabel.setText("Slicing mode", juce::dontSendNotification);
     thresholdEditor.label.setText("Onset threshold", juce::dontSendNotification);
@@ -46,9 +50,21 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
     fadeEditor.label.setText("Crossfade", juce::dontSendNotification);
     lengthEditor.label.setText("Slice length", juce::dontSendNotification);
 
+    for (ArsNovaUI::CaptionLabel* heading : headings) {
+        heading->fontStyle = ArsNovaUI::Theme::FontStyle::SemiBold;
+        heading->tone      = ArsNovaUI::CaptionLabel::Tone::Strong;
+    }
+
+    for (ArsNovaUI::CaptionLabel* caption : softLabels) {
+        caption->tone = ArsNovaUI::CaptionLabel::Tone::Soft;
+    }
+
     formatEditors();
 
     fillSelectors();
+
+    liveMatchingSwitch.isOn     = static_cast<bool>(settings[StateIdentifiers::LiveMatchingEnabled]);
+    liveMatchingSwitch.onToggle = [this](bool enabled) { this->settings.setProperty(StateIdentifiers::LiveMatchingEnabled, enabled, &this->undoManager); };
 
     this->settings.addListener(this);
 
@@ -62,34 +78,25 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
     addAndMakeVisible(coefficientEditor);
     addAndMakeVisible(neighbourEditor);
     addAndMakeVisible(minimumDistanceEditor);
-
     addAndMakeVisible(liveMatchingHeading);
     addAndMakeVisible(liveMatchingLabel);
-    addAndMakeVisible(liveMatchingSelector);
+    addAndMakeVisible(liveMatchingSwitch);
     addAndMakeVisible(gateThresholdEditor);
     addAndMakeVisible(pitchWeightEditor);
     addAndMakeVisible(candidateCountEditor);
     addAndMakeVisible(repetitionPenaltyEditor);
-
     addAndMakeVisible(playbackHeading);
     addAndMakeVisible(fadeEditor);
     addAndMakeVisible(lengthEditor);
-
     addAndMakeVisible(resizer);
 }
 
 void ParameterPanel::resized()
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
-
-    const juce::Font font        = lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight);
-    const juce::Font headingFont = lookAndFeel.font(ArsNovaUI::Theme::FontStyle::SemiBold, ArsNovaUI::Theme::textHeight);
-
     const int rowHeight = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
     const int spacing   = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuSpacingRatio);
 
     const std::array<ArsNovaUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
-    const std::array<ArsNovaUI::CaptionLabel*, 3> captions { &slicingModeLabel, &metricLabel, &liveMatchingLabel };
 
     const std::array<ArsNovaUI::LabeledEditor*, 11> editors { &thresholdEditor, &minimumSliceEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor,
                                                               &gateThresholdEditor, &pitchWeightEditor, &candidateCountEditor, &repetitionPenaltyEditor,
@@ -97,7 +104,7 @@ void ParameterPanel::resized()
 
     const std::array<std::vector<juce::Component*>, 3> sectionRows { std::vector<juce::Component*> { &slicingModeSelector, &thresholdEditor, &metricSelector, &minimumSliceEditor,
                                                                                                        &coefficientEditor, &neighbourEditor, &minimumDistanceEditor },
-                                                                     std::vector<juce::Component*> { &liveMatchingSelector, &gateThresholdEditor, &pitchWeightEditor,
+                                                                     std::vector<juce::Component*> { &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor,
                                                                                                        &candidateCountEditor, &repetitionPenaltyEditor },
                                                                      std::vector<juce::Component*> { &fadeEditor, &lengthEditor } };
 
@@ -109,19 +116,7 @@ void ParameterPanel::resized()
 
     resizer.setBounds(getLocalBounds().removeFromLeft(ArsNovaUI::Theme::windowGutter));
 
-    for (ArsNovaUI::CaptionLabel* heading : headings) {
-        heading->setFont(headingFont);
-        heading->setColour(juce::Label::textColourId, lookAndFeel.textColour);
-    }
-
-    for (ArsNovaUI::CaptionLabel* caption : captions) {
-        caption->setFont(font);
-        caption->setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
-    }
-
     for (ArsNovaUI::LabeledEditor* editor : editors) {
-        editor->label.setFont(font);
-        editor->label.setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
         editor->editor.setFontHeight(ArsNovaUI::Theme::textHeight);
         editor->labelWidth = labelWidth;
         editor->gap        = spacing;
@@ -149,12 +144,10 @@ void ParameterPanel::resized()
 
     slicingModeLabel.setBounds(slicingModeSelector.getBounds().withWidth(labelWidth));
     slicingModeSelector.setBounds(slicingModeSelector.getBounds().withTrimmedLeft(labelWidth + spacing));
-
     metricLabel.setBounds(metricSelector.getBounds().withWidth(labelWidth));
     metricSelector.setBounds(metricSelector.getBounds().withTrimmedLeft(labelWidth + spacing));
-
-    liveMatchingLabel.setBounds(liveMatchingSelector.getBounds().withWidth(labelWidth));
-    liveMatchingSelector.setBounds(liveMatchingSelector.getBounds().withTrimmedLeft(labelWidth + spacing));
+    liveMatchingLabel.setBounds(liveMatchingSwitch.getBounds().withWidth(labelWidth));
+    liveMatchingSwitch.setBounds(liveMatchingSwitch.getBounds().withTrimmedLeft(labelWidth + spacing).withWidth(toggleWidth));
 }
 
 void ParameterPanel::paintOverBar(juce::Graphics& graphics)
@@ -186,7 +179,9 @@ void ParameterPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce:
     }
 
     if (property == StateIdentifiers::LiveMatchingEnabled) {
-        liveMatchingSelector.setSelectedItem(static_cast<int>(static_cast<bool>(tree[property])) + 1);
+        liveMatchingSwitch.isOn = static_cast<bool>(tree[property]);
+
+        liveMatchingSwitch.repaint();
     }
 }
 
@@ -247,8 +242,4 @@ void ParameterPanel::fillSelectors()
     metricSelector.setTooltip("How onsets are detected");
     metricSelector.onItemSelected = [this](int itemId) { this->settings.setProperty(StateIdentifiers::OnsetMetric, itemId - 1, &this->undoManager); };
 
-    liveMatchingSelector.addItem(1, "Off");
-    liveMatchingSelector.addItem(2, "On");
-    liveMatchingSelector.setSelectedItem(static_cast<int>(static_cast<bool>(settings[StateIdentifiers::LiveMatchingEnabled])) + 1);
-    liveMatchingSelector.onItemSelected = [this](int itemId) { this->settings.setProperty(StateIdentifiers::LiveMatchingEnabled, itemId == 2, &this->undoManager); };
 }

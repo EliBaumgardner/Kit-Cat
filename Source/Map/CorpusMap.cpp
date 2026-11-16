@@ -16,13 +16,13 @@ void CorpusMap::paint(juce::Graphics& graphics)
 
     const juce::Rectangle<float> area = getLocalBounds().toFloat().reduced(margin);
 
-    const juce::AffineTransform mapToScreen = juce::AffineTransform::scale(area.getWidth(), -area.getHeight()).translated(area.getX(), area.getBottom()).followedBy(viewTransform);
+    const juce::AffineTransform mapToScreen = juce::AffineTransform::scale(area.getWidth(), -area.getHeight()).translated(area.getX(), area.getBottom()).followedBy(view.transform());
 
     ArsNovaUI::CanvasGrid grid;
 
     grid.bounds         = getLocalBounds().toFloat();
-    grid.modelTransform = viewTransform.inverted();
-    grid.viewTransform  = viewTransform;
+    grid.modelTransform = view.transform().inverted();
+    grid.viewTransform  = view.transform();
     grid.spacing        = gridSpacing;
     grid.visible        = true;
 
@@ -118,32 +118,16 @@ void CorpusMap::mouseDown(const juce::MouseEvent& event)
 
 void CorpusMap::mouseDoubleClick(const juce::MouseEvent& event)
 {
-    viewTransform = juce::AffineTransform();
-    zoom          = 1.0f;
-    hoveredSlice  = nearestSlice(event.position);
+    view.zoom        = 1.0f;
+    view.translation = {};
+    hoveredSlice     = nearestSlice(event.position);
 
     repaint();
 }
 
 void CorpusMap::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
 {
-    float scrollX = wheel.deltaX;
-    float scrollY = wheel.deltaY;
-
-    if (wheel.isReversed) {
-        scrollX = -wheel.deltaX;
-        scrollY = -wheel.deltaY;
-    }
-
-    if (event.mods.isShiftDown()) {
-        const float newZoom = std::clamp(zoom * (1.0f + scrollY * wheelZoomStep), minimumZoom, maximumZoom);
-
-        viewTransform = viewTransform.followedBy(juce::AffineTransform::scale(newZoom / zoom, newZoom / zoom, event.position.x, event.position.y));
-        zoom          = newZoom;
-    }
-    else {
-        viewTransform = viewTransform.translated(-scrollX * wheelScrollDistance, -scrollY * wheelScrollDistance);
-    }
+    view.scroll(wheel, event.mods.isShiftDown(), event.position);
 
     hoveredSlice = nearestSlice(event.position);
 
@@ -152,11 +136,9 @@ void CorpusMap::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseW
 
 void CorpusMap::mouseMagnify(const juce::MouseEvent& event, float scaleFactor)
 {
-    const float newZoom = std::clamp(zoom * scaleFactor, minimumZoom, maximumZoom);
+    view.zoomBy(scaleFactor, event.position);
 
-    viewTransform = viewTransform.followedBy(juce::AffineTransform::scale(newZoom / zoom, newZoom / zoom, event.position.x, event.position.y));
-    zoom          = newZoom;
-    hoveredSlice  = nearestSlice(event.position);
+    hoveredSlice = nearestSlice(event.position);
 
     repaint();
 }
@@ -273,7 +255,7 @@ int CorpusMap::nearestSlice(juce::Point<float> position) const
 {
     const juce::Rectangle<float> area = getLocalBounds().toFloat().reduced(margin);
 
-    const juce::AffineTransform mapToScreen = juce::AffineTransform::scale(area.getWidth(), -area.getHeight()).translated(area.getX(), area.getBottom()).followedBy(viewTransform);
+    const juce::AffineTransform mapToScreen = juce::AffineTransform::scale(area.getWidth(), -area.getHeight()).translated(area.getX(), area.getBottom()).followedBy(view.transform());
 
     int nearest = -1;
 
