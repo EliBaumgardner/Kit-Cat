@@ -49,6 +49,8 @@ target_sources(KitCat PRIVATE
         Source/Plugin/PluginProcessor.cpp
         Source/Plugin/PluginEditor.cpp
         Source/Plugin/CorpusLoader.cpp
+        Source/Plugin/NoteMappings.cpp
+        Source/Plugin/NoteMapper.cpp
         Source/Plugin/StateIdentifiers.cpp
         Source/Analysis/SliceAnalysis.cpp
         Source/Analysis/CorpusAnalysis.cpp

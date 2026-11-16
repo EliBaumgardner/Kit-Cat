@@ -2,9 +2,9 @@
 #include "Plugin/StateIdentifiers.h"
 
 CorpusLoader::CorpusLoader(juce::ValueTree settings, CorpusPublisher& corpusPublisher, SlicePlayer& slicePlayer)
-    : settings(settings),
+    : settings       (settings),
       corpusPublisher(corpusPublisher),
-      slicePlayer(slicePlayer)
+      slicePlayer    (slicePlayer)
 {
 }
 

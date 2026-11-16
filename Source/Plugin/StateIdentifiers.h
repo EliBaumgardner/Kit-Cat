@@ -4,11 +4,13 @@
 
 /*
     The keys of the settings ValueTree: KitCatState is its type, and each other identifier names one
-    of its properties. CorpusPath and the slicing, MFCC and map keys are read by the next analysis
-    (CorpusLoader::readSettings). The live matching and playback keys are copied into the atomics
-    the audio thread reads (KitCatAudioProcessor::valueTreePropertyChanged). ParameterPanel binds
-    its controls to them. The strings are written into every saved project, so a renamed key is
-    lost from projects saved before.
+    of its properties. CorpusPath is read by CorpusLoader::analyse, and the slicing, MFCC and map
+    keys by the next analysis (CorpusLoader::readSettings). The live matching and playback keys are
+    copied into the atomics the audio thread reads
+    (KitCatAudioProcessor::valueTreePropertyChanged). ParameterPanel binds its controls to them.
+    MidiMappings holds which slice each MIDI note plays, as text that NoteMappings writes and
+    listens to, copying it into the atomics the audio thread reads. The strings are written into
+    every saved project, so a renamed key is lost from projects saved before.
 */
 
 class StateIdentifiers

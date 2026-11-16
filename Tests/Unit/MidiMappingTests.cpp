@@ -2,151 +2,357 @@
 
 #include "Plugin/PluginProcessor.h"
 #include "TestCorpus.h"
+
 #include <ArsNovaUI/PianoKeyboard.h>
 
-TEST_CASE("PianoKeyboard calculates note types, names, ranges, and mappings correctly", "[piano]")
+static int mappedNoteCount(const NoteMappings& noteMappings)
 {
-    // 1. Note types: natural vs accidental
-    for (int octave = 0; octave < 10; ++octave) {
-        const int base = octave * 12;
+    int count = 0;
 
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 0));  // C
-        CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(base + 1));        // C#
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 2));  // D
-        CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(base + 3));        // D#
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 4));  // E
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 5));  // F
-        CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(base + 6));        // F#
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 7));  // G
-        CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(base + 8));        // G#
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 9));  // A
-        CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(base + 10));       // A#
-        CHECK_FALSE(ArsNovaUI::PianoKeyboard::isBlackKey(base + 11)); // B
+    for (const std::atomic<int>& slice : noteMappings.slices) {
+        if (slice.load() != NoteMappings::unmapped) {
+            count += 1;
+        }
     }
 
-    // 2. Note names
+    return count;
+}
+
+TEST_CASE("PianoKeyboard treats the sharps and flats of every octave as black keys and the naturals as white", "[piano]")
+{
+    constexpr int octaveCount    = 10;
+    constexpr int notesPerOctave = 12;
+
+    const bool expectedBlack[notesPerOctave] = { false, true, false, true, false, false, true, false, true, false, true, false };
+
+    for (int octave = 0; octave < octaveCount; ++octave) {
+        for (int pitchClass = 0; pitchClass < notesPerOctave; ++pitchClass) {
+            const int noteNumber = octave * notesPerOctave + pitchClass;
+
+            CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(noteNumber) == expectedBlack[pitchClass]);
+        }
+    }
+}
+
+TEST_CASE("PianoKeyboard names note 60 C4, note 61 C#4, note 69 A4 and note 24 C1", "[piano]")
+{
     CHECK(ArsNovaUI::PianoKeyboard::getNoteName(60) == "C4");
     CHECK(ArsNovaUI::PianoKeyboard::getNoteName(61) == "C#4");
     CHECK(ArsNovaUI::PianoKeyboard::getNoteName(69) == "A4");
     CHECK(ArsNovaUI::PianoKeyboard::getNoteName(24) == "C1");
+}
 
-    // 3. Component state and mappings
+TEST_CASE("PianoKeyboard moves both ends of its range up 12 notes for one octave and back down again", "[piano]")
+{
+    constexpr int notesPerOctave = 12;
+
     ArsNovaUI::PianoKeyboard keyboard;
+
+    keyboard.shiftOctave(1);
+
+    CHECK(keyboard.getLowestNote() == ArsNovaUI::PianoKeyboard::defaultLowestNote + notesPerOctave);
+    CHECK(keyboard.getHighestNote() == ArsNovaUI::PianoKeyboard::defaultHighestNote + notesPerOctave);
+
+    keyboard.shiftOctave(-1);
 
     CHECK(keyboard.getLowestNote() == ArsNovaUI::PianoKeyboard::defaultLowestNote);
     CHECK(keyboard.getHighestNote() == ArsNovaUI::PianoKeyboard::defaultHighestNote);
+}
 
-    keyboard.shiftOctave(1);
-    CHECK(keyboard.getLowestNote() == ArsNovaUI::PianoKeyboard::defaultLowestNote + 12);
-    CHECK(keyboard.getHighestNote() == ArsNovaUI::PianoKeyboard::defaultHighestNote + 12);
-
-    keyboard.shiftOctave(-1);
-    CHECK(keyboard.getLowestNote() == ArsNovaUI::PianoKeyboard::defaultLowestNote);
+TEST_CASE("PianoKeyboard reports a mapped key with the marker colour it was given", "[piano]")
+{
+    ArsNovaUI::PianoKeyboard keyboard;
 
     CHECK_FALSE(keyboard.isKeyMapped(60));
+
     keyboard.setKeyMapped(60, true, juce::Colours::red);
+
     CHECK(keyboard.isKeyMapped(60));
     CHECK(keyboard.getKeyMarkerColour(60) == juce::Colours::red);
+}
 
-    keyboard.setSelectedKey(60);
-    CHECK(keyboard.getSelectedKey() == 60);
+TEST_CASE("PianoKeyboard reports no key as mapped after its mappings are cleared", "[piano]")
+{
+    ArsNovaUI::PianoKeyboard keyboard;
 
-    keyboard.clearSelection();
-    CHECK(keyboard.getSelectedKey() == -1);
-
+    keyboard.setKeyMapped(60, true, juce::Colours::red);
     keyboard.clearAllMappings();
+
     CHECK_FALSE(keyboard.isKeyMapped(60));
 }
 
-TEST_CASE("KitCatAudioProcessor manages and serializes MIDI mappings", "[midi]")
+TEST_CASE("PianoKeyboard reports the key it was told to select", "[piano]")
 {
-    KitCatAudioProcessor processor;
+    ArsNovaUI::PianoKeyboard keyboard;
 
-    // All notes default to unmapped
-    for (int note = 0; note < 128; ++note) {
-        CHECK(processor.getNoteMapping(note) == -1);
-    }
+    keyboard.setSelectedKey(60);
 
-    // Map a couple notes
-    processor.setNoteMapping(60, 4);
-    processor.setNoteMapping(64, 9);
-
-    CHECK(processor.getNoteMapping(60) == 4);
-    CHECK(processor.getNoteMapping(64) == 9);
-    CHECK(processor.getNoteMapping(62) == -1);
-
-    const juce::String serialized = processor.serializeMappings();
-    CHECK(serialized.contains("60:4"));
-    CHECK(serialized.contains("64:9"));
-
-    // Deserialization restores mappings
-    KitCatAudioProcessor restoredProcessor;
-    restoredProcessor.deserializeMappings(serialized);
-    CHECK(restoredProcessor.getNoteMapping(60) == 4);
-    CHECK(restoredProcessor.getNoteMapping(64) == 9);
-    CHECK(restoredProcessor.getNoteMapping(62) == -1);
-
-    // Clear note mapping
-    processor.clearNoteMapping(60);
-    CHECK(processor.getNoteMapping(60) == -1);
-    CHECK(processor.getNoteMapping(64) == 9);
-
-    // Clear slice mappings
-    processor.setNoteMapping(67, 9);
-    processor.clearSliceMappings(9);
-    CHECK(processor.getNoteMapping(64) == -1);
-    CHECK(processor.getNoteMapping(67) == -1);
-
-    // Clear all
-    processor.setNoteMapping(60, 1);
-    processor.setNoteMapping(62, 2);
-    processor.clearAllMappings();
-    CHECK(processor.getNoteMapping(60) == -1);
-    CHECK(processor.getNoteMapping(62) == -1);
+    CHECK(keyboard.getSelectedKey() == 60);
 }
 
-TEST_CASE("MIDI note-on triggers mapped slices and sends UI bridge events", "[midi][playback]")
+TEST_CASE("PianoKeyboard reports no selected key after its selection is cleared", "[piano]")
+{
+    ArsNovaUI::PianoKeyboard keyboard;
+
+    keyboard.setSelectedKey(60);
+    keyboard.clearSelection();
+
+    CHECK(keyboard.getSelectedKey() == -1);
+}
+
+TEST_CASE("NoteMappings starts with every note unmapped", "[midi]")
 {
     KitCatAudioProcessor processor;
-    processor.prepareToPlay(44100.0, 512);
 
-    // Publish a synthetic corpus with 8 slices
+    CHECK(mappedNoteCount(processor.noteMappings) == 0);
+}
+
+TEST_CASE("NoteMappings reads back the slices of the notes it mapped and leaves another note unmapped", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(60, 4);
+    processor.noteMappings.map(64, 9);
+
+    CHECK(processor.noteMappings.slices[60].load() == 4);
+    CHECK(processor.noteMappings.slices[64].load() == 9);
+    CHECK(processor.noteMappings.slices[62].load() == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings writes the mapped notes in ascending order to the MidiMappings property", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(64, 9);
+    processor.noteMappings.map(60, 4);
+
+    CHECK(processor.settings[StateIdentifiers::MidiMappings].toString() == "60:4,64:9");
+}
+
+TEST_CASE("NoteMappings gives the lowest note mapped to a slice", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(67, 9);
+    processor.noteMappings.map(64, 9);
+    processor.noteMappings.map(62, 3);
+
+    CHECK(processor.noteMappings.firstNoteFor(9) == 64);
+}
+
+TEST_CASE("NoteMappings gives unmapped as the first note of a slice no note plays", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(64, 9);
+
+    CHECK(processor.noteMappings.firstNoteFor(5) == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings unmaps one note and leaves the others", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(60, 4);
+    processor.noteMappings.map(64, 9);
+    processor.noteMappings.unmapNote(60);
+
+    CHECK(processor.noteMappings.slices[60].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.slices[64].load() == 9);
+}
+
+TEST_CASE("NoteMappings unmaps every note that plays a slice and leaves the others", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(60, 9);
+    processor.noteMappings.map(64, 9);
+    processor.noteMappings.map(67, 2);
+    processor.noteMappings.unmapSlice(9);
+
+    CHECK(processor.noteMappings.slices[60].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.slices[64].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.slices[67].load() == 2);
+}
+
+TEST_CASE("NoteMappings clears every note", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.map(60, 1);
+    processor.noteMappings.map(62, 2);
+    processor.noteMappings.clear();
+
+    CHECK(mappedNoteCount(processor.noteMappings) == 0);
+}
+
+TEST_CASE("NoteMappings takes a mapping back when the edit is undone", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.undoManager.beginNewTransaction();
+
+    processor.noteMappings.map(60, 4);
+    processor.undoManager.undo();
+
+    CHECK(processor.noteMappings.slices[60].load() == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings returns a mapping when the undone edit is redone", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.undoManager.beginNewTransaction();
+
+    processor.noteMappings.map(60, 4);
+    processor.undoManager.undo();
+    processor.undoManager.redo();
+
+    CHECK(processor.noteMappings.slices[60].load() == 4);
+}
+
+TEST_CASE("NoteMappings survive saving the state of one processor and restoring it on another", "[midi]")
+{
+    KitCatAudioProcessor processor;
+    KitCatAudioProcessor restoredProcessor;
+
+    juce::MemoryBlock state;
+
+    processor.noteMappings.map(60, 4);
+    processor.noteMappings.map(64, 9);
+
+    processor.getStateInformation(state);
+
+    const int stateSize = static_cast<int>(state.getSize());
+
+    restoredProcessor.setStateInformation(state.getData(), stateSize);
+
+    CHECK(restoredProcessor.noteMappings.slices[60].load() == 4);
+    CHECK(restoredProcessor.noteMappings.slices[64].load() == 9);
+    CHECK(restoredProcessor.noteMappings.slices[62].load() == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings ignores a pair whose note is above 127 and maps the valid pair beside it", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.settings.setProperty(StateIdentifiers::MidiMappings, "128:3,60:4", nullptr);
+
+    CHECK(processor.noteMappings.slices[60].load() == 4);
+    CHECK(processor.noteMappings.firstNoteFor(3) == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings ignores a pair whose slice is negative and maps the valid pair beside it", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.settings.setProperty(StateIdentifiers::MidiMappings, "61:-2,60:4", nullptr);
+
+    CHECK(processor.noteMappings.slices[60].load() == 4);
+    CHECK(processor.noteMappings.slices[61].load() == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings ignores a pair without a colon and maps the valid pair beside it", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.settings.setProperty(StateIdentifiers::MidiMappings, "62,60:4", nullptr);
+
+    CHECK(processor.noteMappings.slices[60].load() == 4);
+    CHECK(processor.noteMappings.slices[62].load() == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings calls onChanged once for a change that alters the table", "[midi]")
+{
+    int changeCount = 0;
+
+    KitCatAudioProcessor processor;
+
+    processor.noteMappings.onChanged = [&changeCount] { changeCount += 1; };
+
+    processor.noteMappings.map(60, 4);
+
+    CHECK(changeCount == 1);
+}
+
+TEST_CASE("A note-on for a mapped note produces sound, a flash for its slice and a note event for its key", "[midi][playback]")
+{
+    constexpr int blockSize = 512;
+
+    KitCatAudioProcessor processor;
+
     std::shared_ptr<CorpusAnalysis::Result> corpus = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42));
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midiMessages;
+
+    bool flashReceived  = false;
+    bool noteOnReceived = false;
+
+    processor.prepareToPlay(44100.0, blockSize);
+
     processor.corpusPublisher.publish(corpus);
 
-    // Map note 60 to slice 2
-    processor.setNoteMapping(60, 2);
+    processor.noteMappings.map(60, 2);
 
-    juce::AudioBuffer<float> buffer(2, 512);
     buffer.clear();
 
-    juce::MidiBuffer midiMessages;
     midiMessages.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0);
 
     processor.processBlock(buffer, midiMessages);
 
-    // Verify audio output is produced
-    float maxSample = 0.0f;
-    for (int sample = 0; sample < 512; ++sample) {
-        maxSample = std::max(maxSample, std::abs(buffer.getSample(0, sample)));
-    }
-    CHECK(maxSample > 0.0f);
-
-    // Verify UI bridge received flash for slice 2
-    bool flashReceived = false;
     processor.audioUIBridge.flashFifo.drain([&flashReceived](const AudioUIBridge::SliceFlash& flash) {
         if (flash.sliceIndex == 2) {
             flashReceived = true;
         }
     });
-    CHECK(flashReceived);
 
-    // Verify UI bridge received MIDI note event for note 60
-    bool noteOnReceived = false;
     processor.audioUIBridge.midiFifo.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
         if (event.noteNumber == 60 && event.isNoteOn) {
             noteOnReceived = true;
         }
     });
+
+    CHECK(buffer.getMagnitude(0, blockSize) > 0.0f);
+    CHECK(flashReceived);
+    CHECK(noteOnReceived);
+}
+
+TEST_CASE("A note-on for an unmapped note produces silence and no flash and still reports its key", "[midi][playback]")
+{
+    constexpr int blockSize = 512;
+
+    KitCatAudioProcessor processor;
+
+    std::shared_ptr<CorpusAnalysis::Result> corpus = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42));
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midiMessages;
+
+    bool flashReceived  = false;
+    bool noteOnReceived = false;
+
+    processor.prepareToPlay(44100.0, blockSize);
+
+    processor.corpusPublisher.publish(corpus);
+
+    buffer.clear();
+
+    midiMessages.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0);
+
+    processor.processBlock(buffer, midiMessages);
+
+    processor.audioUIBridge.flashFifo.drain([&flashReceived](const AudioUIBridge::SliceFlash& flash) {
+        flashReceived = true;
+    });
+
+    processor.audioUIBridge.midiFifo.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
+        if (event.noteNumber == 60 && event.isNoteOn) {
+            noteOnReceived = true;
+        }
+    });
+
+    CHECK(buffer.getMagnitude(0, blockSize) == 0.0f);
+    CHECK_FALSE(flashReceived);
     CHECK(noteOnReceived);
 }

@@ -46,6 +46,9 @@ private:
     void mouseWheelMove           (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
 
+    void formatEditors ();
+    void fillSelectors ();
+
     juce::ValueTree settings;
 
     juce::UndoManager& undoManager;

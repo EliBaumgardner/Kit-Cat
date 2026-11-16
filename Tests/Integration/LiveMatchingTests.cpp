@@ -183,5 +183,5 @@ TEST_CASE("a grain starts no earlier than the input that triggered it and within
     const int latency = firstSound - onset;
 
     CHECK(latency >= 0);
-    CHECK(latency <= KitCatAudioProcessor::targetHopSize + 1);
+    CHECK(latency <= TargetAnalyser::defaultHopSize + 1);
 }

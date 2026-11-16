@@ -10,7 +10,7 @@ CorpusMap::CorpusMap()
     setMouseCursor(juce::MouseCursor::NoCursor);
 }
 
-void CorpusMap::paint(juce::Graphics& g)
+void CorpusMap::paint(juce::Graphics& graphics)
 {
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
@@ -26,68 +26,44 @@ void CorpusMap::paint(juce::Graphics& g)
     grid.spacing        = gridSpacing;
     grid.visible        = true;
 
-    lookAndFeel.drawCanvas(g, grid);
+    lookAndFeel.drawCanvas(graphics, grid);
 
     if (corpus != nullptr) {
-        for (size_t sliceIndex = 0; sliceIndex < corpus->slices.size(); ++sliceIndex) {
-            const CorpusAnalysis::Slice& slice = corpus->slices[sliceIndex];
-
-            const juce::Point<float> centre = slice.position.transformedBy(mapToScreen);
-            float                    diameter = dotDiameter;
-
-            juce::Colour colour = getSliceColour(static_cast<int>(sliceIndex));
-
-            if (state == MapState::Frozen) {
-                colour = colour.withSaturation(0.0f).withMultipliedAlpha(0.4f);
-            }
-
-            if (state == MapState::Playable && static_cast<int>(sliceIndex) == hoveredSlice) {
-                diameter = hoveredDotDiameter;
-            }
-
-            g.setColour(colour);
-            g.fillEllipse(juce::Rectangle<float>(diameter, diameter).withCentre(centre));
-
-            if (state == MapState::Playable && static_cast<int>(sliceIndex) == selectedSlice) {
-                const float selDiameter = diameter + 8.0f;
-                g.setColour(lookAndFeel.selectionRingColour);
-                g.drawEllipse(juce::Rectangle<float>(selDiameter, selDiameter).withCentre(centre), ArsNovaUI::Theme::selectionRingWidth);
-            }
-
-            if (sliceIndex < sliceFlashes.size() && sliceFlashes[sliceIndex] > 0.01f) {
-                const float flash = sliceFlashes[sliceIndex];
-                const float halo  = diameter + flash * 14.0f;
-
-                g.setColour(lookAndFeel.textColour.withAlpha(flash * 0.8f));
-                g.drawEllipse(juce::Rectangle<float>(halo, halo).withCentre(centre), 1.5f);
-            }
-        }
+        paintSlices(graphics, mapToScreen);
     }
 
     if (state == MapState::Frozen) {
         const juce::Rectangle<int> spinner = getLocalBounds().withSizeKeepingCentre(loadingSpinnerSize, loadingSpinnerSize);
 
-        lookAndFeel.drawSpinningWaitAnimation(g, lookAndFeel.accentColour, spinner.getX(), spinner.getY(), spinner.getWidth(), spinner.getHeight());
+        lookAndFeel.drawSpinningWaitAnimation(graphics, lookAndFeel.accentColour, spinner.getX(), spinner.getY(), spinner.getWidth(), spinner.getHeight());
     }
 
     if (livePuckActive && livePuckPosition.has_value()) {
         const juce::Point<float> puckCentre = livePuckPosition->transformedBy(mapToScreen);
 
-        const float haloDiameter = 14.0f + std::clamp(livePuckRms * 60.0f, 0.0f, 30.0f);
+        const float haloGrowth   = std::clamp(livePuckRms * puckHaloRmsScale, 0.0f, puckHaloMaximumGrowth);
+        const float haloLevel    = std::clamp(livePuckRms * puckHaloAlphaRmsScale, 0.0f, 1.0f);
+        const float haloDiameter = puckHaloBaseDiameter + haloGrowth;
+        const float haloAlpha    = puckHaloBaseAlpha + puckHaloAlphaRange * haloLevel;
 
-        g.setColour(lookAndFeel.accentColour.withAlpha(0.25f + 0.4f * std::clamp(livePuckRms * 4.0f, 0.0f, 1.0f)));
-        g.fillEllipse(juce::Rectangle<float>(haloDiameter, haloDiameter).withCentre(puckCentre));
+        const juce::Colour haloColour = lookAndFeel.accentColour.withAlpha(haloAlpha);
 
-        g.setColour(lookAndFeel.accentColour);
-        g.fillEllipse(juce::Rectangle<float>(cursorDiameter, cursorDiameter).withCentre(puckCentre));
+        const juce::Rectangle<float> haloBounds = juce::Rectangle<float>(haloDiameter, haloDiameter).withCentre(puckCentre);
+        const juce::Rectangle<float> puckBounds = juce::Rectangle<float>(cursorDiameter, cursorDiameter).withCentre(puckCentre);
 
-        g.setColour(lookAndFeel.onAccentColour);
-        g.drawEllipse(juce::Rectangle<float>(cursorDiameter, cursorDiameter).withCentre(puckCentre), 1.2f);
+        graphics.setColour(haloColour);
+        graphics.fillEllipse(haloBounds);
+        graphics.setColour(lookAndFeel.accentColour);
+        graphics.fillEllipse(puckBounds);
+        graphics.setColour(lookAndFeel.onAccentColour);
+        graphics.drawEllipse(puckBounds, puckStrokeWidth);
     }
 
     if (cursorPosition.has_value()) {
-        g.setColour(lookAndFeel.textColour);
-        g.drawEllipse(juce::Rectangle<float>(cursorDiameter, cursorDiameter).withCentre(*cursorPosition), cursorStrokeWidth);
+        const juce::Rectangle<float> cursorBounds = juce::Rectangle<float>(cursorDiameter, cursorDiameter).withCentre(*cursorPosition);
+
+        graphics.setColour(lookAndFeel.textColour);
+        graphics.drawEllipse(cursorBounds, cursorStrokeWidth);
     }
 }
 
@@ -210,11 +186,11 @@ void CorpusMap::updateFlashes()
     bool needsRepaint = livePuckActive || state == MapState::Frozen;
 
     for (float& flash : sliceFlashes) {
-        if (flash > 0.01f) {
-            flash        *= 0.82f;
+        if (flash > flashFinishedLevel) {
+            flash        *= flashDecay;
             needsRepaint  = true;
 
-            if (flash <= 0.01f) {
+            if (flash <= flashFinishedLevel) {
                 flash = 0.0f;
             }
         }
@@ -222,6 +198,74 @@ void CorpusMap::updateFlashes()
 
     if (needsRepaint) {
         repaint();
+    }
+}
+
+juce::Colour CorpusMap::sliceColour(int sliceIndex) const
+{
+    if (corpus == nullptr || sliceIndex < 0 || static_cast<size_t>(sliceIndex) >= corpus->slices.size()) {
+        return juce::Colour();
+    }
+
+    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<size_t>(sliceIndex)];
+
+    const juce::Point<float> offsetFromMiddle = slice.position - CorpusAnalysis::mapCentre;
+
+    const float hue        = (std::atan2(offsetFromMiddle.y, offsetFromMiddle.x) + juce::MathConstants<float>::pi) / juce::MathConstants<float>::twoPi;
+    const float saturation = minimumSaturation + saturationRange * std::min(1.0f, offsetFromMiddle.getDistanceFromOrigin() * saturationDistanceScale);
+
+    return juce::Colour::fromHSV(hue, saturation, sliceBrightness, 1.0f);
+}
+
+void CorpusMap::paintSlices(juce::Graphics& graphics, const juce::AffineTransform& mapToScreen)
+{
+    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+
+    for (size_t sliceIndex = 0; sliceIndex < corpus->slices.size(); ++sliceIndex) {
+        const CorpusAnalysis::Slice& slice = corpus->slices[sliceIndex];
+
+        const int sliceNumber = static_cast<int>(sliceIndex);
+
+        const juce::Point<float> centre = slice.position.transformedBy(mapToScreen);
+
+        float diameter = dotDiameter;
+
+        juce::Colour colour = sliceColour(sliceNumber);
+
+        if (state == MapState::Frozen) {
+            colour = colour.withSaturation(0.0f).withMultipliedAlpha(frozenDotAlpha);
+        }
+
+        if (state == MapState::Playable && sliceNumber == hoveredSlice) {
+            diameter = hoveredDotDiameter;
+        }
+
+        const juce::Rectangle<float> dotBounds = juce::Rectangle<float>(diameter, diameter).withCentre(centre);
+
+        graphics.setColour(colour);
+        graphics.fillEllipse(dotBounds);
+
+        if (state == MapState::Playable && sliceNumber == selectedSlice) {
+            const float ringDiameter = diameter + selectionRingOffset;
+
+            const juce::Rectangle<float> ringBounds = juce::Rectangle<float>(ringDiameter, ringDiameter).withCentre(centre);
+
+            graphics.setColour(lookAndFeel.selectionRingColour);
+            graphics.drawEllipse(ringBounds, ArsNovaUI::Theme::selectionRingWidth);
+        }
+
+        if (sliceIndex < sliceFlashes.size() && sliceFlashes[sliceIndex] > flashFinishedLevel) {
+            const float flash        = sliceFlashes[sliceIndex];
+            const float haloDiameter = diameter + flash * flashRingGrowth;
+            const float haloAlpha    = flash * flashRingAlpha;
+
+            const juce::Colour haloColour = lookAndFeel.textColour.withAlpha(haloAlpha);
+
+            const juce::Rectangle<float> haloBounds = juce::Rectangle<float>(haloDiameter, haloDiameter).withCentre(centre);
+
+            graphics.setColour(haloColour);
+            graphics.drawEllipse(haloBounds, flashRingStrokeWidth);
+        }
     }
 }
 
@@ -249,27 +293,4 @@ int CorpusMap::nearestSlice(juce::Point<float> position) const
     }
 
     return nearest;
-}
-
-juce::Colour CorpusMap::getSliceColour(int sliceIndex) const
-{
-    if (corpus == nullptr || sliceIndex < 0 || static_cast<size_t>(sliceIndex) >= corpus->slices.size()) {
-        return juce::Colour();
-    }
-
-    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<size_t>(sliceIndex)];
-    const juce::Point<float> offsetFromMiddle = slice.position - juce::Point<float>(0.5f, 0.5f);
-
-    const float hue        = (std::atan2(offsetFromMiddle.y, offsetFromMiddle.x) + juce::MathConstants<float>::pi) / juce::MathConstants<float>::twoPi;
-    const float saturation = 0.25f + 0.65f * std::min(1.0f, offsetFromMiddle.getDistanceFromOrigin() * 2.0f);
-
-    return juce::Colour::fromHSV(hue, saturation, 0.95f, 1.0f);
-}
-
-void CorpusMap::setSelectedSlice(int sliceIndex)
-{
-    if (selectedSlice != sliceIndex) {
-        selectedSlice = sliceIndex;
-        repaint();
-    }
 }

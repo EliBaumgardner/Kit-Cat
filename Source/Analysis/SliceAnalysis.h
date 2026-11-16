@@ -97,7 +97,10 @@ public:
 
     static constexpr int maximumFilterSize = 101;
 
-    static constexpr double voicedConfidence = 0.3;
+    static constexpr double voicedConfidence   = 0.3;
+    static constexpr double referenceNote      = 69.0;
+    static constexpr double referenceFrequency = 440.0;
+    static constexpr double semitonesPerOctave = 12.0;
 
     static constexpr const char* stoppedError = "The analysis was stopped";
 

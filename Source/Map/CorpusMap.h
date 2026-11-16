@@ -16,14 +16,18 @@
     corpus it draws lives as long as it does.
 
     The dot nearest the mouse, within pickRadius, is drawn larger; pressing or dragging plays it
-    through onSlicePicked, once for each dot passed over. Scrolling pans, Shift+scroll or a pinch
-    zooms around the cursor, and a double-click shows the whole map again. setLivePuck and
-    flashSlice take what the editor drained from AudioUIBridge, and updateFlashes, called each
-    frame, fades the rings and repaints. While state is Frozen the dots turn grey, a spinner shows
-    and the mouse plays nothing.
+    through onSlicePicked, once for each dot passed over. Pressing a dot also makes it
+    selectedSlice, which is drawn with a ring, and calls onSliceSelected; dragging selects nothing.
+    sliceColour gives the colour of a slice's dot. Scrolling pans, Shift+scroll or a pinch zooms
+    around the cursor, and a double-click shows the whole map again. setLivePuck and flashSlice
+    take what the editor drained from AudioUIBridge, and updateFlashes, called each frame, fades
+    the rings and repaints. While state is Frozen the dots turn grey, a spinner shows and the mouse
+    plays nothing.
 
     KitCatAudioProcessorEditor sets corpus and state when CorpusLoader changes, and connects
-    onSlicePicked to SlicePlayer::push.
+    onSlicePicked to SlicePlayer::push and onSliceSelected to NoteMapper::sliceSelected. NoteMapper
+    reads and sets selectedSlice, calls flashSlice when a key plays its slice, and asks sliceColour
+    for the colour of each mapped key.
 */
 
 class CorpusMap : public juce::Component
@@ -31,7 +35,7 @@ class CorpusMap : public juce::Component
 public:
     CorpusMap();
 
-    void paint (juce::Graphics& g) override;
+    void paint (juce::Graphics& graphics) override;
 
     void mouseMove        (const juce::MouseEvent& event) override;
     void mouseDrag        (const juce::MouseEvent& event) override;
@@ -45,6 +49,8 @@ public:
     void flashSlice    (int sliceIndex);
     void updateFlashes ();
 
+    juce::Colour sliceColour (int sliceIndex) const;
+
     enum class MapState
     {
         Playable,
@@ -56,11 +62,9 @@ public:
     std::function<void(int sliceIndex)> onSlicePicked;
     std::function<void(int sliceIndex)> onSliceSelected;
 
-    juce::Colour getSliceColour   (int sliceIndex) const;
-    void         setSelectedSlice (int sliceIndex);
-    int          getSelectedSlice () const { return selectedSlice; }
-
     MapState state = MapState::Playable;
+
+    int selectedSlice = -1;
 
     static constexpr float dotDiameter         = 6.0f;
     static constexpr float hoveredDotDiameter  = 11.0f;
@@ -77,6 +81,8 @@ public:
     static constexpr int loadingSpinnerSize = 40;
 
 private:
+    void paintSlices (juce::Graphics& graphics, const juce::AffineTransform& mapToScreen);
+
     int nearestSlice (juce::Point<float> position) const;
 
     std::optional<juce::Point<float>> cursorPosition;
@@ -91,7 +97,29 @@ private:
 
     juce::AffineTransform viewTransform;
 
-    int hoveredSlice  = -1;
-    int playedSlice   = -1;
-    int selectedSlice = -1;
+    int hoveredSlice = -1;
+    int playedSlice  = -1;
+
+    static constexpr float selectionRingOffset = 8.0f;
+
+    static constexpr float flashFinishedLevel   = 0.01f;
+    static constexpr float flashRingGrowth      = 14.0f;
+    static constexpr float flashRingAlpha       = 0.8f;
+    static constexpr float flashRingStrokeWidth = 1.5f;
+    static constexpr float flashDecay           = 0.82f;
+
+    static constexpr float frozenDotAlpha = 0.4f;
+
+    static constexpr float puckHaloBaseDiameter  = 14.0f;
+    static constexpr float puckHaloRmsScale      = 60.0f;
+    static constexpr float puckHaloMaximumGrowth = 30.0f;
+    static constexpr float puckHaloBaseAlpha     = 0.25f;
+    static constexpr float puckHaloAlphaRange    = 0.4f;
+    static constexpr float puckHaloAlphaRmsScale = 4.0f;
+    static constexpr float puckStrokeWidth       = 1.2f;
+
+    static constexpr float minimumSaturation       = 0.25f;
+    static constexpr float saturationRange         = 0.65f;
+    static constexpr float saturationDistanceScale = 2.0f;
+    static constexpr float sliceBrightness         = 0.95f;
 };

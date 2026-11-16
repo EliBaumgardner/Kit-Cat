@@ -22,8 +22,8 @@
     a block loading the old pointer after publish read an even count.
 
     KitCatAudioProcessor owns it. CorpusLoader publishes each finished analysis, the editor hands
-    publishedCorpus to CorpusMap, and SlicePlayer::render empties its slots when the generation
-    changes.
+    publishedCorpus to CorpusMap, and SlicePlayer::checkGeneration empties its slots when the
+    generation changes.
 */
 
 class CorpusPublisher

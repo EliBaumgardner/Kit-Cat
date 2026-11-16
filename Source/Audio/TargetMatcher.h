@@ -63,5 +63,15 @@ private:
 
     size_t recentIndex = 0;
 
-    std::uint32_t randomState = 123456789;
+    std::uint32_t randomState = randomSeed;
+
+    static constexpr double pitchDistanceScale     = 10.0;
+    static constexpr double repetitionPenaltyScale = 4.0;
+    static constexpr double weightFloor            = 1e-4;
+
+    static constexpr std::uint32_t randomSeed       = 123456789;
+    static constexpr std::uint32_t randomMultiplier = 1664525u;
+    static constexpr std::uint32_t randomIncrement  = 1013904223u;
+    static constexpr std::uint32_t randomMask       = 0x00ffffff;
+    static constexpr std::uint32_t randomRange      = 0x01000000;
 };

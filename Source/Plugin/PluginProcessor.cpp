@@ -5,7 +5,8 @@ KitCatAudioProcessor::KitCatAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      corpusLoader(settings, corpusPublisher, slicePlayer)
+      corpusLoader  (settings, corpusPublisher, slicePlayer),
+      noteMappings  (settings, undoManager)
 {
     const CorpusAnalysis defaults;
 
@@ -31,19 +32,20 @@ KitCatAudioProcessor::KitCatAudioProcessor()
     settings.setProperty(StateIdentifiers::CandidateCount, candidateCount.load(), nullptr);
     settings.setProperty(StateIdentifiers::RepetitionPenalty, repetitionPenalty.load(), nullptr);
     settings.setProperty(StateIdentifiers::MidiMappings, juce::String(), nullptr);
-
-    for (auto& mapping : midiMappings) {
-        mapping.store(-1, std::memory_order_relaxed);
-    }
 }
 
 void KitCatAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+    const int bandCount        = SliceAnalysis().bandCount;
+    const int coefficientCount = static_cast<int>(settings[StateIdentifiers::CoefficientCount]);
+
     slicePlayer.prepare(sampleRate);
-    targetAnalyser.prepare(sampleRate, targetWindowSize, targetHopSize, SliceAnalysis().bandCount, static_cast<int>(settings[StateIdentifiers::CoefficientCount]));
+    targetAnalyser.prepare(sampleRate, TargetAnalyser::defaultWindowSize, TargetAnalyser::defaultHopSize, bandCount, coefficientCount);
+
     targetMatcher.reset();
 
     inputRingBuffer.fill(0.0f);
+
     inputWritePos = 0;
     hopCounter    = 0;
 }
@@ -58,18 +60,26 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
 
     CorpusPublisher::BlockScope block { corpusPublisher };
 
+    const int numSamples    = buffer.getNumSamples();
+    const int inputChannels = getTotalNumInputChannels();
+
+    const float channelShare = 1.0f / static_cast<float>(juce::jmax(1, inputChannels));
+    const float gateGain     = juce::Decibels::decibelsToGain(inputGateThresholdDb.load());
+
     slicePlayer.checkGeneration(block.corpus);
 
-    for (const auto metadata : midiMessages) {
-        const auto message = metadata.getMessage();
+    for (const juce::MidiMessageMetadata metadata : midiMessages) {
+        const juce::MidiMessage message = metadata.getMessage();
 
         if (message.isNoteOn()) {
             const int noteNumber = message.getNoteNumber();
+            const int sliceIndex = noteMappings.slices[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
+
             const float velocity = message.getFloatVelocity();
-            const int sliceIndex = midiMappings[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
 
             if (sliceIndex >= 0 && block.corpus != nullptr) {
-                slicePlayer.triggerSlice(sliceIndex, velocity, *block.corpus, metadata.samplePosition);
+                slicePlayer.start(SlicePlayer::SlotKind::Slice, sliceIndex, velocity, *block.corpus, metadata.samplePosition);
+
                 audioUIBridge.pushFlash(sliceIndex);
             }
 
@@ -78,12 +88,6 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             audioUIBridge.pushMidiNote(message.getNoteNumber(), 0.0f, false);
         }
     }
-
-    const int numSamples    = buffer.getNumSamples();
-    const int inputChannels = getTotalNumInputChannels();
-
-    const float channelShare = 1.0f / static_cast<float>(juce::jmax(1, inputChannels));
-    const float gateGain     = juce::Decibels::decibelsToGain(inputGateThresholdDb.load());
 
     if (liveMatchingEnabled.load() && inputChannels > 0) {
         for (int sample = 0; sample < numSamples; ++sample) {
@@ -96,29 +100,31 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             inputRingBuffer[static_cast<size_t>(inputWritePos)] = monoSample * channelShare;
             inputWritePos = (inputWritePos + 1) % inputRingBufferSize;
 
-            if (++hopCounter >= targetHopSize) {
-                const size_t windowStart = static_cast<size_t>((inputWritePos - targetWindowSize + inputRingBufferSize) % inputRingBufferSize);
-                const size_t beforeWrap  = std::min(static_cast<size_t>(targetWindowSize), inputRingBuffer.size() - windowStart);
+            if (++hopCounter >= TargetAnalyser::defaultHopSize) {
+                const size_t windowStart = static_cast<size_t>((inputWritePos - TargetAnalyser::defaultWindowSize + inputRingBufferSize) % inputRingBufferSize);
+                const size_t beforeWrap  = std::min(static_cast<size_t>(TargetAnalyser::defaultWindowSize), inputRingBuffer.size() - windowStart);
 
                 hopCounter = 0;
 
                 std::copy_n(inputRingBuffer.begin() + static_cast<std::ptrdiff_t>(windowStart), beforeWrap, inputWindow.begin());
                 std::copy_n(inputRingBuffer.begin(), inputWindow.size() - beforeWrap, inputWindow.begin() + static_cast<std::ptrdiff_t>(beforeWrap));
 
-                TargetAnalyser::TargetFeatures features = targetAnalyser.processFrame(inputWindow.data(), targetWindowSize);
+                TargetAnalyser::TargetFeatures features = targetAnalyser.processFrame(inputWindow.data(), TargetAnalyser::defaultWindowSize);
 
                 if (features.rms >= gateGain && block.corpus != nullptr) {
                     TargetMatcher::MatchResult match = targetMatcher.match(features, *block.corpus, pitchWeight.load(), candidateCount.load(), repetitionPenalty.load());
 
                     if (match.sliceIndex >= 0) {
-                        const float grainGain = std::clamp(features.rms * 2.0f, 0.1f, 1.0f);
+                        const float scaledLevel = features.rms * grainGainScale;
+                        const float grainGain   = std::clamp(scaledLevel, minimumGrainGain, 1.0f);
 
-                        slicePlayer.triggerGrain(match.sliceIndex, grainGain, *block.corpus, sample);
+                        slicePlayer.start(SlicePlayer::SlotKind::Grain, match.sliceIndex, grainGain, *block.corpus, sample);
+
                         audioUIBridge.pushFlash(match.sliceIndex);
                         audioUIBridge.pushPuck(match.mapPosition, features.rms, true);
                     }
                 } else {
-                    audioUIBridge.pushPuck({ 0.5f, 0.5f }, features.rms, false);
+                    audioUIBridge.pushPuck(CorpusAnalysis::mapCentre, features.rms, false);
                 }
             }
         }
@@ -269,96 +275,6 @@ void KitCatAudioProcessor::valueTreePropertyChanged(juce::ValueTree& tree, const
 
     if (property == StateIdentifiers::RepetitionPenalty) {
         repetitionPenalty.store(static_cast<double>(tree[property]));
-    }
-
-    if (property == StateIdentifiers::MidiMappings) {
-        deserializeMappings(tree[property].toString());
-    }
-}
-
-void KitCatAudioProcessor::setNoteMapping(int noteNumber, int sliceIndex, juce::UndoManager* undo)
-{
-    if (noteNumber < 0 || noteNumber >= 128) {
-        return;
-    }
-
-    midiMappings[static_cast<size_t>(noteNumber)].store(sliceIndex, std::memory_order_relaxed);
-    settings.setProperty(StateIdentifiers::MidiMappings, serializeMappings(), undo);
-}
-
-int KitCatAudioProcessor::getNoteMapping(int noteNumber) const
-{
-    if (noteNumber < 0 || noteNumber >= 128) {
-        return -1;
-    }
-
-    return midiMappings[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
-}
-
-void KitCatAudioProcessor::clearNoteMapping(int noteNumber, juce::UndoManager* undo)
-{
-    if (noteNumber < 0 || noteNumber >= 128) {
-        return;
-    }
-
-    midiMappings[static_cast<size_t>(noteNumber)].store(-1, std::memory_order_relaxed);
-    settings.setProperty(StateIdentifiers::MidiMappings, serializeMappings(), undo);
-}
-
-void KitCatAudioProcessor::clearSliceMappings(int sliceIndex, juce::UndoManager* undo)
-{
-    for (size_t note = 0; note < midiMappings.size(); ++note) {
-        if (midiMappings[note].load(std::memory_order_relaxed) == sliceIndex) {
-            midiMappings[note].store(-1, std::memory_order_relaxed);
-        }
-    }
-
-    settings.setProperty(StateIdentifiers::MidiMappings, serializeMappings(), undo);
-}
-
-void KitCatAudioProcessor::clearAllMappings(juce::UndoManager* undo)
-{
-    for (auto& mapping : midiMappings) {
-        mapping.store(-1, std::memory_order_relaxed);
-    }
-
-    settings.setProperty(StateIdentifiers::MidiMappings, juce::String(), undo);
-}
-
-juce::String KitCatAudioProcessor::serializeMappings() const
-{
-    juce::StringArray pairs;
-
-    for (int note = 0; note < 128; ++note) {
-        const int slice = midiMappings[static_cast<size_t>(note)].load(std::memory_order_relaxed);
-
-        if (slice >= 0) {
-            pairs.add(juce::String(note) + ":" + juce::String(slice));
-        }
-    }
-
-    return pairs.joinIntoString(",");
-}
-
-void KitCatAudioProcessor::deserializeMappings(const juce::String& text)
-{
-    for (auto& mapping : midiMappings) {
-        mapping.store(-1, std::memory_order_relaxed);
-    }
-
-    const juce::StringArray pairs = juce::StringArray::fromTokens(text, ",", "");
-
-    for (const auto& pair : pairs) {
-        const int colonPos = pair.indexOfChar(':');
-
-        if (colonPos > 0) {
-            const int note  = pair.substring(0, colonPos).getIntValue();
-            const int slice = pair.substring(colonPos + 1).getIntValue();
-
-            if (note >= 0 && note < 128 && slice >= 0) {
-                midiMappings[static_cast<size_t>(note)].store(slice, std::memory_order_relaxed);
-            }
-        }
     }
 }
 

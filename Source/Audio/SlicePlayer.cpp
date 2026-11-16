@@ -23,7 +23,22 @@ void SlicePlayer::push(Command command)
     }
 }
 
-void SlicePlayer::triggerGrain(int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample)
+void SlicePlayer::checkGeneration(const CorpusAnalysis::Result* corpus)
+{
+    std::uint64_t generation = 0;
+
+    if (corpus != nullptr) {
+        generation = corpus->generation;
+    }
+
+    if (generation != playingGeneration) {
+        slots.fill({});
+
+        playingGeneration = generation;
+    }
+}
+
+void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample)
 {
     if (sliceIndex < 0 || sliceIndex >= static_cast<int>(corpus.slices.size())) {
         return;
@@ -33,12 +48,18 @@ void SlicePlayer::triggerGrain(int sliceIndex, float gain, const CorpusAnalysis:
 
     const double fileEnd       = static_cast<double>(corpus.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
     const double lengthSamples = lengthSeconds.load() * corpus.sampleRate;
-    double       endPosition   = static_cast<double>(slice.sound.endSample);
+
+    double endPosition = static_cast<double>(slice.sound.endSample);
+    double grainLength = 0.0;
 
     size_t chosen = 0;
 
     if (lengthSamples > 0.0) {
         endPosition = std::min(static_cast<double>(slice.sound.startSample) + lengthSamples, fileEnd);
+    }
+
+    if (kind == SlotKind::Grain) {
+        grainLength = std::max(1.0, endPosition - static_cast<double>(slice.sound.startSample));
     }
 
     for (size_t index = 0; index < slots.size(); ++index) {
@@ -47,35 +68,27 @@ void SlicePlayer::triggerGrain(int sliceIndex, float gain, const CorpusAnalysis:
             break;
         }
 
-        if (slots[index].elapsedSamples > slots[chosen].elapsedSamples) {
+        if (kind == SlotKind::Grain && slots[index].elapsedSamples > slots[chosen].elapsedSamples) {
+            chosen = index;
+        }
+
+        if (kind == SlotKind::Slice && slots[index].fadeGain < slots[chosen].fadeGain) {
             chosen = index;
         }
     }
 
     slots[chosen] = { .state       = SlotState::Playing,
-                      .kind        = SlotKind::Grain,
+                      .kind        = kind,
                       .fileIndex   = slice.fileIndex,
                       .startDelay  = startSample,
                       .position    = static_cast<double>(slice.sound.startSample),
                       .endPosition = endPosition,
-                      .grainLength = std::max(1.0, endPosition - static_cast<double>(slice.sound.startSample)),
+                      .grainLength = grainLength,
                       .targetGain  = gain };
-}
-
-void SlicePlayer::checkGeneration(const CorpusAnalysis::Result* corpus)
-{
-    const std::uint64_t generation = (corpus != nullptr) ? corpus->generation : 0;
-
-    if (generation != playingGeneration) {
-        slots.fill({});
-        playingGeneration = generation;
-    }
 }
 
 void SlicePlayer::render(juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus)
 {
-    checkGeneration(corpus);
-
     fadeSamples = fadeSeconds.load() * hostSampleRate;
 
     takeCommands(corpus);
@@ -104,53 +117,10 @@ void SlicePlayer::takeCommands(const CorpusAnalysis::Result* corpus)
             }
         }
 
-        if (command.kind == CommandKind::Play && corpus != nullptr && command.sliceIndex >= 0 && command.sliceIndex < static_cast<int>(corpus->slices.size())) {
-            startSlice(command.sliceIndex, *corpus);
+        if (command.kind == CommandKind::Play && corpus != nullptr) {
+            start(SlotKind::Slice, command.sliceIndex, 1.0f, *corpus, 0);
         }
     });
-}
-
-void SlicePlayer::startSlice(int sliceIndex, const CorpusAnalysis::Result& corpus)
-{
-    triggerSlice(sliceIndex, 1.0f, corpus, 0);
-}
-
-void SlicePlayer::triggerSlice(int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample)
-{
-    if (sliceIndex < 0 || sliceIndex >= static_cast<int>(corpus.slices.size())) {
-        return;
-    }
-
-    const CorpusAnalysis::Slice& slice = corpus.slices[static_cast<size_t>(sliceIndex)];
-
-    const double fileEnd       = static_cast<double>(corpus.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
-    const double lengthSamples = lengthSeconds.load() * corpus.sampleRate;
-    double       endPosition   = static_cast<double>(slice.sound.endSample);
-
-    size_t chosen = 0;
-
-    if (lengthSamples > 0.0) {
-        endPosition = std::min(static_cast<double>(slice.sound.startSample) + lengthSamples, fileEnd);
-    }
-
-    for (size_t index = 0; index < slots.size(); ++index) {
-        if (slots[index].state == SlotState::Idle) {
-            chosen = index;
-            break;
-        }
-
-        if (slots[index].fadeGain < slots[chosen].fadeGain) {
-            chosen = index;
-        }
-    }
-
-    slots[chosen] = { .state       = SlotState::Playing,
-                      .kind        = SlotKind::Slice,
-                      .fileIndex   = slice.fileIndex,
-                      .startDelay  = startSample,
-                      .position    = static_cast<double>(slice.sound.startSample),
-                      .endPosition = endPosition,
-                      .targetGain  = gain };
 }
 
 void SlicePlayer::renderSlot(Slot& slot, juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result& corpus) const

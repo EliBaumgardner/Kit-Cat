@@ -9,8 +9,9 @@ It runs as a standalone app, an AU and a VST3, written in C++20 with [JUCE](http
 1. **Analysis.** Loading a corpus cuts each file into slices, either at the start of each sound or as fixed 60 ms grains. Each slice's timbre and pitch are measured, and the slices are laid out on a 2D map with similar sounds close together. This runs in the background and takes a few seconds.
 2. **Matching.** Every 5.8 ms, the last 23 ms of input is measured the same way, and one of the closest slices starts as a short grain. The grains overlap, so the output is continuous.
 3. **The map.** Each slice is a dot, coloured by its position, so similar sounds share a colour. A puck marks where the live input lands and the dots that answer it flash. Dragging the mouse across the map plays the nearest dot, crossfading from one to the next. Scroll pans, pinch or Shift+scroll zooms around the cursor, and a double-click shows the whole map.
+4. **The keyboard.** The keys along the bottom of the map can each be mapped to a dot. A mapped key plays that dot's slice, from the mouse or from a MIDI keyboard. See [Playing slices from keys](#playing-slices-from-keys).
 
-Live input and the map can play at the same time.
+Live input, the map and the keys can play at the same time.
 
 ## Getting started
 
@@ -20,6 +21,23 @@ Live input and the map can play at the same time.
 4. Set **Match live input** to **On** and make a sound.
 
 Short, varied material makes the best corpus: drums, speech, textures, or an instrument played many ways. A single sustained note leaves little to choose from.
+
+## Playing slices from keys
+
+The keyboard along the bottom of the map has a key for each MIDI note. A key mapped to a dot plays that dot's slice, and a MIDI keyboard plays the same keys. A mapped key shows a small dot in its slice's colour. At first the keyboard shows C2 to C6. The two octave buttons beside the range shift the keys shown down or up by one octave. Mappings outside the range stay, and a MIDI note plays its slice whether or not its key is shown.
+
+**Making a mapping.** Either way round works:
+
+- Click a dot, then click a key or play a key on your MIDI keyboard.
+- Click a key, then click a dot.
+
+The status line beside the range says what happened. The key and the dot stay selected afterwards. Clicking another dot moves the selected key to it. Clicking another key maps that key to the selected dot as well, so one dot can have several keys, but a key has only one dot. A MIDI note maps the same way, as long as no key is selected.
+
+**What a mapped key does.** It plays its slice from the start, at the loudness of the key's velocity. The slice plays to its end, or for **Slice length** if that is set, so letting go of the key does not stop it. Keys can sound together, the dot flashes, and the key lights while you hold it on a MIDI keyboard. Clicking a mapped key with the mouse plays it and selects its dot.
+
+**Unmapping.** Right-click a key to unmap it. **Unmap** unmaps the selected key, or every key of the selected dot when no key is selected. **Clear all** unmaps every key.
+
+**Slice numbers.** A mapping names a slice by its number in the corpus. If you load another corpus, or analyse again with different settings, each key keeps its number and may now play a different sound. Mappings are saved with the project.
 
 ## Settings
 
@@ -40,9 +58,10 @@ Analysis settings apply when you click **Analyse again with the current settings
 | Variation (Top-K) | How many of the closest slices to pick from at random. 1 always plays the closest. |
 | Repetition penalty | How strongly to avoid slices from the last few grains. |
 | **Playback** | |
-| Crossfade | The fade between dots when playing the map with the mouse. |
+| Crossfade | The fade between dots when playing the map with the mouse, and the fade in and out of a slice played from a key. |
+| Slice length | How long each slice plays, counted from where it starts. 0 plays each slice to its own end. A longer time runs on into the rest of the file and stops at the end of the file. It applies to the map, to keys and to live input, where it sets the length of each grain. |
 
-The settings button at the top right holds the theme colour and interface zoom, saved on this computer rather than in the project. **Save** and **Load analysis** store the slices and map so a large corpus isn't analysed twice; keep the file beside its corpus folder.
+The settings button at the top right holds the theme colour and interface zoom, saved on this computer rather than in the project. **Save analysis** and **Load analysis** store the slices and map so a large corpus isn't analysed twice; keep the file beside its corpus folder.
 
 ## Building
 

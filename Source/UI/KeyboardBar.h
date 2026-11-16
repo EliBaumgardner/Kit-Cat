@@ -10,14 +10,17 @@
 #include <functional>
 
 /*
-    The keyboard bar along the bottom of the map: an on-screen piano visualizer and MIDI note mapping
-    controller. It holds octave shifting controls (◀, ▶, and note range display), a status prompt
-    explaining the current mapping state or action, action buttons to unmap or clear mappings, and the
-    ArsNovaUI::PianoKeyboard component displaying mapped samples, active note presses, and selections.
+    The bar along the bottom of the map: a row of controls above pianoKeyboard, an
+    ArsNovaUI::PianoKeyboard showing the keys. The row holds two octave buttons that shift the
+    keys down or up by 12 notes with the lowest and highest note shown beside them, statusLabel in
+    the space between, and actionsPane on the right with unmapButton (Unmap) and a Clear all
+    button. It holds no logic of its own beyond the octave buttons: Unmap and Clear all call
+    onUnmapClicked and onClearAllClicked, which KitCatAudioProcessorEditor assigns, along with the
+    click callbacks of pianoKeyboard.
 
-    KitCatAudioProcessorEditor wires it to CorpusMap and KitCatAudioProcessor so that selecting a
-    sample and pressing a key (or pressing a key and selecting a sample) establishes a mapping, and
-    incoming/clicked MIDI notes trigger the mapped slices while visualizing the keys.
+    NoteMapper writes statusLabel, enables unmapButton, which starts disabled, and sets which keys
+    pianoKeyboard shows as selected and mapped. The editor's timerCallback shows a key as pressed
+    for each MIDI note-on and releases it for each note-off.
 */
 
 class KeyboardBar : public ArsNovaUI::Bar
@@ -27,36 +30,27 @@ public:
 
     void resized () override;
 
-    void setPrompt       (const juce::String& text);
-    void setSelectedKey  (int noteNumber);
-    int  getSelectedKey  () const;
-    void clearSelection  ();
-
-    void setKeyMapped    (int noteNumber, bool mapped, juce::Colour markerColour = juce::Colour());
-    bool isKeyMapped     (int noteNumber) const;
-    void clearAllMappings();
-
-    void setKeyPressed   (int noteNumber, bool pressed);
-    void setUnmapEnabled (bool enabled);
-
-    void updateRangeLabel();
-
-    std::function<void(int noteNumber)> onNoteClicked;
-    std::function<void(int noteNumber)> onNoteRightClicked;
     std::function<void()> onUnmapClicked;
     std::function<void()> onClearAllClicked;
 
     ArsNovaUI::PianoKeyboard pianoKeyboard;
 
+    juce::Label statusLabel;
+
+    ArsNovaUI::ButtonPane actionsPane;
+
+    ArsNovaUI::IconButton& unmapButton;
+
     static constexpr int defaultHeight = 94;
 
 private:
-    ArsNovaUI::ButtonPane octavePane;
-    ArsNovaUI::ButtonPane actionsPane;
+    void showRange ();
 
-    ArsNovaUI::IconButton* unmapButton = nullptr;
-    ArsNovaUI::IconButton* clearButton = nullptr;
+    ArsNovaUI::ButtonPane octavePane;
 
     juce::Label rangeLabel;
-    juce::Label statusLabel;
+
+    static constexpr int rangeLabelWidth  = 64;
+    static constexpr int actionsPaneWidth = 150;
+    static constexpr int toolbarGap       = 4;
 };

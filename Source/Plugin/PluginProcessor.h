@@ -6,6 +6,7 @@
 #include "Audio/TargetAnalyser.h"
 #include "Audio/TargetMatcher.h"
 #include "Plugin/CorpusLoader.h"
+#include "Plugin/NoteMappings.h"
 #include "Plugin/StateIdentifiers.h"
 
 #include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
@@ -17,23 +18,29 @@
 
 /*
     The plugin instance the host creates, owner of everything the sound depends on: the settings,
-    the corpus and its analysis, the live engine and the bridge to the screen. It outlives any
-    editor window.
+    the corpus and its analysis, the table of MIDI note mappings, the live engine and the bridge to
+    the screen. It outlives any editor window.
 
-    settings is one ValueTree of type KitCatState holding every setting and the corpus path, keyed
-    by StateIdentifiers and edited through undoManager. The processor listens to it and copies each
-    setting the audio thread reads into an atomic: liveMatchingEnabled, inputGateThresholdDb,
-    pitchWeight, candidateCount, repetitionPenalty, and SlicePlayer's fadeSeconds and lengthSeconds.
+    settings is one ValueTree of type KitCatState holding every setting, the corpus path and the
+    note mappings, keyed by StateIdentifiers and edited through undoManager. The processor listens
+    to it and copies each setting the audio thread reads into an atomic: liveMatchingEnabled,
+    inputGateThresholdDb, pitchWeight, candidateCount, repetitionPenalty, and SlicePlayer's
+    fadeSeconds and lengthSeconds; noteMappings does the same for its MidiMappings property.
     getStateInformation saves settings with colourPresets; setStateInformation restores both,
     clears the undo history and analyses the corpus again.
 
-    processBlock runs live matching. With it on, the input is mixed to mono into a 4096-sample
-    ring, and every targetHopSize samples TargetAnalyser reads the last targetWindowSize. Above
-    the input gate, TargetMatcher picks a slice, SlicePlayer starts it as a grain at that sample
-    with a level following the input's, and AudioUIBridge gets a flash and a puck. The buffer is
-    then cleared, so the input is never heard, and SlicePlayer::render mixes in the grains and
-    slices. CorpusPublisher::BlockScope holds the corpus for the whole block, and processBlock is
-    declared nonblocking: it never allocates, locks or waits.
+    processBlock first plays MIDI notes. For each note-on whose note noteMappings maps to a slice,
+    SlicePlayer starts that slice at the note's velocity at the event's sample and AudioUIBridge
+    gets a flash; every note-on and note-off also goes to AudioUIBridge as a note event, and a
+    note-off stops nothing, because a slice plays on to its end. Then, with live matching on, the
+    input is mixed to mono into a 4096-sample ring, and every TargetAnalyser::defaultHopSize
+    samples TargetAnalyser reads the last TargetAnalyser::defaultWindowSize. Above the input gate,
+    TargetMatcher picks a slice, SlicePlayer starts it as a grain at that sample with a level
+    following the input's, and AudioUIBridge gets a flash and a puck. The buffer is then cleared,
+    so the input is never heard, and SlicePlayer::render mixes in the slices and grains.
+    CorpusPublisher::BlockScope holds the corpus for the whole block, SlicePlayer::checkGeneration
+    runs once at its start, and processBlock is declared nonblocking: it never allocates, locks or
+    waits.
 */
 
 class KitCatAudioProcessor : public juce::AudioProcessor, private juce::ValueTree::Listener
@@ -78,16 +85,7 @@ public:
 
     AudioUIBridge audioUIBridge;
 
-    void setNoteMapping     (int noteNumber, int sliceIndex, juce::UndoManager* undo = nullptr);
-    int  getNoteMapping     (int noteNumber) const;
-    void clearNoteMapping   (int noteNumber, juce::UndoManager* undo = nullptr);
-    void clearSliceMappings (int sliceIndex, juce::UndoManager* undo = nullptr);
-    void clearAllMappings   (juce::UndoManager* undo = nullptr);
-
-    juce::String serializeMappings () const;
-    void deserializeMappings (const juce::String& text);
-
-    std::array<std::atomic<int>, 128> midiMappings;
+    NoteMappings noteMappings;
 
     std::atomic<bool>   liveMatchingEnabled { false };
     std::atomic<float>  inputGateThresholdDb { -40.0f };
@@ -96,8 +94,6 @@ public:
     std::atomic<double> repetitionPenalty { 0.5 };
 
     static constexpr int inputRingBufferSize = 4096;
-    static constexpr int targetWindowSize    = 1024;
-    static constexpr int targetHopSize       = 256;
 
 private:
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
@@ -106,9 +102,12 @@ private:
 
     TargetMatcher targetMatcher;
 
-    std::array<float, inputRingBufferSize> inputRingBuffer {};
-    std::array<float, targetWindowSize>    inputWindow {};
+    std::array<float, inputRingBufferSize>               inputRingBuffer {};
+    std::array<float, TargetAnalyser::defaultWindowSize> inputWindow {};
 
     int inputWritePos = 0;
     int hopCounter    = 0;
+
+    static constexpr float grainGainScale   = 2.0f;
+    static constexpr float minimumGrainGain = 0.1f;
 };

@@ -32,11 +32,18 @@ public:
 
     TargetAnalyser();
 
-    void prepare (double sampleRate, int windowSize = 1024, int hopSize = 256, int bandCount = 40, int coefficientCount = 13);
+    void prepare (double sampleRate, int windowSize = defaultWindowSize, int hopSize = defaultHopSize, int bandCount = defaultBandCount, int coefficientCount = defaultCoefficientCount);
 
     TargetFeatures processFrame (const float* windowSamples, int sampleCount);
 
-    static constexpr int maximumCoefficients = 40;
+    static constexpr int maximumCoefficients     = 40;
+    static constexpr int defaultWindowSize       = 1024;
+    static constexpr int defaultHopSize          = 256;
+    static constexpr int defaultBandCount        = 40;
+    static constexpr int defaultCoefficientCount = 13;
+    static constexpr int defaultBinCount         = defaultWindowSize / 2 + 1;
+
+    static constexpr float silenceLevel = 1e-5f;
 
     static constexpr double minimumFrequency = 20.0;
     static constexpr double maximumFrequency = 20000.0;
@@ -58,13 +65,13 @@ private:
 
     double sampleRate = 44100.0;
 
-    int windowSize       = 1024;
-    int fftSize          = 1024;
-    int hopSize          = 256;
-    int bandCount        = 40;
-    int coefficientCount = 13;
+    int windowSize       = defaultWindowSize;
+    int fftSize          = defaultWindowSize;
+    int hopSize          = defaultHopSize;
+    int bandCount        = defaultBandCount;
+    int coefficientCount = defaultCoefficientCount;
 
-    fluid::index binCount = 513;
+    fluid::index binCount = defaultBinCount;
 
     fluid::RealVector inputBuffer;
     fluid::RealVector magnitude;

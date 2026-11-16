@@ -1,21 +1,22 @@
 #include "Audio/TargetAnalyser.h"
+#include "Analysis/SliceAnalysis.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
 TargetAnalyser::TargetAnalyser()
-    : inputBuffer(1024),
-      magnitude(513),
-      mels(40),
-      coefficients(13),
-      spectrum(513),
-      stft(1024, 1024, 256),
-      bands(40, 1024),
-      dct(40, 13),
-      pitchFFT(1024)
+    : inputBuffer (defaultWindowSize),
+      magnitude   (defaultBinCount),
+      mels        (defaultBandCount),
+      coefficients(defaultCoefficientCount),
+      spectrum    (defaultBinCount),
+      stft        (defaultWindowSize, defaultWindowSize, defaultHopSize),
+      bands       (defaultBandCount, defaultWindowSize),
+      dct         (defaultBandCount, defaultCoefficientCount),
+      pitchFFT    (defaultWindowSize)
 {
-    prepare(44100.0, 1024, 256, 40, 13);
+    prepare(44100.0, defaultWindowSize, defaultHopSize, defaultBandCount, defaultCoefficientCount);
 }
 
 void TargetAnalyser::prepare(double newSampleRate, int newWindowSize, int newHopSize, int newBandCount, int newCoefficientCount)
@@ -65,7 +66,7 @@ TargetAnalyser::TargetFeatures TargetAnalyser::processFrame(const float* windowS
 
     features.rms = static_cast<float>(std::sqrt(sumSquares / static_cast<double>(windowSize)));
 
-    if (features.rms < 1e-5f) {
+    if (features.rms < silenceLevel) {
         return features;
     }
 
@@ -154,6 +155,8 @@ void TargetAnalyser::detectPitch(TargetFeatures& features)
     features.pitchConfidence = std::max(1.0 + bestValue, 0.0);
 
     if (pitch > minimumFrequency) {
-        features.pitchNote = 69.0 + 12.0 * std::log2(pitch / 440.0);
+        const double frequencyRatio = pitch / SliceAnalysis::referenceFrequency;
+
+        features.pitchNote = SliceAnalysis::referenceNote + SliceAnalysis::semitonesPerOctave * std::log2(frequencyRatio);
     }
 }

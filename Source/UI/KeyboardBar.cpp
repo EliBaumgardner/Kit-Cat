@@ -2,51 +2,35 @@
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
 KeyboardBar::KeyboardBar()
-    : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)
+    : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio),
+      unmapButton   (actionsPane.addButton(nullptr, "Unmap the selected note or sample"))
 {
-    ArsNovaUI::IconButton& octDown = octavePane.addButton(nullptr, "Shift keyboard one octave down", [this] {
+    ArsNovaUI::IconButton& octaveDownButton = octavePane.addButton(nullptr, "Shift keyboard one octave down", [this] {
         pianoKeyboard.shiftOctave(-1);
-        updateRangeLabel();
-    });
-    octDown.setText("<");
 
-    ArsNovaUI::IconButton& octUp = octavePane.addButton(nullptr, "Shift keyboard one octave up", [this] {
+        showRange();
+    });
+
+    ArsNovaUI::IconButton& octaveUpButton = octavePane.addButton(nullptr, "Shift keyboard one octave up", [this] {
         pianoKeyboard.shiftOctave(1);
-        updateRangeLabel();
+
+        showRange();
     });
-    octUp.setText(">");
 
-    rangeLabel.setJustificationType(juce::Justification::centred);
+    ArsNovaUI::IconButton& clearButton = actionsPane.addButton(nullptr, "Clear all MIDI note mappings", [this] { onClearAllClicked(); });
 
-    statusLabel.setJustificationType(juce::Justification::centredLeft);
+    octaveDownButton.setText("<");
+    octaveUpButton.setText(">");
+    unmapButton.setText("Unmap");
+    clearButton.setText("Clear all");
     statusLabel.setText("Click a sample or key to map", juce::dontSendNotification);
 
-    unmapButton = &actionsPane.addButton(nullptr, "Unmap the selected note or sample", [this] {
-        if (onUnmapClicked) {
-            onUnmapClicked();
-        }
-    });
-    unmapButton->setText("Unmap");
-    unmapButton->setEnabled(false);
+    unmapButton.setEnabled(false);
 
-    clearButton = &actionsPane.addButton(nullptr, "Clear all MIDI note mappings", [this] {
-        if (onClearAllClicked) {
-            onClearAllClicked();
-        }
-    });
-    clearButton->setText("Clear all");
+    unmapButton.onClick = [this] { onUnmapClicked(); };
 
-    pianoKeyboard.onNoteClicked = [this](int noteNumber) {
-        if (onNoteClicked) {
-            onNoteClicked(noteNumber);
-        }
-    };
-
-    pianoKeyboard.onNoteRightClicked = [this](int noteNumber) {
-        if (onNoteRightClicked) {
-            onNoteRightClicked(noteNumber);
-        }
-    };
+    rangeLabel.setJustificationType(juce::Justification::centred);
+    statusLabel.setJustificationType(juce::Justification::centredLeft);
 
     addAndMakeVisible(octavePane);
     addAndMakeVisible(rangeLabel);
@@ -54,98 +38,46 @@ KeyboardBar::KeyboardBar()
     addAndMakeVisible(actionsPane);
     addAndMakeVisible(pianoKeyboard);
 
-    updateRangeLabel();
+    showRange();
 }
 
 void KeyboardBar::resized()
 {
     const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    juce::Rectangle<int> bounds = getContentBounds();
-
+    juce::Rectangle<int> bounds  = getContentBounds();
     juce::Rectangle<int> toolbar = bounds.removeFromTop(ArsNovaUI::Theme::barHeight);
-    bounds.removeFromTop(4);
 
     const int octaveWidth = octavePane.idealWidth(toolbar.getHeight());
-    const int actionWidth = actionsPane.idealWidth(toolbar.getHeight());
-    const int rangeWidth  = 64;
+    const int halfSpacing = contentSpacing / 2;
+
+    bounds.removeFromTop(toolbarGap);
 
     statusLabel.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight));
-    statusLabel.setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
-
     rangeLabel.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Mono, ArsNovaUI::Theme::textHeight));
+
+    statusLabel.setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
     rangeLabel.setColour(juce::Label::textColourId, lookAndFeel.mutedTextColour);
 
     octavePane.setBounds(toolbar.removeFromLeft(octaveWidth));
-    toolbar.removeFromLeft(contentSpacing / 2);
+    actionsPane.setBounds(toolbar.removeFromRight(actionsPaneWidth));
 
-    rangeLabel.setBounds(toolbar.removeFromLeft(rangeWidth));
-    toolbar.removeFromLeft(contentSpacing);
-
-    actionsPane.setBounds(toolbar.removeFromRight(actionWidth));
+    toolbar.removeFromLeft(halfSpacing);
     toolbar.removeFromRight(contentSpacing);
 
-    statusLabel.setBounds(toolbar);
+    rangeLabel.setBounds(toolbar.removeFromLeft(rangeLabelWidth));
 
+    toolbar.removeFromLeft(contentSpacing);
+
+    statusLabel.setBounds(toolbar);
     pianoKeyboard.setBounds(bounds);
 }
 
-void KeyboardBar::setPrompt(const juce::String& text)
+void KeyboardBar::showRange()
 {
-    statusLabel.setText(text, juce::dontSendNotification);
-}
+    const juce::String lowestName  = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.getLowestNote());
+    const juce::String highestName = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.getHighestNote());
+    const juce::String rangeText   = lowestName + " - " + highestName;
 
-void KeyboardBar::setSelectedKey(int noteNumber)
-{
-    pianoKeyboard.setSelectedKey(noteNumber);
-    setUnmapEnabled(noteNumber >= 0 && pianoKeyboard.isKeyMapped(noteNumber));
-}
-
-int KeyboardBar::getSelectedKey() const
-{
-    return pianoKeyboard.getSelectedKey();
-}
-
-void KeyboardBar::clearSelection()
-{
-    pianoKeyboard.clearSelection();
-    setUnmapEnabled(false);
-}
-
-void KeyboardBar::setKeyMapped(int noteNumber, bool mapped, juce::Colour markerColour)
-{
-    pianoKeyboard.setKeyMapped(noteNumber, mapped, markerColour);
-    if (pianoKeyboard.getSelectedKey() == noteNumber) {
-        setUnmapEnabled(mapped);
-    }
-}
-
-bool KeyboardBar::isKeyMapped(int noteNumber) const
-{
-    return pianoKeyboard.isKeyMapped(noteNumber);
-}
-
-void KeyboardBar::clearAllMappings()
-{
-    pianoKeyboard.clearAllMappings();
-    setUnmapEnabled(false);
-}
-
-void KeyboardBar::setKeyPressed(int noteNumber, bool pressed)
-{
-    pianoKeyboard.setKeyPressed(noteNumber, pressed);
-}
-
-void KeyboardBar::setUnmapEnabled(bool enabled)
-{
-    if (unmapButton != nullptr) {
-        unmapButton->setEnabled(enabled);
-    }
-}
-
-void KeyboardBar::updateRangeLabel()
-{
-    rangeLabel.setText(ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.getLowestNote()) + " - " +
-                       ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.getHighestNote()),
-                       juce::dontSendNotification);
+    rangeLabel.setText(rangeText, juce::dontSendNotification);
 }

@@ -94,8 +94,9 @@ TargetMatcher::MatchResult TargetMatcher::match(const TargetAnalyser::TargetFeat
 void TargetMatcher::reset()
 {
     recentSlices.fill(-1);
+
     recentIndex = 0;
-    randomState = 123456789;
+    randomState = randomSeed;
 }
 
 double TargetMatcher::calculateDistance(int sliceIndex, const CorpusAnalysis::Result& corpus, const std::array<double, TargetAnalyser::maximumCoefficients>& targetMfccs,
@@ -106,8 +107,9 @@ double TargetMatcher::calculateDistance(int sliceIndex, const CorpusAnalysis::Re
 
     const double sliceNote      = corpus.pitchNotes[slice];
     const double sliceConfident = corpus.slices[slice].sound.pitchConfidence;
-    double       timbreDistSq   = 0.0;
-    double       distance       = 0.0;
+
+    double timbreDistSq = 0.0;
+    double distance     = 0.0;
 
     for (size_t coeff = 1; coeff < static_cast<size_t>(coefficientCount); ++coeff) {
         const double diff = targetMfccs[coeff] - corpus.standardizedMfccs[row + coeff];
@@ -118,14 +120,14 @@ double TargetMatcher::calculateDistance(int sliceIndex, const CorpusAnalysis::Re
     distance = timbreDistSq;
 
     if (targetConfidence > SliceAnalysis::voicedConfidence && sliceConfident > SliceAnalysis::voicedConfidence && targetNote > 0.0 && sliceNote > 0.0) {
-        const double octaveDiff  = (targetNote - sliceNote) / 12.0;
+        const double octaveDiff  = (targetNote - sliceNote) / SliceAnalysis::semitonesPerOctave;
         const double pitchDistSq = octaveDiff * octaveDiff;
 
-        distance = timbreDistSq * (1.0 - pitchWeight) + pitchDistSq * (pitchWeight * 10.0);
+        distance = timbreDistSq * (1.0 - pitchWeight) + pitchDistSq * (pitchWeight * pitchDistanceScale);
     }
 
     if (repetitionPenalty > 0.0 && std::find(recentSlices.begin(), recentSlices.end(), sliceIndex) != recentSlices.end()) {
-        distance *= 1.0 + repetitionPenalty * 4.0;
+        distance *= 1.0 + repetitionPenalty * repetitionPenaltyScale;
     }
 
     return distance;
@@ -144,12 +146,12 @@ int TargetMatcher::selectCandidate(const std::array<Candidate, maximumCandidates
     }
 
     for (size_t index = 0; index < count; ++index) {
-        weights[index]  = 1.0 / (candidates[index].distance + 1e-4);
+        weights[index]  = 1.0 / (candidates[index].distance + weightFloor);
         totalWeight    += weights[index];
     }
 
-    randomState = randomState * 1664525u + 1013904223u;
-    target      = static_cast<double>(randomState & 0x00ffffff) / static_cast<double>(0x01000000) * totalWeight;
+    randomState = randomState * randomMultiplier + randomIncrement;
+    target      = static_cast<double>(randomState & randomMask) / static_cast<double>(randomRange) * totalWeight;
 
     for (size_t index = 0; index < count; ++index) {
         accumulated += weights[index];

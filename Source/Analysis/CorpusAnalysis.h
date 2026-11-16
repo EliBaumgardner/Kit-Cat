@@ -98,6 +98,31 @@ public:
     static constexpr const char* audioFilePattern    = "*.wav;*.aif;*.aiff;*.flac;*.mp3";
     static constexpr const char* analysisFilePattern = "*.json";
 
+    static constexpr juce::Point<float> mapCentre { 0.5f, 0.5f };
+
 private:
-    void layOutMap (Result& result) const;
+    void layOutMap  (Result& result) const;
+    void readSlices (const juce::Array<juce::var>& slices, const juce::String& analysisFileName, Result& result) const;
+
+    int buildSubTree (Result& result, std::vector<size_t>& order, size_t start, size_t end, size_t depth) const;
+
+    static constexpr const char* versionKey         = "version";
+    static constexpr const char* sampleRateKey      = "sampleRate";
+    static constexpr const char* sourceKey          = "source";
+    static constexpr const char* relativeSourceKey  = "relativeSource";
+    static constexpr const char* filesKey           = "files";
+    static constexpr const char* slicesKey          = "slices";
+    static constexpr const char* pathKey            = "path";
+    static constexpr const char* relativePathKey    = "relativePath";
+    static constexpr const char* lengthKey          = "length";
+    static constexpr const char* fileKey            = "file";
+    static constexpr const char* startKey           = "start";
+    static constexpr const char* endKey             = "end";
+    static constexpr const char* xKey               = "x";
+    static constexpr const char* yKey               = "y";
+    static constexpr const char* pitchKey           = "pitch";
+    static constexpr const char* pitchConfidenceKey = "pitchConfidence";
+    static constexpr const char* mfccKey            = "mfcc";
+
+    static constexpr double minimumDeviation = 1e-6;
 };
