@@ -1,4 +1,5 @@
 #include "UI/ParameterPanel.h"
+#include "Audio/TargetAnalyser.h"
 #include "Plugin/StateIdentifiers.h"
 
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
@@ -197,7 +198,7 @@ void ParameterPanel::formatEditors()
 
     thresholdEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 10.0, 2));
     minimumSliceEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(1.0, 999.0));
-    coefficientEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(2.0, 40.0));
+    coefficientEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(2.0, TargetAnalyser::maximumCoefficients));
     neighbourEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(2.0, 99.0));
     minimumDistanceEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, 2));
 

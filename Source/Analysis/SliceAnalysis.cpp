@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 SliceAnalysis::Result SliceAnalysis::analyse(const juce::File& file, const std::function<bool()>& shouldStop) const
 {
@@ -49,7 +50,7 @@ void SliceAnalysis::readMonoSamples(const juce::File& file, Result& result) cons
 
     reader.reset(formats.createReaderFor(file));
 
-    if (reader == nullptr) {
+    if (reader == nullptr || reader->numChannels == 0 || reader->sampleRate <= 0.0 || reader->lengthInSamples > std::numeric_limits<int>::max()) {
         result.error = "Could not read " + file.getFullPathName();
         return;
     }
@@ -145,6 +146,10 @@ void SliceAnalysis::collectSlices(const Frames& frames, Result& result) const
     const size_t mfccWidth = static_cast<size_t>(coefficientCount);
 
     std::vector<juce::Range<juce::int64>> spans;
+
+    if (result.lengthInSamples == 0) {
+        return;
+    }
 
     if (slicingMode == SlicingMode::Granular) {
         const juce::int64 grainLengthSamples = std::max(static_cast<juce::int64>(1), static_cast<juce::int64>(grainSizeMilliseconds * sampleRate / 1000.0));

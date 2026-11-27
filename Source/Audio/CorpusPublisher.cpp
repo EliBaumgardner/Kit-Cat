@@ -34,6 +34,30 @@ void CorpusPublisher::publish(std::shared_ptr<CorpusAnalysis::Result> corpus)
     }
 
     collectRetiredCorpora();
+
+    if (! retiredCorpora.empty()) {
+        startTimer(collectionIntervalMilliseconds);
+    }
+}
+
+CorpusPublisher::BlockScope::BlockScope(CorpusPublisher& publisher)
+    : publisher(publisher),
+      corpus   (publisher.beginBlock())
+{
+}
+
+CorpusPublisher::BlockScope::~BlockScope()
+{
+    publisher.endBlock();
+}
+
+void CorpusPublisher::timerCallback()
+{
+    collectRetiredCorpora();
+
+    if (retiredCorpora.empty()) {
+        stopTimer();
+    }
 }
 
 void CorpusPublisher::collectRetiredCorpora()

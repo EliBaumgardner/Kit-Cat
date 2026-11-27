@@ -119,3 +119,42 @@ TEST_CASE("the live analyser's pitch step agrees with FluCoMa's YINFFT on the sa
 
     CHECK(disagreements == 0);
 }
+
+TEST_CASE("the live analyser's first 13 MFCCs are the same whether it computes 13 or 20", "[analyser]")
+{
+    constexpr double sampleRate = 44100.0;
+    constexpr double frequency  = 440.0;
+    constexpr double amplitude  = 0.5;
+    constexpr double tolerance  = 1e-9;
+
+    constexpr int windowSize       = 1024;
+    constexpr int hopSize          = 256;
+    constexpr int bandCount        = 40;
+    constexpr int fewCoefficients  = 13;
+    constexpr int manyCoefficients = 20;
+
+    TargetAnalyser fewAnalyser;
+    TargetAnalyser manyAnalyser;
+
+    std::vector<float> window(windowSize);
+
+    TargetAnalyser::TargetFeatures few;
+    TargetAnalyser::TargetFeatures many;
+
+    fewAnalyser.prepare(sampleRate, windowSize, hopSize, bandCount, fewCoefficients);
+    manyAnalyser.prepare(sampleRate, windowSize, hopSize, bandCount, manyCoefficients);
+
+    for (int sample = 0; sample < windowSize; ++sample) {
+        window[static_cast<size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));
+    }
+
+    few  = fewAnalyser.processFrame(window.data(), windowSize);
+    many = manyAnalyser.processFrame(window.data(), windowSize);
+
+    CHECK(many.coefficientCount == manyCoefficients);
+    CHECK(many.mfccs[manyCoefficients - 1] != 0.0);
+
+    for (size_t coefficient = 0; coefficient < fewCoefficients; ++coefficient) {
+        CHECK_THAT(many.mfccs[coefficient], Catch::Matchers::WithinAbs(few.mfccs[coefficient], tolerance));
+    }
+}

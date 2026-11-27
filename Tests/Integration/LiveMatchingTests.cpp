@@ -185,3 +185,49 @@ TEST_CASE("a grain starts no earlier than the input that triggered it and within
     CHECK(latency >= 0);
     CHECK(latency <= TargetAnalyser::defaultHopSize + 1);
 }
+
+TEST_CASE("switching live matching off takes the live puck off the map", "[live]")
+{
+    constexpr double sampleRate = 44100.0;
+    constexpr double frequency  = 440.0;
+    constexpr double amplitude  = 0.5;
+
+    constexpr int blockSize  = 512;
+    constexpr int toneBlocks = 4;
+
+    KitCatAudioProcessor processor;
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+
+    juce::MidiBuffer midi;
+
+    bool puckActive = false;
+
+    processor.prepareToPlay(sampleRate, blockSize);
+    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
+    processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, true, nullptr);
+
+    for (int block = 0; block <= toneBlocks; ++block) {
+        for (int sample = 0; sample < blockSize; ++sample) {
+            const int   time  = block * blockSize + sample;
+            const float value = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * static_cast<double>(time) / sampleRate));
+
+            buffer.setSample(0, sample, value);
+            buffer.setSample(1, sample, value);
+        }
+
+        if (block == toneBlocks) {
+            processor.audioUIBridge.puckFifo.drain([&puckActive](const AudioUIBridge::LivePuck& puck) { puckActive = puck.active; });
+
+            REQUIRE(puckActive);
+
+            processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, false, nullptr);
+        }
+
+        processor.processBlock(buffer, midi);
+    }
+
+    processor.audioUIBridge.puckFifo.drain([&puckActive](const AudioUIBridge::LivePuck& puck) { puckActive = puck.active; });
+
+    CHECK(! puckActive);
+}

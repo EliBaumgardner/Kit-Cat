@@ -36,11 +36,10 @@ KitCatAudioProcessor::KitCatAudioProcessor()
 
 void KitCatAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
-    const int bandCount        = SliceAnalysis().bandCount;
-    const int coefficientCount = static_cast<int>(settings[StateIdentifiers::CoefficientCount]);
+    const int bandCount = SliceAnalysis().bandCount;
 
     slicePlayer.prepare(sampleRate);
-    targetAnalyser.prepare(sampleRate, TargetAnalyser::defaultWindowSize, TargetAnalyser::defaultHopSize, bandCount, coefficientCount);
+    targetAnalyser.prepare(sampleRate, TargetAnalyser::defaultWindowSize, TargetAnalyser::defaultHopSize, bandCount, TargetAnalyser::maximumCoefficients);
 
     targetMatcher.reset();
 
@@ -62,6 +61,8 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
 
     const int numSamples    = buffer.getNumSamples();
     const int inputChannels = getTotalNumInputChannels();
+
+    const bool liveMatching = liveMatchingEnabled.load() && inputChannels > 0;
 
     const float channelShare = 1.0f / static_cast<float>(juce::jmax(1, inputChannels));
     const float gateGain     = juce::Decibels::decibelsToGain(inputGateThresholdDb.load());
@@ -89,7 +90,13 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         }
     }
 
-    if (liveMatchingEnabled.load() && inputChannels > 0) {
+    if (! liveMatching && livePuckShown) {
+        audioUIBridge.pushPuck(CorpusAnalysis::mapCentre, 0.0f, false);
+
+        livePuckShown = false;
+    }
+
+    if (liveMatching) {
         for (int sample = 0; sample < numSamples; ++sample) {
             float monoSample = 0.0f;
 
@@ -122,9 +129,13 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
 
                         audioUIBridge.pushFlash(match.sliceIndex);
                         audioUIBridge.pushPuck(match.mapPosition, features.rms, true);
+
+                        livePuckShown = true;
                     }
                 } else {
                     audioUIBridge.pushPuck(CorpusAnalysis::mapCentre, features.rms, false);
+
+                    livePuckShown = false;
                 }
             }
         }
@@ -174,7 +185,11 @@ void KitCatAudioProcessor::setStateInformation(const void* data, int sizeInBytes
         settings.setProperty(property, restored[property], nullptr);
     }
 
-    colourPresets.copyPropertiesAndChildrenFrom(restored.getChildWithName(ArsNovaUI::InterfaceIdentifiers::ColourPresets), nullptr);
+    const juce::ValueTree restoredPresets = restored.getChildWithName(ArsNovaUI::InterfaceIdentifiers::ColourPresets);
+
+    if (restoredPresets.isValid()) {
+        colourPresets.copyPropertiesAndChildrenFrom(restoredPresets, nullptr);
+    }
 
     undoManager.clearUndoHistory();
 

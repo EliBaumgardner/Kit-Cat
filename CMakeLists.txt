@@ -119,6 +119,7 @@ add_executable(KitCat_Tests
         Tests/Unit/BridgeTests.cpp
         Tests/Unit/MapLayoutTests.cpp
         Tests/Unit/MidiMappingTests.cpp
+        Tests/Unit/PlaybackTests.cpp
         Tests/Integration/LiveMatchingTests.cpp
         Tests/Integration/CorpusFileTests.cpp
 )

@@ -232,6 +232,29 @@ TEST_CASE("NoteMappings survive saving the state of one processor and restoring 
     CHECK(restoredProcessor.noteMappings.slices[62].load() == NoteMappings::unmapped);
 }
 
+TEST_CASE("Restoring a state saved without colour presets keeps the processor's presets", "[state]")
+{
+    const juce::Identifier presetType { "Preset" };
+
+    KitCatAudioProcessor processor;
+
+    juce::ValueTree savedSettings { StateIdentifiers::KitCatState };
+
+    juce::MemoryBlock state;
+
+    const std::unique_ptr<juce::XmlElement> savedXml = savedSettings.createXml();
+
+    processor.colourPresets.addChild(juce::ValueTree(presetType), -1, nullptr);
+
+    juce::AudioProcessor::copyXmlToBinary(*savedXml, state);
+
+    const int stateSize = static_cast<int>(state.getSize());
+
+    processor.setStateInformation(state.getData(), stateSize);
+
+    CHECK(processor.colourPresets.getNumChildren() == 1);
+}
+
 TEST_CASE("NoteMappings ignores a pair whose note is above 127 and maps the valid pair beside it", "[midi]")
 {
     KitCatAudioProcessor processor;

@@ -13,7 +13,7 @@ TargetAnalyser::TargetAnalyser()
       spectrum    (defaultBinCount),
       stft        (defaultWindowSize, defaultWindowSize, defaultHopSize),
       bands       (defaultBandCount, defaultWindowSize),
-      dct         (defaultBandCount, defaultCoefficientCount),
+      dct         (defaultBandCount, maximumCoefficients),
       pitchFFT    (defaultWindowSize)
 {
     prepare(44100.0, defaultWindowSize, defaultHopSize, defaultBandCount, defaultCoefficientCount);
@@ -39,6 +39,8 @@ void TargetAnalyser::prepare(double newSampleRate, int newWindowSize, int newHop
     difference.resize(binCount);
 
     pitchFFT.resize(2 * (binCount - 1));
+    stft.resize(windowSize, fftSize, hopSize);
+
     bands.init(minimumFrequency, maximumFrequency, bandCount, binCount, sampleRate, windowSize);
     dct.init(bandCount, coefficientCount);
 }

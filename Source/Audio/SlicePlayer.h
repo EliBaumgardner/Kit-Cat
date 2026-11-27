@@ -21,8 +21,10 @@
     message thread, queues a Command: Play fades out the slices playing and starts a new one, and
     FadeOutAll only fades them out; grains are never faded. start, on the audio thread, starts a
     slice or a grain, as its SlotKind, at a sample within the block, in a free slot or else the one
-    it takes over: for a grain the one playing longest, for a slice the one with the lowest fade
-    gain. A slice index outside the corpus is ignored. checkGeneration empties every slot when the
+    it takes over, which is one of its own kind while any is playing, so live grains never cut off
+    a slice a MIDI note started: for a grain the one playing longest, for a slice the one with the
+    lowest fade gain. A slice index outside the corpus is ignored. A fade never lasts less than one
+    sample, whatever fadeSeconds holds. checkGeneration empties every slot when the
     corpus's generation differs from the one the slots were started under, so no slot reads a
     corpus that has gone. render takes the queued commands and mixes every playing slot into the
     buffer.
@@ -116,4 +118,6 @@ private:
 
     double hostSampleRate = 44100.0;
     double fadeSamples    = 441.0;
+
+    static constexpr double minimumFadeSamples = 1.0;
 };

@@ -55,3 +55,30 @@ TEST_CASE("a saved analysis loads again after its corpus folder has been moved",
     CHECK(loaded.source == moved);
     CHECK(loaded.files[0] == moved.getChildFile("take.wav"));
 }
+
+TEST_CASE("an audio file with no samples gives no slices", "[corpus]")
+{
+    TemporaryFolder temporary;
+
+    const juce::File audioFile = temporary.folder.getChildFile("empty.wav");
+
+    const SliceAnalysis slicing;
+
+    juce::WavAudioFormat wav;
+
+    SliceAnalysis::Result result;
+
+    REQUIRE(temporary.folder.createDirectory());
+
+    std::unique_ptr<juce::OutputStream>      stream = std::make_unique<juce::FileOutputStream>(audioFile);
+    std::unique_ptr<juce::AudioFormatWriter> writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(slicing.sampleRate).withNumChannels(1).withBitsPerSample(32));
+
+    REQUIRE(writer != nullptr);
+
+    writer.reset();
+
+    result = slicing.analyse(audioFile, [] { return false; });
+
+    CHECK(result.error.isEmpty());
+    CHECK(result.slices.empty());
+}

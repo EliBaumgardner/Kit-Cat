@@ -11,9 +11,11 @@ TargetMatcher::TargetMatcher()
 TargetMatcher::MatchResult TargetMatcher::match(const TargetAnalyser::TargetFeatures& features, const CorpusAnalysis::Result& corpus,
                                                 double pitchWeight, int candidateCount, double repetitionPenalty)
 {
+    const size_t coefficientLimit = static_cast<size_t>(TargetAnalyser::maximumCoefficients);
+
     MatchResult result;
 
-    if (corpus.slices.empty() || corpus.kdTree.empty() || corpus.mfccMean.empty()) {
+    if (corpus.slices.empty() || corpus.kdTree.empty() || corpus.mfccMean.empty() || corpus.mfccMean.size() > coefficientLimit) {
         return result;
     }
 

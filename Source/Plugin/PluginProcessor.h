@@ -27,7 +27,8 @@
     inputGateThresholdDb, pitchWeight, candidateCount, repetitionPenalty, and SlicePlayer's
     fadeSeconds and lengthSeconds; noteMappings does the same for its MidiMappings property.
     getStateInformation saves settings with colourPresets; setStateInformation restores both,
-    clears the undo history and analyses the corpus again.
+    keeping the current colourPresets when the saved state has none, clears the undo history and
+    analyses the corpus again.
 
     processBlock first plays MIDI notes. For each note-on whose note noteMappings maps to a slice,
     SlicePlayer starts that slice at the note's velocity at the event's sample and AudioUIBridge
@@ -36,7 +37,8 @@
     input is mixed to mono into a 4096-sample ring, and every TargetAnalyser::defaultHopSize
     samples TargetAnalyser reads the last TargetAnalyser::defaultWindowSize. Above the input gate,
     TargetMatcher picks a slice, SlicePlayer starts it as a grain at that sample with a level
-    following the input's, and AudioUIBridge gets a flash and a puck. The buffer is then cleared,
+    following the input's, and AudioUIBridge gets a flash and a puck; when live matching is turned
+    off it gets one inactive puck, so the map stops showing it. The buffer is then cleared,
     so the input is never heard, and SlicePlayer::render mixes in the slices and grains.
     CorpusPublisher::BlockScope holds the corpus for the whole block, SlicePlayer::checkGeneration
     runs once at its start, and processBlock is declared nonblocking: it never allocates, locks or
@@ -107,6 +109,8 @@ private:
 
     int inputWritePos = 0;
     int hopCounter    = 0;
+
+    bool livePuckShown = false;
 
     static constexpr float grainGainScale   = 2.0f;
     static constexpr float minimumGrainGain = 0.1f;

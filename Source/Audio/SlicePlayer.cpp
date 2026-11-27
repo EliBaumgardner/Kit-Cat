@@ -63,16 +63,31 @@ void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, const CorpusA
     }
 
     for (size_t index = 0; index < slots.size(); ++index) {
-        if (slots[index].state == SlotState::Idle) {
+        const Slot& candidate = slots[index];
+        const Slot& current   = slots[chosen];
+
+        const bool candidateMatches = candidate.kind == kind;
+        const bool currentMatches   = current.kind == kind;
+        const bool sameStanding     = candidateMatches == currentMatches;
+        const bool playedLonger     = candidate.elapsedSamples > current.elapsedSamples;
+        const bool fadedFurther     = candidate.fadeGain < current.fadeGain;
+
+        bool takesOver = candidateMatches && ! currentMatches;
+
+        if (candidate.state == SlotState::Idle) {
             chosen = index;
             break;
         }
 
-        if (kind == SlotKind::Grain && slots[index].elapsedSamples > slots[chosen].elapsedSamples) {
-            chosen = index;
+        if (sameStanding && candidate.kind == SlotKind::Grain) {
+            takesOver = playedLonger;
         }
 
-        if (kind == SlotKind::Slice && slots[index].fadeGain < slots[chosen].fadeGain) {
+        if (sameStanding && candidate.kind == SlotKind::Slice) {
+            takesOver = fadedFurther;
+        }
+
+        if (takesOver) {
             chosen = index;
         }
     }
@@ -89,7 +104,9 @@ void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, const CorpusA
 
 void SlicePlayer::render(juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus)
 {
-    fadeSamples = fadeSeconds.load() * hostSampleRate;
+    const double requestedFadeSamples = fadeSeconds.load() * hostSampleRate;
+
+    fadeSamples = std::max(minimumFadeSamples, requestedFadeSamples);
 
     takeCommands(corpus);
 

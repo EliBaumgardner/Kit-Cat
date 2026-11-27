@@ -145,6 +145,10 @@ void CorpusMap::mouseMagnify(const juce::MouseEvent& event, float scaleFactor)
 
 void CorpusMap::setLivePuck(juce::Point<float> position, float rms, bool active)
 {
+    if (livePuckActive && ! active) {
+        repaint();
+    }
+
     livePuckPosition = position;
     livePuckRms      = rms;
     livePuckActive   = active;

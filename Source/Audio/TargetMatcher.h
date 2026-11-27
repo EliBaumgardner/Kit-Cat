@@ -20,7 +20,8 @@
     allocates. reset forgets the recent slices and restarts the random sequence.
 
     KitCatAudioProcessor::processBlock calls match on the audio thread for each hop above the input
-    gate, and prepareToPlay calls reset. A sliceIndex of -1 means the corpus has no index.
+    gate, and prepareToPlay calls reset. A sliceIndex of -1 means the corpus has no index, or more
+    MFCCs than TargetAnalyser::maximumCoefficients, which a saved analysis edited by hand can have.
 */
 
 class TargetMatcher
