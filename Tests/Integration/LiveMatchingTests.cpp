@@ -2,10 +2,16 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "Processor/PluginProcessor.h"
-#include "TestCorpus.h"
-#include "TestProcessor.h"
+#include "Support/TestCorpus.h"
+#include "Support/TestProcessor.h"
 
 #include <cmath>
+
+/*
+    Live matching through processBlock: a tone after silence, and how long after its onset the
+    first grain sounds, at several host rates and block sizes. The allowed delay is one hop of the
+    44.1 kHz analysis in host samples (hopInHostSamples), plus the resampler's delay.
+*/
 
 struct DrumLoopFolder
 {
@@ -107,7 +113,7 @@ TEST_CASE("a drum loop analysed as a corpus answers the same drums with grains",
     INFO(corpus.error);
     REQUIRE(corpus.error.isEmpty());
     REQUIRE(corpus.slices.size() >= static_cast<size_t>(CorpusAnalysis::minimumSliceCount));
-    REQUIRE(! corpus.index.empty());
+    REQUIRE(! corpus.index.nodes.empty());
 
     processor.prepareToPlay(sampleRate, blockSize);
     processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(std::move(corpus)));
@@ -144,7 +150,6 @@ TEST_CASE("a grain starts no earlier than the input that triggered it and within
     const int silentBlocks = 8192 / blockSize + 1;
     const int onset        = silentBlocks * blockSize + blockSize / 2;
 
-    // One hop of the 44.1 kHz analysis in host samples, plus the resampler's one-sample delay.
     const double hopInHostSamples = TargetAnalyser::defaultHopSize * sampleRate / SliceAnalysis::sampleRate;
 
     KitCatAudioProcessor processor;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "State/NoteMappings.h"
+#include "UI/KeyboardBar.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -13,14 +14,13 @@
 
     A key and a slice become a mapping whichever is chosen first. sliceSelected, for a press on a
     dot, selects the slice and maps the selected key to it, or with no key selected selects the
-    key that already plays it. keyPressed with dragged false, for a press on a key, maps the key
-    to the selected slice and plays it, unless no slice is selected or the key is the selected
-    one; then it plays the slice the key has and selects both, or selects the key when it has
-    none. keyPressed with dragged true, for a key a drag across the keyboard reaches, only plays
-    the slice the key has: it never maps or selects. noteReceived, for a MIDI note-on, maps the
-    note to the selected slice when MIDI learn is on and no key is selected, and otherwise selects
-    the note's key and slice; it plays nothing, because processBlock already has.
-    keyRightClicked, unmapSelection and clearAll remove mappings; clearAll also clears both
+    key that already plays it. A key pressed maps the key to the selected slice and plays it,
+    unless no slice is selected or the key is the selected one; then it plays the slice the key
+    has and selects both, or selects the key when it has none. A key a drag across the keyboard
+    reaches only plays the slice the key has: it never maps or selects. noteReceived, for a MIDI
+    note-on, maps the note to the selected slice when MIDI learn is on and no key is selected, and
+    otherwise selects the note's key and slice; it plays nothing, because processBlock already
+    has. keyRightClicked, unmapSelection and clearAll remove mappings; clearAll also clears both
     selections. Every edit is one undo step: it begins a new transaction on undoManager first.
 
     corpusChanged takes the new corpus's slice count and clears selectedSlice, whose index meant a
@@ -33,6 +33,24 @@
 class MappingSession
 {
 public:
+    enum class Outcome;
+    struct Result;
+
+    MappingSession(NoteMappings& noteMappings, juce::UndoManager& undoManager);
+
+    Result sliceSelected   (int sliceIndex);
+    Result keyPressed      (int noteNumber, KeyboardBar::KeyGesture gesture);
+    Result keyRightClicked (int noteNumber);
+    Result noteReceived    (int noteNumber);
+    Result unmapSelection  ();
+    Result clearAll        ();
+
+    void corpusChanged (int newSliceCount);
+
+    [[nodiscard]] bool canUnmap () const;
+
+    [[nodiscard]] static juce::String describe (const Result& result);
+
     enum class Outcome
     {
         None,
@@ -56,35 +74,15 @@ public:
         int flashSlice = -1;
     };
 
-    MappingSession(NoteMappings& noteMappings, juce::UndoManager& undoManager);
-
-    Result sliceSelected   (int sliceIndex);
-    Result keyPressed      (int noteNumber, bool dragged);
-    Result keyRightClicked (int noteNumber);
-    Result noteReceived    (int noteNumber);
-    Result unmapSelection  ();
-    Result clearAll        ();
-
-    void corpusChanged (int sliceCount);
-
-    [[nodiscard]] int  selectedKey      () const noexcept { return key; }
-    [[nodiscard]] int  selectedSlice    () const noexcept { return slice; }
-    [[nodiscard]] bool canUnmap         () const;
-
-    [[nodiscard]] static juce::String describe   (const Result& result);
-    [[nodiscard]] static juce::String sampleName (int sliceIndex);
+    int selectedKey   = -1;
+    int selectedSlice = -1;
 
 private:
-    [[nodiscard]] bool isSlice (int sliceIndex) const noexcept { return sliceIndex >= 0 && sliceIndex < sliceCount; }
-    [[nodiscard]] bool isNote  (int noteNumber) const noexcept { return noteNumber >= 0 && noteNumber < NoteMappings::noteCount; }
-
     Result map (int noteNumber, int sliceIndex);
 
     NoteMappings& noteMappings;
 
     juce::UndoManager& undoManager;
 
-    int key        = -1;
-    int slice      = -1;
     int sliceCount = 0;
 };

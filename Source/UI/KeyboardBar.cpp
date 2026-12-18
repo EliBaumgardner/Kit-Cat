@@ -4,37 +4,11 @@
 #include <ArsNovaUI/Theme/IconLibrary.h>
 
 KeyboardBar::KeyboardBar()
-    : ArsNovaUI::Bar  (Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio),
-      learnButton     (actionsPane.addButton("Map a MIDI note to the selected sample when it is played", [this] { if (onLearnClicked != nullptr) onLearnClicked(); })),
-      unmapButton     (actionsPane.addButton("Unmap the selected note or sample", [this] { if (onUnmapClicked != nullptr) onUnmapClicked(); })),
-      octaveDownButton(octavePane.addButton(ArsNovaUI::IconLibrary::get().chevronLeft, "Shift keyboard one octave down", [this] { shiftOctave(-1); })),
-      octaveUpButton  (octavePane.addButton(ArsNovaUI::IconLibrary::get().chevronRight, "Shift keyboard one octave up", [this] { shiftOctave(1); }))
+    : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)
 {
-    ArsNovaUI::IconButton& clearButton = actionsPane.addButton("Clear all MIDI note mappings", [this] { if (onClearAllClicked != nullptr) onClearAllClicked(); });
+    configureButtons();
 
-    learnButton.setText("Learn");
-    unmapButton.setText("Unmap");
-    clearButton.setText("Clear all");
-
-    learnButton.setTitle("MIDI learn");
-    unmapButton.setTitle("Unmap");
-    clearButton.setTitle("Clear all mappings");
-    octaveDownButton.setTitle("Octave down");
-    octaveUpButton.setTitle("Octave up");
-    pianoKeyboard.setTitle("Keyboard");
-    pianoKeyboard.setDescription("Click a key to select it, map it to the selected sample or play its sample. Right-click a key to unmap it.");
-    statusLabel.setTitle("Mapping status");
-
-    statusLabel.setText("Click a sample or key to map", juce::dontSendNotification);
-    statusLabel.setJustificationType(juce::Justification::centredLeft);
-    rangeLabel.setJustificationType(juce::Justification::centred);
-
-    unmapButton.setEnabled(false);
-
-    pianoKeyboard.onNoteClicked      = [this](int noteNumber) { if (onKeyPressed != nullptr) onKeyPressed(noteNumber, pressTracker.pressInProgress); };
-    pianoKeyboard.onNoteRightClicked = [this](int noteNumber) { if (onKeyRightClicked != nullptr) onKeyRightClicked(noteNumber); };
-
-    pianoKeyboard.addMouseListener(&pressTracker, false);
+    configureKeyboard();
 
     addAndMakeVisible(octavePane);
     addAndMakeVisible(rangeLabel);
@@ -60,12 +34,15 @@ void KeyboardBar::resized()
     const int octaveWidth = octavePane.idealWidth(toolbar.getHeight());
     const int halfSpacing = contentSpacing / 2;
 
+    const juce::Font statusFont = lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight);
+    const juce::Font rangeFont  = lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Mono, ArsNovaUI::Theme::textHeight);
+
     bounds.removeFromTop(toolbarGap);
 
-    statusLabel.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight));
-    rangeLabel.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Mono, ArsNovaUI::Theme::textHeight));
-
+    statusLabel.setFont(statusFont);
     statusLabel.setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
+
+    rangeLabel.setFont(rangeFont);
     rangeLabel.setColour(juce::Label::textColourId, lookAndFeel.mutedTextColour);
 
     octavePane.setBounds(toolbar.removeFromLeft(octaveWidth));
@@ -91,60 +68,120 @@ void KeyboardBar::showSelection(int noteNumber)
     }
 }
 
-void KeyboardBar::showMappedKey(int noteNumber, juce::Colour colour)
+void KeyboardBar::configureButtons()
 {
-    pianoKeyboard.setKeyMapped(noteNumber, true, colour);
+    const ArsNovaUI::IconLibrary& icons = ArsNovaUI::IconLibrary::get();
+
+    learnButton = &actionsPane.addButton("Map a MIDI note to the selected sample when it is played", [this] {
+        if (onLearnClicked != nullptr) {
+            onLearnClicked();
+        }
+    });
+
+    unmapButton = &actionsPane.addButton("Unmap the selected note or sample", [this] {
+        if (onUnmapClicked != nullptr) {
+            onUnmapClicked();
+        }
+    });
+
+    ArsNovaUI::IconButton& clearButton = actionsPane.addButton("Clear all MIDI note mappings", [this] {
+        if (onClearAllClicked != nullptr) {
+            onClearAllClicked();
+        }
+    });
+
+    octaveDownButton = &octavePane.addButton(icons.chevronLeft, "Shift keyboard one octave down", [this] { shiftOctave(-1); });
+    octaveUpButton   = &octavePane.addButton(icons.chevronRight, "Shift keyboard one octave up", [this] { shiftOctave(1); });
+
+    learnButton->setText("Learn");
+    unmapButton->setText("Unmap");
+    clearButton.setText("Clear all");
+
+    learnButton->setTitle("MIDI learn");
+    unmapButton->setTitle("Unmap");
+    clearButton.setTitle("Clear all mappings");
+    octaveDownButton->setTitle("Octave down");
+    octaveUpButton->setTitle("Octave up");
+
+    unmapButton->setEnabled(false);
 }
 
-void KeyboardBar::showNotePressed(int noteNumber, bool pressed)
+void KeyboardBar::configureKeyboard()
 {
-    pianoKeyboard.setKeyPressed(noteNumber, pressed);
-}
+    pianoKeyboard.setTitle("Keyboard");
+    pianoKeyboard.setDescription("Click a key to select it, map it to the selected sample or play its sample. Right-click a key to unmap it.");
 
-void KeyboardBar::releaseAllNotes()
-{
-    pianoKeyboard.clearAllPressedKeys();
-}
+    statusLabel.setTitle("Mapping status");
+    statusLabel.setText("Click a sample or key to map", juce::dontSendNotification);
+    statusLabel.setJustificationType(juce::Justification::centredLeft);
 
-void KeyboardBar::clearMappedKeys()
-{
-    pianoKeyboard.clearAllMappings();
-}
+    rangeLabel.setJustificationType(juce::Justification::centred);
 
-void KeyboardBar::setStatus(const juce::String& text)
-{
-    statusLabel.setText(text, juce::dontSendNotification);
-}
+    pianoKeyboard.onNoteClicked = [this](int noteNumber) {
+        KeyGesture gesture = KeyGesture::Pressed;
 
-void KeyboardBar::setUnmapEnabled(bool enabled)
-{
-    unmapButton.setEnabled(enabled);
-}
+        if (pressTracker.pressInProgress) {
+            gesture = KeyGesture::Dragged;
+        }
 
-void KeyboardBar::setLearnShown(bool enabled)
-{
-    learnButton.setSelected(enabled);
+        if (onKeyPressed != nullptr) {
+            onKeyPressed(noteNumber, gesture);
+        }
+    };
+
+    pianoKeyboard.onNoteRightClicked = [this](int noteNumber) {
+        if (onKeyRightClicked != nullptr) {
+            onKeyRightClicked(noteNumber);
+        }
+    };
+
+    pianoKeyboard.addMouseListener(&pressTracker, false);
 }
 
 void KeyboardBar::showRange()
 {
     const juce::String lowestName  = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.lowestNote);
     const juce::String highestName = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.highestNote);
+    const juce::String range       = lowestName + " - " + highestName;
 
-    rangeLabel.setText(lowestName + " - " + highestName, juce::dontSendNotification);
+    const int lowestBelow  = pianoKeyboard.lowestNote - ArsNovaUI::PianoKeyboard::notesPerOctave;
+    const int highestAbove = pianoKeyboard.highestNote + ArsNovaUI::PianoKeyboard::notesPerOctave;
 
-    octaveDownButton.setEnabled(pianoKeyboard.lowestNote - ArsNovaUI::PianoKeyboard::notesPerOctave >= 0);
-    octaveUpButton.setEnabled(pianoKeyboard.highestNote + ArsNovaUI::PianoKeyboard::notesPerOctave <= ArsNovaUI::PianoKeyboard::highestMidiNote);
+    const bool octaveBelowFits = lowestBelow >= 0;
+    const bool octaveAboveFits = highestAbove <= ArsNovaUI::PianoKeyboard::highestMidiNote;
+
+    rangeLabel.setText(range, juce::dontSendNotification);
+
+    octaveDownButton->setEnabled(octaveBelowFits);
+    octaveUpButton->setEnabled(octaveAboveFits);
 }
 
 void KeyboardBar::shiftOctave(int direction)
 {
     const int shift = direction * ArsNovaUI::PianoKeyboard::notesPerOctave;
 
-    // Only a whole octave: PianoKeyboard would otherwise stop part-way at the end of MIDI's range.
-    if (pianoKeyboard.lowestNote + shift >= 0 && pianoKeyboard.highestNote + shift <= ArsNovaUI::PianoKeyboard::highestMidiNote) {
+    const int shiftedLowest  = pianoKeyboard.lowestNote + shift;
+    const int shiftedHighest = pianoKeyboard.highestNote + shift;
+
+    const bool wholeOctaveFits = shiftedLowest >= 0 && shiftedHighest <= ArsNovaUI::PianoKeyboard::highestMidiNote;
+
+    if (wholeOctaveFits) {
         pianoKeyboard.shiftOctave(direction);
     }
 
     showRange();
+}
+
+void KeyboardBar::PressTracker::mouseDown(const juce::MouseEvent& event)
+{
+    juce::ignoreUnused(event);
+
+    pressInProgress = true;
+}
+
+void KeyboardBar::PressTracker::mouseUp(const juce::MouseEvent& event)
+{
+    juce::ignoreUnused(event);
+
+    pressInProgress = false;
 }

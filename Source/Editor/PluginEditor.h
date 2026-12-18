@@ -4,8 +4,8 @@
 #include "Audio/CorpusPublisher.h"
 #include "Audio/SlicePlayer.h"
 #include "Map/CorpusMap.h"
-#include "Processor/CorpusLoader.h"
 #include "Editor/MappingSession.h"
+#include "Processor/CorpusLoader.h"
 #include "State/NoteMappings.h"
 #include "UI/ParameterPanel.h"
 #include "UI/CorpusBar.h"
@@ -55,14 +55,19 @@ public:
     void resized () override;
 
 private:
+    void configureInterface ();
+    void wireComponents     ();
+    void wireCorpusBar      ();
+    void wireKeyboardBar    ();
+
     void chooseCorpus         ();
     void chooseAnalysisToSave ();
     void chooseAnalysisToLoad ();
-    void openSettings         ();
-    void applyZoom            ();
-    void apply                (const MappingSession::Result& result);
-    void showMappings         ();
-    void showCorpus           ();
+
+    void applyZoom    ();
+    void showCorpus   ();
+    void apply        (const MappingSession::Result& result);
+    void showMappings ();
 
     bool keyPressed (const juce::KeyPress& key) override;
 
@@ -90,22 +95,20 @@ private:
 
     ArsNovaUI::PopupWindowLauncher settingsLauncher { "Settings" };
 
-    CorpusBar corpusBar;
-
+    CorpusBar      corpusBar;
     ParameterPanel parameterPanel;
-
-    CorpusMap corpusMap;
-
-    KeyboardBar keyboardBar;
-
+    CorpusMap      corpusMap;
+    KeyboardBar    keyboardBar;
     MappingSession mappingSession;
 
     int panelWidth = ParameterPanel::defaultWidth;
 
-    static constexpr int minimumMapWidth   = 240;
-    static constexpr int minimumMapHeight  = 200;
-    static constexpr int openingWidth      = 960;
-    static constexpr int openingHeight     = 560;
+    static constexpr int minimumMapWidth  = 240;
+    static constexpr int minimumMapHeight = 200;
+
+    static constexpr int openingWidth  = 960;
+    static constexpr int openingHeight = 560;
+
     static constexpr int maximumWindowSide = 8192;
     static constexpr int timerHz           = 60;
 };

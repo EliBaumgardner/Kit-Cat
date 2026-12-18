@@ -51,7 +51,8 @@ public:
 
     static constexpr int noteCount    = 128;
     static constexpr int unmapped     = -1;
-    static constexpr int maximumSlice = std::numeric_limits<int>::max() - 1;
+    static constexpr int maximumSlice       = std::numeric_limits<int>::max() - 1;
+    static constexpr int maximumSliceDigits = 10;
 
 private:
     [[nodiscard]] static int parseSlice (const juce::String& text);

@@ -5,10 +5,11 @@
 /*
     An 8th-order Butterworth low-pass: four biquads (RBJ's cookbook form) whose quality factors
     place their poles on the Butterworth circle. prepare sets the cutoff for a sample rate and
-    resets the state; processSample runs one sample through and never allocates or locks, so it
-    runs on the audio thread. A cutoff at or above Nyquist leaves the filter passing everything.
+    resets the state; processSample runs one sample through each stage in turn, in transposed
+    direct form II, and never allocates or locks, so it runs on the audio thread. A cutoff at or
+    above Nyquist leaves the filter passing everything.
 
-    SliceAnalysis::readMonoSamples runs one forward and then backward over a file before lowering
+    SliceAnalysis::filterBothWays runs one forward and then backward over a file before lowering
     its rate, so the filter shifts no onset in time; LiveInput runs one over the live input before
     lowering it to the corpus rate.
 */

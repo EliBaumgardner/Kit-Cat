@@ -9,30 +9,67 @@
 
 /*
     The search index over a corpus's slices that live matching walks: each slice's mean MFCCs
-    standardised with the corpus's mean and standard deviation, each slice's pitch as a MIDI note
-    (0 when it has none), and a KD-tree over the standardised MFCCs that splits on coefficients 1
-    and up, leaving out coefficient 0, which mostly follows loudness.
+    standardised with the corpus's mean and standard deviation (coefficientMean,
+    coefficientDeviation, standardisedMfccs, coefficientCount values to a slice), each slice's
+    pitch as a MIDI note (pitchNotes, 0 when it has none), and a KD-tree (nodes) over the
+    standardised MFCCs that splits on coefficients 1 and up, leaving out coefficient 0, which
+    mostly follows loudness. Only build writes them; an index with no nodes is empty.
 
     build fills it from the slices' sounds, all of which must have the same number of
-    coefficients; an index with fewer than two coefficients is empty. standardise maps a live
-    frame's MFCCs into the same space. search finds the wanted nearest slices under a distance the
-    caller gives, which must be at least planeScale times the squared standardised MFCC distance
-    over coefficients 1 and up: under that rule a branch whose splitting plane is farther than the
-    worst slice kept so far cannot hold a nearer one, so the search skips it and stays exact. It
-    uses fixed arrays and allocates nothing, so it runs on the audio thread. standardise and
-    search are templates, defined in CorpusIndexSearch.h.
+    coefficients, in three phases (measureMeans, measureDeviations, standardiseSlices) before the
+    tree; an index with fewer than two coefficients is empty. A coefficient that barely varies
+    across the corpus is left unscaled rather than blown up. Each tree node is the median along
+    its depth's coefficient, and each half becomes a subtree.
 
-    CorpusAnalysis::buildIndex fills one in every Result, and TargetMatcher searches it.
+    standardise maps a live frame's MFCCs into the same space. search finds the wanted nearest
+    slices under a distance the caller gives, which must be at least planeScale times the squared
+    standardised MFCC distance over coefficients 1 and up: under that rule a branch whose
+    splitting plane is farther than the worst slice kept so far cannot hold a nearer one, so the
+    search skips it and stays exact. It visits the side of each plane the target is on first, so
+    the far side is pruned more often. It keeps its slices in a CandidateList, whose offer keeps a
+    slice while the list has room or the slice beats the worst kept. It uses fixed arrays and
+    allocates nothing, so it runs on the audio thread. standardise, search and offer are
+    templates, defined in CorpusIndexSearch.h, which a caller of any of them includes.
+
+    CorpusAnalysis fills one in every Result, and TargetMatcher searches it.
 */
 
 class CorpusIndex
 {
 public:
+    struct Candidate;
+
+    template <size_t Capacity>
+    struct CandidateList;
+
+    using SoundAt = std::function<const SliceAnalysis::Slice&(size_t sliceIndex)>;
+
+    void build (size_t sliceCount, const SoundAt& soundAt, double minimumFrequency);
+
+    template <size_t Dimensions>
+    void standardise (const std::array<double, Dimensions>& mfccs, int count, std::array<double, Dimensions>& standardised) const noexcept;
+
+    template <size_t Dimensions, size_t Capacity, typename Distance>
+    void search (const std::array<double, Dimensions>& target, double planeScale, const Distance& distanceTo, CandidateList<Capacity>& found) const noexcept;
+
     struct Candidate
     {
         double distance = 0.0;
 
         int sliceIndex = -1;
+    };
+
+    template <size_t Capacity>
+    struct CandidateList
+    {
+        void reset (size_t wantedCount) noexcept;
+        void offer (double distance, int sliceIndex) noexcept;
+
+        std::array<Candidate, Capacity> entries {};
+
+        size_t wanted = 1;
+        size_t count  = 0;
+        size_t worst  = 0;
     };
 
     struct Node
@@ -45,34 +82,22 @@ public:
         double splitValue = 0.0;
     };
 
-    using SoundAt = std::function<const SliceAnalysis::Slice&(size_t sliceIndex)>;
+    std::vector<double> coefficientMean;
+    std::vector<double> coefficientDeviation;
+    std::vector<double> pitchNotes;
+    std::vector<double> standardisedMfccs;
+    std::vector<Node>   nodes;
 
-    void build (size_t sliceCount, const SoundAt& soundAt, double minimumFrequency);
-
-    // Defined in CorpusIndexSearch.h, which a caller of either includes.
-    template <size_t Dimensions>
-    void standardise (const std::array<double, Dimensions>& mfccs, int count, std::array<double, Dimensions>& standardised) const noexcept;
-
-    template <size_t Dimensions, size_t Capacity, typename Distance>
-    size_t search (const std::array<double, Dimensions>& target, size_t wanted, double planeScale, Distance&& distanceTo, std::array<Candidate, Capacity>& found) const noexcept;
-
-    [[nodiscard]] bool   empty                () const noexcept;
-    [[nodiscard]] size_t coefficientCount     () const noexcept;
-    [[nodiscard]] double standardised         (size_t sliceIndex, size_t coefficient) const noexcept;
-    [[nodiscard]] double pitchNote            (size_t sliceIndex) const noexcept;
-    [[nodiscard]] double coefficientMean      (size_t coefficient) const noexcept;
-    [[nodiscard]] double coefficientDeviation (size_t coefficient) const noexcept;
+    size_t coefficientCount = 0;
 
     static constexpr int stackCapacity = 64;
 
 private:
-    int buildSubTree (std::vector<size_t>& order, size_t start, size_t end, size_t depth);
+    void measureMeans      (size_t sliceCount, const SoundAt& soundAt, double minimumFrequency);
+    void measureDeviations (size_t sliceCount, const SoundAt& soundAt);
+    void standardiseSlices (size_t sliceCount, const SoundAt& soundAt);
 
-    std::vector<double> mean;
-    std::vector<double> deviation;
-    std::vector<double> pitchNotes;
-    std::vector<double> standardisedMfccs;
-    std::vector<Node>   nodes;
+    int buildSubTree (std::vector<size_t>& order, size_t start, size_t end, size_t depth);
 
     static constexpr double minimumDeviation = 1e-6;
 };

@@ -3,8 +3,6 @@
 #include "Editor/MappingSession.h"
 #include "State/StateIdentifiers.h"
 
-#include <limits>
-
 namespace
 {
 struct Session
@@ -32,7 +30,7 @@ TEST_CASE("a key pressed after a slice is selected is mapped to it and plays it"
 
     (void) fixture.session.sliceSelected(4);
 
-    const MappingSession::Result result = fixture.session.keyPressed(60, false);
+    const MappingSession::Result result = fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed);
 
     CHECK(result.outcome == MappingSession::Outcome::Mapped);
     CHECK(result.playSlice == 4);
@@ -44,7 +42,7 @@ TEST_CASE("a slice selected after a key is selected is mapped to it", "[mapping]
 {
     Session fixture;
 
-    CHECK(fixture.session.keyPressed(62, false).outcome == MappingSession::Outcome::KeySelected);
+    CHECK(fixture.session.keyPressed(62, KeyboardBar::KeyGesture::Pressed).outcome == MappingSession::Outcome::KeySelected);
     CHECK(fixture.session.sliceSelected(7).outcome == MappingSession::Outcome::Mapped);
     CHECK(fixture.noteMappings.sliceFor(62) == 7);
 }
@@ -54,8 +52,8 @@ TEST_CASE("with a slice selected, pressing another key maps that key to the same
     Session fixture;
 
     (void) fixture.session.sliceSelected(4);
-    (void) fixture.session.keyPressed(60, false);
-    (void) fixture.session.keyPressed(64, false);
+    (void) fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed);
+    (void) fixture.session.keyPressed(64, KeyboardBar::KeyGesture::Pressed);
 
     CHECK(fixture.noteMappings.sliceFor(60) == 4);
     CHECK(fixture.noteMappings.sliceFor(64) == 4);
@@ -66,12 +64,12 @@ TEST_CASE("dragging across keys plays the mapped ones and maps nothing", "[mappi
     Session fixture;
 
     (void) fixture.session.sliceSelected(4);
-    (void) fixture.session.keyPressed(60, false);
+    (void) fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed);
 
     fixture.noteMappings.map(62, 9);
 
-    const MappingSession::Result mappedKey   = fixture.session.keyPressed(62, true);
-    const MappingSession::Result unmappedKey = fixture.session.keyPressed(64, true);
+    const MappingSession::Result mappedKey   = fixture.session.keyPressed(62, KeyboardBar::KeyGesture::Dragged);
+    const MappingSession::Result unmappedKey = fixture.session.keyPressed(64, KeyboardBar::KeyGesture::Dragged);
 
     CHECK(mappedKey.outcome == MappingSession::Outcome::Played);
     CHECK(mappedKey.playSlice == 9);
@@ -88,8 +86,8 @@ TEST_CASE("a new corpus drops the selected slice, so a key pressed afterwards ma
 
     fixture.session.corpusChanged(10);
 
-    CHECK(fixture.session.selectedSlice() == -1);
-    CHECK(fixture.session.keyPressed(60, false).outcome == MappingSession::Outcome::KeySelected);
+    CHECK(fixture.session.selectedSlice == -1);
+    CHECK(fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed).outcome == MappingSession::Outcome::KeySelected);
     CHECK(fixture.noteMappings.sliceFor(60) == NoteMappings::unmapped);
 }
 
@@ -99,7 +97,7 @@ TEST_CASE("a slice outside the corpus can be neither selected nor mapped", "[map
 
     CHECK(fixture.session.sliceSelected(Session::sliceCount).outcome == MappingSession::Outcome::None);
     CHECK(fixture.session.sliceSelected(-1).outcome == MappingSession::Outcome::None);
-    CHECK(fixture.session.selectedSlice() == -1);
+    CHECK(fixture.session.selectedSlice == -1);
 }
 
 TEST_CASE("pressing a mapped key with nothing selected shows and plays its slice", "[mapping]")
@@ -108,18 +106,18 @@ TEST_CASE("pressing a mapped key with nothing selected shows and plays its slice
 
     fixture.noteMappings.map(60, 3);
 
-    const MappingSession::Result result = fixture.session.keyPressed(60, false);
+    const MappingSession::Result result = fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed);
 
     CHECK(result.outcome == MappingSession::Outcome::Showing);
     CHECK(result.playSlice == 3);
-    CHECK(fixture.session.selectedSlice() == 3);
+    CHECK(fixture.session.selectedSlice == 3);
 }
 
 TEST_CASE("right-clicking a mapped key unmaps it, and undo maps it again", "[mapping]")
 {
     Session fixture;
 
-    (void) fixture.session.keyPressed(60, false);
+    (void) fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed);
     (void) fixture.session.sliceSelected(3);
 
     CHECK(fixture.session.keyRightClicked(60).outcome == MappingSession::Outcome::UnmappedNote);
@@ -143,7 +141,7 @@ TEST_CASE("Unmap after selecting a mapped slice unmaps the lowest key that plays
 
     (void) fixture.session.sliceSelected(3);
 
-    REQUIRE(fixture.session.selectedKey() == 60);
+    REQUIRE(fixture.session.selectedKey == 60);
 
     CHECK(fixture.session.unmapSelection().outcome == MappingSession::Outcome::UnmappedNote);
     CHECK(fixture.noteMappings.sliceFor(60) == NoteMappings::unmapped);
@@ -172,17 +170,11 @@ TEST_CASE("Clear all unmaps everything and clears both selections", "[mapping]")
     Session fixture;
 
     (void) fixture.session.sliceSelected(5);
-    (void) fixture.session.keyPressed(60, false);
+    (void) fixture.session.keyPressed(60, KeyboardBar::KeyGesture::Pressed);
 
     CHECK(fixture.session.clearAll().outcome == MappingSession::Outcome::Cleared);
     CHECK(fixture.noteMappings.sliceFor(60) == NoteMappings::unmapped);
-    CHECK(fixture.session.selectedKey() == -1);
-    CHECK(fixture.session.selectedSlice() == -1);
+    CHECK(fixture.session.selectedKey == -1);
+    CHECK(fixture.session.selectedSlice == -1);
     CHECK_FALSE(fixture.session.canUnmap());
-}
-
-TEST_CASE("a sample's name counts from one without overflowing", "[mapping]")
-{
-    CHECK(MappingSession::sampleName(0) == "Sample #1");
-    CHECK(MappingSession::sampleName(std::numeric_limits<int>::max()) == "Sample #2147483648");
 }

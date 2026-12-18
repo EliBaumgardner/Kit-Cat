@@ -80,11 +80,6 @@ int NoteMappings::sliceFor(int noteNumber) const noexcept
     return slices[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
 }
 
-bool NoteMappings::isLearnEnabled() const
-{
-    return static_cast<bool>(settings.getProperty(StateIdentifiers::MidiLearn, true));
-}
-
 int NoteMappings::firstNoteFor(int sliceIndex) const
 {
     for (int note = 0; note < noteCount; ++note) {
@@ -96,6 +91,28 @@ int NoteMappings::firstNoteFor(int sliceIndex) const
     }
 
     return unmapped;
+}
+
+bool NoteMappings::isLearnEnabled() const
+{
+    return static_cast<bool>(settings.getProperty(StateIdentifiers::MidiLearn, true));
+}
+
+int NoteMappings::parseSlice(const juce::String& text)
+{
+    const juce::String digits = text.trim();
+
+    if (digits.isEmpty() || digits.length() > maximumSliceDigits || ! digits.containsOnly("0123456789")) {
+        return unmapped;
+    }
+
+    const juce::int64 value = digits.getLargeIntValue();
+
+    if (value > maximumSlice) {
+        return unmapped;
+    }
+
+    return static_cast<int>(value);
 }
 
 void NoteMappings::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
@@ -149,20 +166,6 @@ void NoteMappings::write(const std::array<int, noteCount>& table)
     const juce::String text = pairs.joinIntoString(",");
 
     settings.setProperty(StateIdentifiers::MidiMappings, text, &undoManager);
-}
-
-int NoteMappings::parseSlice(const juce::String& text)
-{
-    const juce::String digits = text.trim();
-
-    // Only a plain whole number counts; anything else, or one past maximumSlice, is not a slice.
-    if (digits.isEmpty() || digits.length() > 10 || ! digits.containsOnly("0123456789")) {
-        return unmapped;
-    }
-
-    const juce::int64 value = digits.getLargeIntValue();
-
-    return value <= maximumSlice ? static_cast<int>(value) : unmapped;
 }
 
 std::array<int, NoteMappings::noteCount> NoteMappings::readTable() const

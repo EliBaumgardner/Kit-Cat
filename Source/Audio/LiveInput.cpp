@@ -6,9 +6,15 @@ void LiveInput::prepare(double hostSampleRate) noexcept
 {
     jassert(hostSampleRate > 0.0);
 
-    inputStep = hostSampleRate > 0.0 ? hostSampleRate / SliceAnalysis::sampleRate : 1.0;
+    const double cutoff = SliceAnalysis::antiAliasCutoffRatio * SliceAnalysis::sampleRate;
 
-    antiAlias.prepare(hostSampleRate, SliceAnalysis::antiAliasCutoffRatio * SliceAnalysis::sampleRate);
+    inputStep = 1.0;
+
+    if (hostSampleRate > 0.0) {
+        inputStep = hostSampleRate / SliceAnalysis::sampleRate;
+    }
+
+    antiAlias.prepare(hostSampleRate, cutoff);
 
     reset();
 }
@@ -30,8 +36,6 @@ bool LiveInput::push(float sample) noexcept
 
     bool hopCompleted = false;
 
-    // Output samples fall every inputStep input samples; nextPosition measures the next one from
-    // the previous input sample (0) toward this one (1).
     while (nextPosition <= 1.0) {
         const float interpolated = previousSample + (filtered - previousSample) * static_cast<float>(nextPosition);
 
@@ -43,6 +47,15 @@ bool LiveInput::push(float sample) noexcept
     previousSample  = filtered;
 
     return hopCompleted;
+}
+
+const float* LiveInput::window() noexcept
+{
+    for (int index = 0; index < windowSize; ++index) {
+        ordered[static_cast<size_t>(index)] = ring[static_cast<size_t>((writeIndex - windowSize + index) & (ringSize - 1))];
+    }
+
+    return ordered.data();
 }
 
 bool LiveInput::store(float sample) noexcept
@@ -59,13 +72,4 @@ bool LiveInput::store(float sample) noexcept
     samplesSinceHop = 0;
 
     return true;
-}
-
-const float* LiveInput::window() noexcept
-{
-    for (int index = 0; index < windowSize; ++index) {
-        ordered[static_cast<size_t>(index)] = ring[static_cast<size_t>((writeIndex - windowSize + index) & (ringSize - 1))];
-    }
-
-    return ordered.data();
 }

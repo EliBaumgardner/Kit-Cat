@@ -3,8 +3,8 @@
 #include "Processor/PluginProcessor.h"
 #include "UI/KeyboardBar.h"
 
-#include "TestCorpus.h"
-#include "TestProcessor.h"
+#include "Support/TestCorpus.h"
+#include "Support/TestProcessor.h"
 
 #include <ArsNovaUI/Buttons/IconButton.h>
 #include <ArsNovaUI/PianoKeyboard.h>
@@ -23,7 +23,18 @@
 
     macOS delivers a click to a window only where that window is frontmost on the screen, and JUCE
     checks the same, so the editor opens in an always-on-top window for each test. Without a
-    window server to show it on, each test is skipped rather than failed.
+    window server to show it on, each test is skipped rather than failed. The fixture closes the
+    editor as a host does, through editorBeingDeleted.
+
+    dot is where a slice's dot is drawn while the view is neither panned nor zoomed: the map's 0
+    to 1 positions fill the map inside its margin, with y pointing up. key is the middle of a
+    white key, low enough to miss the black keys, which cover the top of the white keys to
+    blackKeyHeightRatio of the height. Clicks are spaced well past the double-click interval, so
+    no two count as a double-click; dragAcrossKeys presses the first key, drags across the rest in
+    order and lets go on the last; type sends a key press such as Cmd+Z to the window as the
+    operating system does; renderBlock returns one block's output, which holds what the gestures
+    so far started. Which component holds keyboard focus depends on the window being the active
+    one, which a test cannot rely on, so the map's own keys go to the map directly.
 */
 
 namespace
@@ -38,21 +49,6 @@ namespace
 
             if (auto* match = findChild<ComponentType>(*child)) {
                 return match;
-            }
-        }
-
-        return nullptr;
-    }
-
-    ArsNovaUI::IconButton* findButton(juce::Component& parent, const juce::String& tooltip)
-    {
-        for (juce::Component* child : parent.getChildren()) {
-            if (auto* button = dynamic_cast<ArsNovaUI::IconButton*>(child); button != nullptr && button->getTooltip() == tooltip) {
-                return button;
-            }
-
-            if (auto* button = findButton(*child, tooltip)) {
-                return button;
             }
         }
 
@@ -79,10 +75,13 @@ namespace
             pumpMessagesUntil([] { return false; }, settleMilliseconds);
 
             map      = findChild<CorpusMap>(*editor);
-            keys     = findChild<ArsNovaUI::PianoKeyboard>(*editor);
             keyboard = findChild<KeyboardBar>(*editor);
-            unmap    = findButton(*editor, "Unmap the selected note or sample");
-            learn    = findButton(*editor, "Map a MIDI note to the selected sample when it is played");
+
+            if (keyboard != nullptr) {
+                keys  = &keyboard->pianoKeyboard;
+                unmap = keyboard->unmapButton;
+                learn = keyboard->learnButton;
+            }
         }
 
         ~OpenEditor()
@@ -91,30 +90,24 @@ namespace
 
             editor->removeFromDesktop();
 
-            // As a host does before it deletes the editor.
             processor.editorBeingDeleted(editor.get());
 
             editor.reset();
         }
 
-        // Whether the window is on a screen where a click reaches it.
         bool receivesClicks() const
         {
             return editor->getPeer() != nullptr && map != nullptr && editor->contains(editor->getLocalPoint(map, map->getLocalBounds().getCentre().toFloat()));
         }
 
-        // Where a slice's dot is drawn: the map's 0 to 1 positions fill the map inside its margin,
-        // with y pointing up, while the view is neither panned nor zoomed.
         juce::Point<float> dot(int slice) const
         {
             const juce::Rectangle<float> area     = map->getLocalBounds().toFloat().reduced(CorpusMap::margin);
-            const juce::Point<float>     position = processor.corpusPublisher.published()->slices[static_cast<size_t>(slice)].position;
+            const juce::Point<float>     position = processor.corpusPublisher.published->slices[static_cast<size_t>(slice)].position;
 
             return { area.getX() + position.x * area.getWidth(), area.getBottom() - position.y * area.getHeight() };
         }
 
-        // The middle of a white key, low enough to miss the black keys, which cover the top of the
-        // white keys to blackKeyHeightRatio of the height.
         juce::Point<float> key(int note) const
         {
             REQUIRE(! ArsNovaUI::PianoKeyboard::isBlackKey(note));
@@ -126,8 +119,11 @@ namespace
 
             for (int other = keys->lowestNote; other <= keys->highestNote; ++other) {
                 if (! ArsNovaUI::PianoKeyboard::isBlackKey(other)) {
-                    whiteIndex += other < note ? 1 : 0;
                     whiteCount += 1;
+                }
+
+                if (! ArsNovaUI::PianoKeyboard::isBlackKey(other) && other < note) {
+                    whiteIndex += 1;
                 }
             }
 
@@ -148,7 +144,6 @@ namespace
                                                 juce::MouseInputSource::defaultOrientation, time);
         }
 
-        // Spaced well past the double-click interval, so no two clicks count as a double-click.
         void click(juce::Component& target, juce::Point<float> position, juce::ModifierKeys button = juce::ModifierKeys::leftButtonModifier)
         {
             time += clickSpacingMilliseconds;
@@ -171,7 +166,6 @@ namespace
             click(button, button.getLocalBounds().getCentre().toFloat());
         }
 
-        // Presses the first key, drags across the rest in order and lets go on the last.
         void dragAcrossKeys(const std::vector<int>& notes)
         {
             time += clickSpacingMilliseconds;
@@ -185,13 +179,11 @@ namespace
             send(*keys, key(notes.back()), {});
         }
 
-        // Cmd+Z and the like go to the window as the operating system sends them.
         void type(const juce::KeyPress& keyPress)
         {
             editor->getPeer()->handleKeyPress(keyPress);
         }
 
-        // One block's output, which holds what the gestures so far started.
         float renderBlock()
         {
             juce::AudioBuffer<float> buffer(2, blockSize);
@@ -246,16 +238,16 @@ TEST_CASE("Clicking a key and then a dot maps the key to the dot's slice", "[edi
 
     window.clickKey(60);
 
-    CHECK(window.keyboard->selectedKey() == 60);
+    CHECK(window.keys->selectedKey == 60);
     CHECK(window.mapped(60) == NoteMappings::unmapped);
 
     window.clickDot(3);
 
     CHECK(window.mapped(60) == 3);
-    CHECK(window.map->getSelectedSlice() == 3);
-    CHECK(window.keyboard->selectedKey() == 60);
-    CHECK(window.keyboard->isUnmapEnabled());
-    CHECK(window.keyboard->getStatus().isNotEmpty());
+    CHECK(window.map->selectedSlice == 3);
+    CHECK(window.keys->selectedKey == 60);
+    CHECK(window.unmap->isEnabled());
+    CHECK(window.keyboard->statusLabel.getText().isNotEmpty());
 }
 
 TEST_CASE("Clicking a dot and then keys maps each key clicked to the dot's slice", "[editor][mapping]")
@@ -264,8 +256,8 @@ TEST_CASE("Clicking a dot and then keys maps each key clicked to the dot's slice
 
     window.clickDot(3);
 
-    CHECK(window.map->getSelectedSlice() == 3);
-    CHECK(window.keyboard->selectedKey() == -1);
+    CHECK(window.map->selectedSlice == 3);
+    CHECK(window.keys->selectedKey == -1);
 
     window.clickKey(62);
 
@@ -307,8 +299,8 @@ TEST_CASE("Dragging onto a mapped key plays its slice without selecting it", "[e
     window.dragAcrossKeys({ 64, 62, 60 });
 
     CHECK(window.renderBlock() > 0.0f);
-    CHECK(window.keyboard->selectedKey() == 64);
-    CHECK(window.map->getSelectedSlice() == -1);
+    CHECK(window.keys->selectedKey == 64);
+    CHECK(window.map->selectedSlice == -1);
     CHECK(window.mapped(60) == 0);
     CHECK(window.mapped(62) == NoteMappings::unmapped);
     CHECK(window.mapped(64) == NoteMappings::unmapped);
@@ -342,7 +334,7 @@ TEST_CASE("Unmap removes the selected key's mapping and is disabled with nothing
 
     window.processor.noteMappings.map(60, 2);
 
-    CHECK_FALSE(window.keyboard->isUnmapEnabled());
+    CHECK_FALSE(window.unmap->isEnabled());
 
     window.clickButton(*window.unmap);
 
@@ -350,8 +342,8 @@ TEST_CASE("Unmap removes the selected key's mapping and is disabled with nothing
 
     window.clickKey(60);
 
-    CHECK(window.map->getSelectedSlice() == 2);
-    REQUIRE(window.keyboard->isUnmapEnabled());
+    CHECK(window.map->selectedSlice == 2);
+    REQUIRE(window.unmap->isEnabled());
 
     window.clickButton(*window.unmap);
 
@@ -379,17 +371,17 @@ TEST_CASE("A new corpus drops the selected dot, so the next key clicked is not m
 
     window.clickDot(3);
 
-    REQUIRE(window.map->getSelectedSlice() == 3);
+    REQUIRE(window.map->selectedSlice == 3);
 
     window.processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeSpreadTestCorpus()));
     window.processor.corpusLoader.sendSynchronousChangeMessage();
 
-    CHECK(window.map->getSelectedSlice() == -1);
+    CHECK(window.map->selectedSlice == -1);
 
     window.clickKey(62);
 
     CHECK(window.mapped(62) == NoteMappings::unmapped);
-    CHECK(window.keyboard->selectedKey() == 62);
+    CHECK(window.keys->selectedKey == 62);
 }
 
 TEST_CASE("The map's arrow keys and Return map the selected key like a click on a dot", "[editor][mapping][keyboard]")
@@ -398,15 +390,13 @@ TEST_CASE("The map's arrow keys and Return map the selected key like a click on 
 
     window.clickKey(60);
 
-    // Which component holds keyboard focus depends on the window being the active one, which a
-    // test cannot rely on, so the keys go to the map directly.
     REQUIRE(window.map->keyPressed(juce::KeyPress(juce::KeyPress::rightKey)));
     REQUIRE(window.map->keyPressed(juce::KeyPress(juce::KeyPress::upKey)));
-    REQUIRE(window.map->getFocusedSlice() == 3);
+    REQUIRE(window.map->focusedSlice == 3);
 
     REQUIRE(window.map->keyPressed(juce::KeyPress(juce::KeyPress::returnKey)));
 
     CHECK(window.mapped(60) == 3);
-    CHECK(window.map->getSelectedSlice() == 3);
+    CHECK(window.map->selectedSlice == 3);
     CHECK(window.renderBlock() > 0.0f);
 }

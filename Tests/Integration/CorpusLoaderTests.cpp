@@ -1,11 +1,16 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "TestAudioFiles.h"
-#include "TestProcessor.h"
+#include "Support/TestAudioFiles.h"
+#include "Support/TestProcessor.h"
+
+/*
+    CorpusLoader on a processor, waiting on the message loop for each job. writeTone writes a
+    one-second tone, and useGrains cuts it into 20 ms grains, enough slices for a map without
+    onset detection.
+*/
 
 namespace
 {
-// A one-second tone cut into 20 ms grains, enough slices for a map without onset detection.
 juce::File writeTone(const juce::File& folder, const juce::String& name, double frequency)
 {
     const juce::File file = folder.getChildFile(name);
@@ -24,7 +29,7 @@ void useGrains(KitCatAudioProcessor& processor)
 
 bool waitForLoader(KitCatAudioProcessor& processor)
 {
-    return pumpMessagesUntil([&processor] { return processor.corpusLoader.getState() == CorpusLoader::AnalysisState::Idle; });
+    return pumpMessagesUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; });
 }
 }
 
@@ -42,10 +47,10 @@ TEST_CASE("an analysed folder is published, its path recorded and its analysis k
     processor.corpusLoader.analyse(temporary.folder);
 
     REQUIRE(waitForLoader(processor));
-    INFO(processor.corpusLoader.getStatusText());
-    REQUIRE(processor.corpusPublisher.published() != nullptr);
+    INFO(processor.corpusLoader.statusText);
+    REQUIRE(processor.corpusPublisher.published != nullptr);
 
-    CHECK(processor.corpusPublisher.published()->files.size() == 2);
+    CHECK(processor.corpusPublisher.published->files.size() == 2);
     CHECK(processor.settings[StateIdentifiers::CorpusPath].toString() == temporary.folder.getFullPathName());
     CHECK(processor.corpusLoader.savedAnalysis().isNotEmpty());
     CHECK(processor.corpusLoader.longestSliceSeconds.load() > 0.0);
@@ -65,7 +70,7 @@ TEST_CASE("a failed analysis keeps the last corpus and its path", "[loader]")
 
     REQUIRE(waitForLoader(processor));
 
-    const std::shared_ptr<const CorpusAnalysis::Result> first = processor.corpusPublisher.published();
+    const std::shared_ptr<const CorpusAnalysis::Result> first = processor.corpusPublisher.published;
 
     REQUIRE(first != nullptr);
 
@@ -73,9 +78,9 @@ TEST_CASE("a failed analysis keeps the last corpus and its path", "[loader]")
 
     REQUIRE(waitForLoader(processor));
 
-    CHECK(processor.corpusPublisher.published() == first);
+    CHECK(processor.corpusPublisher.published == first);
     CHECK(processor.settings[StateIdentifiers::CorpusPath].toString() == temporary.folder.getFullPathName());
-    CHECK(processor.corpusLoader.getStatusText().contains("missing"));
+    CHECK(processor.corpusLoader.statusText.contains("missing"));
 }
 
 TEST_CASE("a newer request supersedes one still running", "[loader]")
@@ -93,9 +98,9 @@ TEST_CASE("a newer request supersedes one still running", "[loader]")
     processor.corpusLoader.analyse(second);
 
     REQUIRE(waitForLoader(processor));
-    REQUIRE(processor.corpusPublisher.published() != nullptr);
+    REQUIRE(processor.corpusPublisher.published != nullptr);
 
-    CHECK(processor.corpusPublisher.published()->files[0] == second);
+    CHECK(processor.corpusPublisher.published->files[0] == second);
     CHECK(processor.settings[StateIdentifiers::CorpusPath].toString() == second.getFullPathName());
 }
 
@@ -115,16 +120,16 @@ TEST_CASE("a restored project reopens its saved analysis with the same map", "[l
     processor.corpusLoader.analyse(temporary.folder);
 
     REQUIRE(waitForLoader(processor));
-    REQUIRE(processor.corpusPublisher.published() != nullptr);
+    REQUIRE(processor.corpusPublisher.published != nullptr);
 
     processor.getStateInformation(state);
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
 
     REQUIRE(waitForLoader(restored));
-    REQUIRE(restored.corpusPublisher.published() != nullptr);
+    REQUIRE(restored.corpusPublisher.published != nullptr);
 
-    const CorpusAnalysis::Result& original = *processor.corpusPublisher.published();
-    const CorpusAnalysis::Result& reopened = *restored.corpusPublisher.published();
+    const CorpusAnalysis::Result& original = *processor.corpusPublisher.published;
+    const CorpusAnalysis::Result& reopened = *restored.corpusPublisher.published;
 
     REQUIRE(reopened.slices.size() == original.slices.size());
 
@@ -148,8 +153,8 @@ TEST_CASE("a saved analysis that cannot be reopened is made again from the corpu
 
     REQUIRE(waitForLoader(processor));
 
-    CHECK(processor.corpusPublisher.published() != nullptr);
-    CHECK(processor.corpusLoader.getStatusText().contains("made again"));
+    CHECK(processor.corpusPublisher.published != nullptr);
+    CHECK(processor.corpusLoader.statusText.contains("made again"));
 }
 
 TEST_CASE("saving with nothing analysed says so instead of writing a file", "[loader]")
@@ -163,5 +168,5 @@ TEST_CASE("saving with nothing analysed says so instead of writing a file", "[lo
     processor.corpusLoader.saveAnalysis(target);
 
     CHECK_FALSE(target.exists());
-    CHECK(processor.corpusLoader.getStatusText().isNotEmpty());
+    CHECK(processor.corpusLoader.statusText.isNotEmpty());
 }

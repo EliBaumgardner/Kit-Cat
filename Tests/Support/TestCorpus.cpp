@@ -1,4 +1,4 @@
-#include "TestCorpus.h"
+#include "Support/TestCorpus.h"
 
 #include <array>
 #include <cmath>
@@ -42,7 +42,7 @@ CorpusAnalysis::Result makeTestCorpus(int sliceCount, juce::int64 seed)
         corpus.slices.push_back(std::move(entry));
     }
 
-    analysis.buildIndex(corpus);
+    analysis.finish(corpus);
 
     return corpus;
 }

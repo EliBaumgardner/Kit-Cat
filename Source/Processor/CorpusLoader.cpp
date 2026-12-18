@@ -18,11 +18,6 @@ CorpusLoader::~CorpusLoader()
     analysisPool.removeAllJobs(true, 0);
 }
 
-void CorpusLoader::analyse()
-{
-    analyse(juce::File::createFileWithoutCheckingPath(settings[StateIdentifiers::CorpusPath].toString()));
-}
-
 void CorpusLoader::analyse(const juce::File& fileOrFolder)
 {
     JUCE_ASSERT_MESSAGE_THREAD
@@ -67,8 +62,6 @@ void CorpusLoader::restore(const juce::String& savedJson)
             return outcome;
         }
 
-        // The saved slices are gone with their audio, so the corpus is analysed again, and the
-        // status says the slices, and so the mappings, may differ.
         const juce::String reason = outcome.result.error;
 
         outcome.result = analysis.analyse(fallback);
@@ -82,7 +75,7 @@ void CorpusLoader::saveAnalysis(const juce::File& analysisFile)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    const std::shared_ptr<const CorpusAnalysis::Result> corpus = corpusPublisher.published();
+    const std::shared_ptr<const CorpusAnalysis::Result> corpus = corpusPublisher.published;
 
     juce::String error = "There is no analysis to save yet.";
 
@@ -90,7 +83,11 @@ void CorpusLoader::saveAnalysis(const juce::File& analysisFile)
         error = CorpusAnalysis::save(*corpus, analysisFile);
     }
 
-    statusText = error.isEmpty() ? "Saved the analysis to " + analysisFile.getFileName() : error;
+    statusText = error;
+
+    if (error.isEmpty()) {
+        statusText = "Saved the analysis to " + analysisFile.getFileName();
+    }
 
     sendChangeMessage();
 }
@@ -134,26 +131,14 @@ void CorpusLoader::startJob(const juce::String& status, Job job)
 
     analysis.shouldStop = [] { return juce::ThreadPoolJob::getCurrentThreadPoolJob()->shouldExit(); };
 
-    (void) slicePlayer.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
+    (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
 
     sendChangeMessage();
 
     analysisPool.removeAllJobs(true, 0);
 
     analysisPool.addJob([loader, job = std::move(job), analysis = std::move(analysis), request = latestRequest] {
-        auto outcome = std::make_shared<JobOutcome>();
-
-        // An exception must not escape into JUCE's pool, which would swallow it and leave the
-        // status at "Analysing" for good.
-        try {
-            *outcome = job(analysis);
-        } catch (const std::exception& exception) {
-            outcome->result       = {};
-            outcome->result.error = "The analysis failed: " + juce::String(exception.what());
-        } catch (...) {
-            outcome->result       = {};
-            outcome->result.error = "The analysis failed";
-        }
+        std::shared_ptr<JobOutcome> outcome = std::make_shared<JobOutcome>(runJob(job, analysis));
 
         juce::MessageManager::callAsync([loader, outcome, request] {
             if (loader != nullptr && request == loader->latestRequest) {
@@ -171,36 +156,45 @@ void CorpusLoader::finishJob(std::shared_ptr<JobOutcome> outcome)
     state      = AnalysisState::Idle;
 
     if (corpus->error.isEmpty()) {
-        double longest = 0.0;
-
-        const juce::String json = juce::JSON::toString(CorpusAnalysis::toJson(*corpus, corpus->source.getParentDirectory()), true, std::numeric_limits<double>::max_digits10);
-
-        for (const CorpusAnalysis::Slice& slice : corpus->slices) {
-            longest = std::max(longest, static_cast<double>(slice.sound.endSample - slice.sound.startSample) / corpus->sampleRate);
-        }
-
-        {
-            const juce::ScopedLock lock(analysisJsonLock);
-
-            analysisJson = json;
-        }
-
-        longestSliceSeconds.store(longest);
-
-        settings.setProperty(StateIdentifiers::CorpusPath, corpus->source.getFullPathName(), nullptr);
-
-        corpusPublisher.publish(corpus);
-
-        if (corpusPublisher.collectRetired()) {
-            startTimer(collectionIntervalMilliseconds);
-        }
-
-        if (onPublished != nullptr) {
-            onPublished();
-        }
+        publishCorpus(corpus);
     }
 
     sendChangeMessage();
+}
+
+void CorpusLoader::publishCorpus(std::shared_ptr<CorpusAnalysis::Result> corpus)
+{
+    const juce::var json = CorpusAnalysis::toJson(*corpus, corpus->source.getParentDirectory());
+
+    const juce::String jsonText = juce::JSON::toString(json, true, std::numeric_limits<double>::max_digits10);
+
+    double longest = 0.0;
+
+    for (const CorpusAnalysis::Slice& slice : corpus->slices) {
+        const double sliceSeconds = static_cast<double>(slice.sound.endSample - slice.sound.startSample) / corpus->sampleRate;
+
+        longest = std::max(longest, sliceSeconds);
+    }
+
+    {
+        const juce::ScopedLock lock(analysisJsonLock);
+
+        analysisJson = jsonText;
+    }
+
+    longestSliceSeconds.store(longest);
+
+    settings.setProperty(StateIdentifiers::CorpusPath, corpus->source.getFullPathName(), nullptr);
+
+    corpusPublisher.publish(corpus);
+
+    if (corpusPublisher.collectRetired()) {
+        startTimer(collectionIntervalMilliseconds);
+    }
+
+    if (onPublished != nullptr) {
+        onPublished();
+    }
 }
 
 void CorpusLoader::timerCallback()
@@ -210,17 +204,41 @@ void CorpusLoader::timerCallback()
     }
 }
 
+CorpusLoader::JobOutcome CorpusLoader::runJob(const Job& job, const CorpusAnalysis& analysis)
+{
+    JobOutcome outcome;
+
+    try {
+        outcome = job(analysis);
+    } catch (const std::exception& exception) {
+        outcome.result       = {};
+        outcome.result.error = "The analysis failed: " + juce::String(exception.what());
+    } catch (...) {
+        outcome.result       = {};
+        outcome.result.error = "The analysis failed";
+    }
+
+    return outcome;
+}
+
 juce::String CorpusLoader::describe(const JobOutcome& outcome)
 {
     const CorpusAnalysis::Result& result = outcome.result;
 
+    const int sliceCount = static_cast<int>(result.slices.size());
+
     juce::String text;
+    juce::String fileWord = " files";
 
     if (result.error.isNotEmpty()) {
         return result.error;
     }
 
-    text << static_cast<int>(result.slices.size()) << " slices from " << result.files.size() << (result.files.size() == 1 ? " file" : " files");
+    if (result.files.size() == 1) {
+        fileWord = " file";
+    }
+
+    text << sliceCount << " slices from " << result.files.size() << fileWord;
 
     if (! result.skippedFiles.isEmpty()) {
         juce::StringArray names;

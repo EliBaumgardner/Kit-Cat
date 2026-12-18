@@ -17,10 +17,10 @@
     mono signal to each output channel. Both play to the slice's end, unless the block's length
     is above zero, which sets the length from its start.
 
-    prepare sets the host sample rate, empties the slots and fills the window table. push, on the
-    message thread, queues a Command and returns false when the commandCapacity queue is full:
-    Play fades out the slices playing and starts a new one, and FadeOutAll only fades them out;
-    grains are never faded by a command.
+    prepare sets the host sample rate, empties the slots and fills the window table. The message
+    thread pushes a Command onto commands, whose push returns false when its commandCapacity is
+    full: Play fades out the slices playing and starts a new one, and FadeOutAll only fades them
+    out; grains are never faded by a command.
 
     On the audio thread a block runs beginBlock, any number of start calls in time order, then
     endBlock. beginBlock empties every slot when the corpus's generation differs from the one the
@@ -38,8 +38,8 @@
     by their sum, so overlapping grains sound at the level of one grain and a lone grain, at an
     onset, at its own.
 
-    The editor pushes Play from CorpusMap's onSlicePicked, NoteMapper pushes it when a key is
-    clicked, and CorpusLoader pushes FadeOutAll when a job starts.
+    The editor pushes Play from CorpusMap's onSlicePicked and for a key that plays a slice, and
+    CorpusLoader pushes FadeOutAll when a job starts.
     KitCatAudioProcessor::processBlock runs the block, starting a slice at the note's velocity for
     each MIDI note-on of a mapped note and a grain for each live match, each at its own sample.
 */
@@ -51,8 +51,6 @@ public:
     enum class SlotKind;
 
     void prepare (double sampleRate);
-
-    bool push (Command command) noexcept;
 
     void beginBlock (juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus, double fadeSeconds, double lengthSeconds) noexcept;
     void start      (SlotKind kind, int sliceIndex, float gain, int sampleInBlock) noexcept;
@@ -79,8 +77,9 @@ public:
         int sliceIndex = -1;
     };
 
+    CommandFifo<Command, 64> commands;
+
     static constexpr int slotCount       = 24;
-    static constexpr int commandCapacity = 64;
     static constexpr int hannTableSize   = 1024;
     static constexpr int chunkSize       = 256;
 
@@ -90,15 +89,16 @@ public:
 private:
     struct Slot;
 
-    void takeCommands () noexcept;
-    void renderTo     (int endSample) noexcept;
-    void renderChunk  (int firstSample, int endSample) noexcept;
-    void renderSlot   (Slot& slot, int firstSample, int endSample) const noexcept;
-    void release      (const Slot& slot) noexcept;
+    void renderTo        (int endSample) noexcept;
+    void renderChunk     (int firstSample, int endSample) noexcept;
+    void sumGrainWindows (int length) noexcept;
+    void renderSlot      (Slot& slot, int firstSample, int endSample) const noexcept;
+    void release         (const Slot& slot) noexcept;
 
-    [[nodiscard]] size_t chooseSlot (SlotKind kind) const noexcept;
-    [[nodiscard]] float  windowAt   (double elapsedSamples, double grainLength) const noexcept;
-    [[nodiscard]] double spanEnd    (const CorpusAnalysis::Slice& slice) const noexcept;
+    [[nodiscard]] size_t chooseSlot  (SlotKind kind) const noexcept;
+    [[nodiscard]] float  windowAt    (double elapsedSamples, double grainLength) const noexcept;
+    [[nodiscard]] float  sampleValue (const Slot& slot, float interpolated, int offset) const noexcept;
+    [[nodiscard]] double spanEnd     (const CorpusAnalysis::Slice& slice) const noexcept;
 
     enum class SlotState
     {
@@ -125,8 +125,6 @@ private:
         float targetGain = 1.0f;
     };
 
-    CommandFifo<Command, commandCapacity> commands;
-
     std::array<Slot, slotCount>          slots;
     std::array<Slot, slotCount>          releaseSlots;
     std::array<float, hannTableSize + 1> hannTable {};
@@ -146,4 +144,5 @@ private:
     int renderedUpTo = 0;
 
     static constexpr double minimumFadeSamples = 1.0;
+    static constexpr float  releasedFadeGain   = -1.0f;
 };

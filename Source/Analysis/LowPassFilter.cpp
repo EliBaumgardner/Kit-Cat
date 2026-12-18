@@ -42,7 +42,6 @@ float LowPassFilter::processSample(float input) noexcept
         return input;
     }
 
-    // Transposed direct form II, one stage after another.
     for (Stage& stage : stages) {
         const double output = stage.b0 * value + stage.z1;
 

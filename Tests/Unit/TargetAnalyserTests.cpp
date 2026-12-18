@@ -27,7 +27,7 @@ TEST_CASE("the live analyser reads a sine's level and its equal-tempered note", 
 
     TargetAnalyser::TargetFeatures features;
 
-    analyser.prepare(sampleRate, windowSize, 256, 40, 13);
+    analyser.prepare({ sampleRate, windowSize, 256, 40, 13 });
 
     for (int sample = 0; sample < windowSize; ++sample) {
         window[static_cast<size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));
@@ -49,7 +49,7 @@ TEST_CASE("the live analyser reports silence as no level and no note", "[analyse
 
     TargetAnalyser::TargetFeatures features;
 
-    analyser.prepare(44100.0, 1024, 256, 40, 13);
+    analyser.prepare({ 44100.0, 1024, 256, 40, 13 });
 
     features = analyser.processFrame(window.data(), 1024);
 
@@ -82,7 +82,7 @@ TEST_CASE("the live analyser's pitch step agrees with FluCoMa's YINFFT on the sa
 
     int disagreements = 0;
 
-    analyser.prepare(sampleRate, windowSize, 256, 40, 13);
+    analyser.prepare({ sampleRate, windowSize, 256, 40, 13 });
 
     for (int trial = 0; trial < 200; ++trial) {
         const double fundamental   = 50.0 + 1500.0 * random.nextDouble();
@@ -141,8 +141,8 @@ TEST_CASE("the live analyser's first 13 MFCCs are the same whether it computes 1
     TargetAnalyser::TargetFeatures few;
     TargetAnalyser::TargetFeatures many;
 
-    fewAnalyser.prepare(sampleRate, windowSize, hopSize, bandCount, fewCoefficients);
-    manyAnalyser.prepare(sampleRate, windowSize, hopSize, bandCount, manyCoefficients);
+    fewAnalyser.prepare({ sampleRate, windowSize, hopSize, bandCount, fewCoefficients });
+    manyAnalyser.prepare({ sampleRate, windowSize, hopSize, bandCount, manyCoefficients });
 
     for (int sample = 0; sample < windowSize; ++sample) {
         window[static_cast<size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));

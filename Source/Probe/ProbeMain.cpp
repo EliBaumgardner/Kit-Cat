@@ -10,6 +10,34 @@
 
 namespace
 {
+constexpr int usageError     = 1;
+constexpr int analysisFailed = 2;
+
+juce::String summarise (const CorpusAnalysis::Result& result);
+}
+
+int main(int argumentCount, char* arguments[])
+{
+    CorpusAnalysis analysis;
+
+    if (argumentCount < 2) {
+        std::cout << "usage: KitCatProbe <audio file or folder>\n";
+        return usageError;
+    }
+
+    const CorpusAnalysis::Result result = analysis.analyse(juce::File::getCurrentWorkingDirectory().getChildFile(arguments[1]));
+
+    std::cout << summarise(result);
+
+    if (result.error.isNotEmpty()) {
+        return analysisFailed;
+    }
+
+    return 0;
+}
+
+namespace
+{
 juce::String summarise(const CorpusAnalysis::Result& result)
 {
     juce::String text;
@@ -33,20 +61,4 @@ juce::String summarise(const CorpusAnalysis::Result& result)
 
     return text;
 }
-}
-
-int main(int argumentCount, char* arguments[])
-{
-    CorpusAnalysis analysis;
-
-    if (argumentCount < 2) {
-        std::cout << "usage: KitCatProbe <audio file or folder>\n";
-        return 1;
-    }
-
-    const CorpusAnalysis::Result result = analysis.analyse(juce::File::getCurrentWorkingDirectory().getChildFile(arguments[1]));
-
-    std::cout << summarise(result);
-
-    return result.error.isNotEmpty() ? 2 : 0;
 }

@@ -4,8 +4,6 @@
 #include <ArsNovaUI/Menus/SettingsMenu.h>
 #include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
 
-// Declared by KitCatAudioProcessor and defined here, so the processor's folder never includes the
-// editor's.
 juce::AudioProcessorEditor* KitCatAudioProcessor::createEditor()
 {
     return new KitCatAudioProcessorEditor(*this);
@@ -24,58 +22,11 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
       parameterPanel      (processorToUse.settings, processorToUse.undoManager),
       mappingSession      (processorToUse.noteMappings, processorToUse.undoManager)
 {
-    juce::PropertiesFile::Options interfaceSettingsOptions;
+    configureInterface();
 
-    interfaceSettingsOptions.applicationName     = "Interface";
-    interfaceSettingsOptions.filenameSuffix      = ".settings";
-    interfaceSettingsOptions.folderName          = JucePlugin_Name;
-    interfaceSettingsOptions.osxLibrarySubFolder = "Application Support";
+    const juce::Point<int> minimumWindowSize = (scaledView->minimumContentSize.toFloat() * scaledView->zoom).roundToInt();
 
-    interfaceSettings = std::make_unique<juce::PropertiesFile>(interfaceSettingsOptions);
-
-    if (interfaceSettings->containsKey(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString())) {
-        lookAndFeel.applyThemeColour(juce::Colour::fromString(interfaceSettings->getValue(ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString())));
-    }
-
-    setLookAndFeel(&lookAndFeel);
-
-    scaledView = std::make_unique<ArsNovaUI::ScaledView>(workspace, *interfaceSettings);
-
-    scaledView->minimumContentSize = { ArsNovaUI::Theme::windowGutter * 3 + ParameterPanel::minimumWidth + minimumMapWidth,
-                                       ArsNovaUI::Theme::windowGutter * 4 + ArsNovaUI::Theme::barHeight + KeyboardBar::defaultHeight + minimumMapHeight };
-
-    const int minimumWindowWidth  = juce::roundToInt(scaledView->minimumContentSize.x * scaledView->zoom);
-    const int minimumWindowHeight = juce::roundToInt(scaledView->minimumContentSize.y * scaledView->zoom);
-
-    scaledView->onZoomChanged     = [this] { applyZoom(); };
-    settingsLauncher.openingScale = ArsNovaUI::SettingsMenu::openingScale;
-
-    corpusBar.onLoad         = [this] { chooseCorpus(); };
-    corpusBar.onAnalyse      = [this] { corpusLoader.analyse(); };
-    corpusBar.onSaveAnalysis = [this] { chooseAnalysisToSave(); };
-    corpusBar.onLoadAnalysis = [this] { chooseAnalysisToLoad(); };
-    corpusBar.onSettings     = [this] { openSettings(); };
-
-    corpusMap.onSlicePicked   = [this](int sliceIndex) { slicePlayer.push({ SlicePlayer::CommandKind::Play, sliceIndex }); };
-    corpusMap.onSliceSelected = [this](int sliceIndex) { apply(mappingSession.sliceSelected(sliceIndex)); };
-
-    keyboardBar.onKeyPressed      = [this](int noteNumber, bool dragged) { apply(mappingSession.keyPressed(noteNumber, dragged)); };
-    keyboardBar.onKeyRightClicked = [this](int noteNumber) { apply(mappingSession.keyRightClicked(noteNumber)); };
-    keyboardBar.onUnmapClicked    = [this] { apply(mappingSession.unmapSelection()); };
-    keyboardBar.onClearAllClicked = [this] { apply(mappingSession.clearAll()); };
-    keyboardBar.onLearnClicked    = [this] {
-        noteMappings.setLearnEnabled(! noteMappings.isLearnEnabled());
-
-        keyboardBar.setLearnShown(noteMappings.isLearnEnabled());
-    };
-
-    noteMappings.onChanged = [this] { showMappings(); };
-
-    parameterPanel.resizer.onWidthDragged = [this](int newWidth) {
-        panelWidth = newWidth;
-
-        resized();
-    };
+    wireComponents();
 
     corpusLoader.addChangeListener(this);
 
@@ -91,11 +42,9 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
 
     setSize(openingWidth, openingHeight);
 
-    setResizeLimits(minimumWindowWidth, minimumWindowHeight, maximumWindowSide, maximumWindowSide);
+    setResizeLimits(minimumWindowSize.x, minimumWindowSize.y, maximumWindowSide, maximumWindowSide);
 
     setWantsKeyboardFocus(true);
-
-    keyboardBar.setLearnShown(noteMappings.isLearnEnabled());
 
     startTimerHz(timerHz);
 }
@@ -137,6 +86,95 @@ void KitCatAudioProcessorEditor::resized()
     keyboardBar.setBounds(bounds.removeFromBottom(KeyboardBar::defaultHeight));
     bounds.removeFromBottom(ArsNovaUI::Theme::windowGutter);
     corpusMap.setBounds(bounds);
+}
+
+void KitCatAudioProcessorEditor::configureInterface()
+{
+    juce::PropertiesFile::Options interfaceSettingsOptions;
+
+    const juce::String themeColourKey = ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString();
+
+    const int minimumContentWidth  = ArsNovaUI::Theme::windowGutter * 3 + ParameterPanel::minimumWidth + minimumMapWidth;
+    const int minimumContentHeight = ArsNovaUI::Theme::windowGutter * 4 + ArsNovaUI::Theme::barHeight + KeyboardBar::defaultHeight + minimumMapHeight;
+
+    interfaceSettingsOptions.applicationName     = "Interface";
+    interfaceSettingsOptions.filenameSuffix      = ".settings";
+    interfaceSettingsOptions.folderName          = JucePlugin_Name;
+    interfaceSettingsOptions.osxLibrarySubFolder = "Application Support";
+
+    interfaceSettings = std::make_unique<juce::PropertiesFile>(interfaceSettingsOptions);
+
+    if (interfaceSettings->containsKey(themeColourKey)) {
+        const juce::Colour themeColour = juce::Colour::fromString(interfaceSettings->getValue(themeColourKey));
+
+        lookAndFeel.applyThemeColour(themeColour);
+    }
+
+    setLookAndFeel(&lookAndFeel);
+
+    scaledView = std::make_unique<ArsNovaUI::ScaledView>(workspace, *interfaceSettings);
+
+    scaledView->minimumContentSize = { minimumContentWidth, minimumContentHeight };
+    scaledView->onZoomChanged      = [this] { applyZoom(); };
+    settingsLauncher.openingScale  = ArsNovaUI::SettingsMenu::openingScale;
+}
+
+void KitCatAudioProcessorEditor::wireComponents()
+{
+    wireCorpusBar();
+    wireKeyboardBar();
+
+    corpusMap.onSlicePicked   = [this](int sliceIndex) { (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::Play, sliceIndex }); };
+    corpusMap.onSliceSelected = [this](int sliceIndex) { apply(mappingSession.sliceSelected(sliceIndex)); };
+
+    noteMappings.onChanged = [this] { showMappings(); };
+
+    parameterPanel.resizer.onWidthDragged = [this](int newWidth) {
+        panelWidth = newWidth;
+
+        resized();
+    };
+}
+
+void KitCatAudioProcessorEditor::wireCorpusBar()
+{
+    corpusBar.onLoad         = [this] { chooseCorpus(); };
+    corpusBar.onSaveAnalysis = [this] { chooseAnalysisToSave(); };
+    corpusBar.onLoadAnalysis = [this] { chooseAnalysisToLoad(); };
+
+    corpusBar.onAnalyse = [this] {
+        const juce::File corpusPath = juce::File::createFileWithoutCheckingPath(settings[StateIdentifiers::CorpusPath].toString());
+
+        corpusLoader.analyse(corpusPath);
+    };
+
+    corpusBar.onSettings = [this] {
+        settingsLauncher.show(corpusBar, [this] {
+            std::unique_ptr<ArsNovaUI::SettingsMenu> content = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView, colourPresets, undoManager);
+
+            const juce::Point<int> size = content->narrowestSize();
+
+            content->setSize(size.x, size.y);
+
+            return content;
+        });
+    };
+}
+
+void KitCatAudioProcessorEditor::wireKeyboardBar()
+{
+    keyboardBar.onKeyPressed      = [this](int noteNumber, KeyboardBar::KeyGesture gesture) { apply(mappingSession.keyPressed(noteNumber, gesture)); };
+    keyboardBar.onKeyRightClicked = [this](int noteNumber) { apply(mappingSession.keyRightClicked(noteNumber)); };
+    keyboardBar.onUnmapClicked    = [this] { apply(mappingSession.unmapSelection()); };
+    keyboardBar.onClearAllClicked = [this] { apply(mappingSession.clearAll()); };
+
+    keyboardBar.onLearnClicked = [this] {
+        const bool learnEnabled = ! noteMappings.isLearnEnabled();
+
+        noteMappings.setLearnEnabled(learnEnabled);
+
+        keyboardBar.learnButton->setSelected(learnEnabled);
+    };
 }
 
 void KitCatAudioProcessorEditor::chooseCorpus()
@@ -184,59 +222,47 @@ void KitCatAudioProcessorEditor::chooseAnalysisToLoad()
     });
 }
 
-void KitCatAudioProcessorEditor::openSettings()
-{
-    settingsLauncher.show(corpusBar, [this] {
-        std::unique_ptr<ArsNovaUI::SettingsMenu> content = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView, colourPresets, undoManager);
-
-        const juce::Point<int> size = content->narrowestSize();
-
-        content->setSize(size.x, size.y);
-
-        return content;
-    });
-}
-
 void KitCatAudioProcessorEditor::applyZoom()
 {
     juce::Component* const               window  = getTopLevelComponent();
     const juce::Displays::Display* const display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(window->getScreenBounds());
 
-    const juce::Point<int> minimumSize = scaledView->minimumContentSize;
+    const juce::Point<int> minimumWindowSize = (scaledView->minimumContentSize.toFloat() * scaledView->zoom).roundToInt();
 
-    const int minimumWindowWidth  = juce::roundToInt(minimumSize.x * scaledView->zoom);
-    const int minimumWindowHeight = juce::roundToInt(minimumSize.y * scaledView->zoom);
+    const bool standalone = processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone;
 
-    setResizeLimits(minimumWindowWidth, minimumWindowHeight, maximumWindowSide, maximumWindowSide);
+    setResizeLimits(minimumWindowSize.x, minimumWindowSize.y, maximumWindowSide, maximumWindowSide);
 
     resized();
 
-    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone && display != nullptr) {
+    if (standalone && display != nullptr) {
         window->setBounds(window->getBounds().constrainedWithin(display->userArea));
     }
 }
 
-void KitCatAudioProcessorEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
-{
-    juce::ignoreUnused(source);
-
-    showCorpus();
-}
-
 void KitCatAudioProcessorEditor::showCorpus()
 {
-    const std::shared_ptr<const CorpusAnalysis::Result>& corpus = corpusPublisher.published();
+    const std::shared_ptr<const CorpusAnalysis::Result>& corpus = corpusPublisher.published;
 
-    const bool analysing = corpusLoader.getState() == CorpusLoader::AnalysisState::Analysing;
+    CorpusMap::MapState mapState = CorpusMap::MapState::Playable;
 
-    corpusBar.statusLabel.setText(corpusLoader.getStatusText(), juce::dontSendNotification);
+    int sliceCount = 0;
 
-    corpusMap.setCorpus(corpus);
-    corpusMap.setState(analysing ? CorpusMap::MapState::Frozen : CorpusMap::MapState::Playable);
+    if (corpusLoader.state == CorpusLoader::AnalysisState::Analysing) {
+        mapState = CorpusMap::MapState::Frozen;
+    }
 
-    mappingSession.corpusChanged(corpus != nullptr ? static_cast<int>(corpus->slices.size()) : 0);
+    if (corpus != nullptr) {
+        sliceCount = static_cast<int>(corpus->slices.size());
+    }
 
-    corpusMap.setSelectedSlice(mappingSession.selectedSlice());
+    corpusBar.statusLabel.setText(corpusLoader.statusText, juce::dontSendNotification);
+
+    corpusMap.showCorpus(corpus, mapState);
+
+    mappingSession.corpusChanged(sliceCount);
+
+    corpusMap.showSelection(mappingSession.selectedSlice);
 
     showMappings();
 }
@@ -244,40 +270,43 @@ void KitCatAudioProcessorEditor::showCorpus()
 void KitCatAudioProcessorEditor::apply(const MappingSession::Result& result)
 {
     if (result.outcome != MappingSession::Outcome::None) {
-        keyboardBar.setStatus(MappingSession::describe(result));
+        keyboardBar.statusLabel.setText(MappingSession::describe(result), juce::dontSendNotification);
     }
 
     if (result.playSlice >= 0) {
-        (void) slicePlayer.push({ SlicePlayer::CommandKind::Play, result.playSlice });
+        (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::Play, result.playSlice });
     }
 
     if (result.flashSlice >= 0) {
         corpusMap.flashSlice(result.flashSlice);
     }
 
-    keyboardBar.showSelection(mappingSession.selectedKey());
-    corpusMap.setSelectedSlice(mappingSession.selectedSlice());
+    keyboardBar.showSelection(mappingSession.selectedKey);
+    corpusMap.showSelection(mappingSession.selectedSlice);
 
-    keyboardBar.setUnmapEnabled(mappingSession.canUnmap());
+    keyboardBar.unmapButton->setEnabled(mappingSession.canUnmap());
 }
 
 void KitCatAudioProcessorEditor::showMappings()
 {
-    keyboardBar.clearMappedKeys();
+    keyboardBar.pianoKeyboard.clearAllMappings();
 
     for (int note = 0; note < NoteMappings::noteCount; ++note) {
         const int sliceIndex = noteMappings.sliceFor(note);
 
-        if (sliceIndex >= 0) {
-            const juce::Colour colour = corpusMap.sliceColour(sliceIndex);
+        juce::Colour markerColour = corpusMap.sliceColour(sliceIndex);
 
-            // A mapping to a slice the corpus does not have keeps a marker, in the muted text colour.
-            keyboardBar.showMappedKey(note, colour.isTransparent() ? lookAndFeel.mutedTextColour : colour);
+        if (markerColour.isTransparent()) {
+            markerColour = lookAndFeel.mutedTextColour;
+        }
+
+        if (sliceIndex >= 0) {
+            keyboardBar.pianoKeyboard.setKeyMapped(note, true, markerColour);
         }
     }
 
-    keyboardBar.setUnmapEnabled(mappingSession.canUnmap());
-    keyboardBar.setLearnShown(noteMappings.isLearnEnabled());
+    keyboardBar.unmapButton->setEnabled(mappingSession.canUnmap());
+    keyboardBar.learnButton->setSelected(noteMappings.isLearnEnabled());
 }
 
 bool KitCatAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
@@ -296,6 +325,13 @@ bool KitCatAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
     return false;
 }
 
+void KitCatAudioProcessorEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
+{
+    juce::ignoreUnused(source);
+
+    showCorpus();
+}
+
 void KitCatAudioProcessorEditor::timerCallback()
 {
     (void) audioUIBridge.flashes.takeDroppedCount();
@@ -309,15 +345,16 @@ void KitCatAudioProcessorEditor::timerCallback()
         corpusMap.setLivePuck(puck.position, puck.rms, puck.active);
     });
 
-    // A dropped note-off would leave its key lit, so after any drop every key is released first.
     if (audioUIBridge.midiNotes.takeDroppedCount() > 0) {
-        keyboardBar.releaseAllNotes();
+        keyboardBar.pianoKeyboard.clearAllPressedKeys();
     }
 
     audioUIBridge.midiNotes.drain([this](const AudioUIBridge::MidiNoteEvent& event) {
-        keyboardBar.showNotePressed(event.noteNumber, event.isNoteOn);
+        const bool noteOn = event.kind == AudioUIBridge::NoteKind::NoteOn;
 
-        if (event.isNoteOn) {
+        keyboardBar.pianoKeyboard.setKeyPressed(event.noteNumber, noteOn);
+
+        if (noteOn) {
             apply(mappingSession.noteReceived(event.noteNumber));
         }
     });

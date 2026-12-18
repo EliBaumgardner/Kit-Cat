@@ -16,19 +16,18 @@
     neighbours and minimum distance), Live input matching (on or off, input gate, pitch weight,
     variation, repetition penalty) and Playback (crossfade and slice length).
 
-    Every control edits a host parameter. The settings tree is the AudioProcessorValueTreeState's
-    state, where each parameter's value is the "value" property of its PARAM child
-    (Parameters::parameterTree); each control writes that property through the undo manager, and
-    the value tree state passes the change on to the parameter and the host. The value editors are
+    Every control edits a host parameter. The settings tree is the
+    AudioProcessorValueTreeState's state, where each parameter's value is the "value" property
+    of its PARAM child; each control writes that property through the undo manager, and the
+    value tree state passes the change on to the parameter and the host. The value editors are
     bound to their children, and the selectors and the switch follow theirs through
     valueTreePropertyChanged, so every control shows an undo, an automation move and a restored
     state. Ranges, decimal places and suffixes come from the Parameters table. Analysis settings
     take effect at the next analysis, the others at once.
 
-    It lives in Plugin/ because it knows the plugin's parameters. resizer, on the left edge,
-    reports drags to KitCatAudioProcessorEditor, which keeps the width between minimumWidth and
-    maximumWidth. When the sections are taller than the panel, the mouse wheel or trackpad scrolls
-    them by scrollOffset, kept within contentHeight.
+    resizer, on the left edge, reports drags to KitCatAudioProcessorEditor, which keeps the
+    width between minimumWidth and maximumWidth. When the sections are taller than the panel,
+    the mouse wheel or trackpad scrolls them by scrollOffset, kept within contentHeight.
 */
 
 class ParameterPanel : public ArsNovaUI::Bar, private juce::ValueTree::Listener
@@ -54,12 +53,15 @@ private:
     void mouseWheelMove           (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
 
-    void formatEditors ();
-    void fillSelectors ();
-    void showChoice    (const juce::Identifier& id);
+    void configureLabels ();
+    void formatEditors   ();
+    void bindEditor      (ArsNovaUI::LabeledEditor& editor, const juce::Identifier& id, int spacing);
+    void configureSwitch ();
+    void fillSelectors   ();
+    void showChoice      (const juce::Identifier& id);
+    void writeParameter  (const juce::Identifier& id, float value);
 
-    void writeParameter (const juce::Identifier& id, float value);
-
+    [[nodiscard]] int   placeSections  (juce::Rectangle<int> bounds, int rowHeight, int spacing);
     [[nodiscard]] float parameterValue (const juce::Identifier& id) const;
 
     juce::ValueTree settings;
@@ -73,24 +75,24 @@ private:
     ArsNovaUI::CaptionLabel liveMatchingLabel;
     ArsNovaUI::CaptionLabel playbackHeading;
 
-    ArsNovaUI::ItemSelector slicingModeSelector;
-    ArsNovaUI::ItemSelector metricSelector;
+    ArsNovaUI::ItemSelector slicingModeSelector { undoManager };
+    ArsNovaUI::ItemSelector metricSelector { undoManager };
 
     ArsNovaUI::ToggleSwitch liveMatchingSwitch;
 
-    ArsNovaUI::LabeledEditor thresholdEditor;
-    ArsNovaUI::LabeledEditor minimumSliceEditor;
-    ArsNovaUI::LabeledEditor grainSizeEditor;
-    ArsNovaUI::LabeledEditor grainHopEditor;
-    ArsNovaUI::LabeledEditor coefficientEditor;
-    ArsNovaUI::LabeledEditor neighbourEditor;
-    ArsNovaUI::LabeledEditor minimumDistanceEditor;
-    ArsNovaUI::LabeledEditor gateThresholdEditor;
-    ArsNovaUI::LabeledEditor pitchWeightEditor;
-    ArsNovaUI::LabeledEditor candidateCountEditor;
-    ArsNovaUI::LabeledEditor repetitionPenaltyEditor;
-    ArsNovaUI::LabeledEditor fadeEditor;
-    ArsNovaUI::LabeledEditor lengthEditor;
+    ArsNovaUI::LabeledEditor thresholdEditor { undoManager };
+    ArsNovaUI::LabeledEditor minimumSliceEditor { undoManager };
+    ArsNovaUI::LabeledEditor grainSizeEditor { undoManager };
+    ArsNovaUI::LabeledEditor grainHopEditor { undoManager };
+    ArsNovaUI::LabeledEditor coefficientEditor { undoManager };
+    ArsNovaUI::LabeledEditor neighbourEditor { undoManager };
+    ArsNovaUI::LabeledEditor minimumDistanceEditor { undoManager };
+    ArsNovaUI::LabeledEditor gateThresholdEditor { undoManager };
+    ArsNovaUI::LabeledEditor pitchWeightEditor { undoManager };
+    ArsNovaUI::LabeledEditor candidateCountEditor { undoManager };
+    ArsNovaUI::LabeledEditor repetitionPenaltyEditor { undoManager };
+    ArsNovaUI::LabeledEditor fadeEditor { undoManager };
+    ArsNovaUI::LabeledEditor lengthEditor { undoManager };
 
     std::array<juce::Rectangle<int>, 3> sectionBounds;
 

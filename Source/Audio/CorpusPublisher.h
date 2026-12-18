@@ -9,9 +9,9 @@
 
 /*
     The holder of the corpus the audio thread plays from: the shared_ptr the message thread keeps
-    (published), and an atomic pointer to the same CorpusAnalysis::Result that the audio thread
-    reads without a lock. Through it a new analysis replaces the corpus while audio plays, and the
-    audio thread never frees one.
+    (published, which only publish writes), and an atomic pointer to the same
+    CorpusAnalysis::Result that the audio thread reads without a lock. Through it a new analysis
+    replaces the corpus while audio plays, and the audio thread never frees one.
 
     publish, on the message thread, stamps the new corpus with the next generation number, makes it
     current and lets go of the old one. beginBlock and endBlock each add one to blockEpoch, so the
@@ -24,7 +24,7 @@
     since a copy would end a block it never began.
 
     KitCatAudioProcessor owns it. CorpusLoader publishes each finished analysis and calls
-    collectRetired from its timer while one waits, the editor hands published() to CorpusMap, and
+    collectRetired from its timer while one waits, the editor hands published to CorpusMap, and
     SlicePlayer::beginBlock empties its slots when the generation changes.
 */
 
@@ -38,8 +38,6 @@ public:
 
     [[nodiscard]] bool collectRetired ();
 
-    [[nodiscard]] const std::shared_ptr<const CorpusAnalysis::Result>& published () const noexcept { return publishedCorpus; }
-
     struct BlockScope
     {
         explicit BlockScope(CorpusPublisher& publisher) noexcept;
@@ -52,6 +50,8 @@ public:
         const CorpusAnalysis::Result* corpus;
     };
 
+    std::shared_ptr<const CorpusAnalysis::Result> published;
+
 private:
     struct RetiredCorpus
     {
@@ -59,8 +59,6 @@ private:
 
         std::uint64_t retiredAtEpoch = 0;
     };
-
-    std::shared_ptr<const CorpusAnalysis::Result> publishedCorpus;
 
     std::atomic<const CorpusAnalysis::Result*> currentCorpus { nullptr };
     std::atomic<std::uint64_t>                 blockEpoch { 0 };

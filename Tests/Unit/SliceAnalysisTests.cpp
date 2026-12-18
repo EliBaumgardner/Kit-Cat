@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Analysis/CorpusAnalysis.h"
-#include "TestAudioFiles.h"
+#include "Support/TestAudioFiles.h"
 
 namespace
 {
@@ -138,6 +138,6 @@ TEST_CASE("a file whose length no longer matches the expected length is refused 
 
     SliceAnalysis().readMonoSamples(file, result, neverStop, 22050);
 
-    CHECK(result.error == SliceAnalysis::changedError(file));
+    CHECK(result.error == file.getFileName() + SliceAnalysis::changedSuffix);
     CHECK(result.samples.empty());
 }

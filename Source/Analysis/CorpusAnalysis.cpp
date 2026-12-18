@@ -9,25 +9,10 @@
 #include <cmath>
 #include <limits>
 
-namespace
-{
-bool isFinite(const juce::var& value)
-{
-    return (value.isInt() || value.isInt64() || value.isDouble()) && std::isfinite(static_cast<double>(value));
-}
-
-juce::int64 readSample(const juce::var& value)
-{
-    if (! isFinite(value)) {
-        return -1;
-    }
-
-    return static_cast<juce::int64>(value);
-}
-}
-
 CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) const
 {
+    const juce::String folderName = fileOrFolder.getParentDirectory().getFullPathName();
+
     Result result;
 
     result.source = fileOrFolder;
@@ -38,60 +23,25 @@ CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) c
     }
 
     if (! fileOrFolder.exists()) {
-        result.error = fileOrFolder.getFileName() + " is no longer at " + fileOrFolder.getParentDirectory().getFullPathName() + ". Load it from where it is now.";
+        result.error = fileOrFolder.getFileName() + " is no longer at " + folderName + ". Load it from where it is now.";
         return result;
     }
 
     const juce::Array<juce::File> found = findAudioFiles(fileOrFolder);
 
-    if (shouldStop()) {
-        result.error = SliceAnalysis::stoppedError;
-        return result;
+    sliceFiles(found, result);
+
+    if (result.error.isEmpty()) {
+        result.error = countError(result, fileOrFolder, ! found.isEmpty());
     }
 
-    for (const juce::File& file : found) {
-        SliceAnalysis::Result fileResult = slicing.analyse(file, shouldStop);
-
-        if (shouldStop()) {
-            result.error = SliceAnalysis::stoppedError;
-            return result;
-        }
-
-        // One unreadable file is left out and named rather than failing the whole folder.
-        if (fileResult.error.isNotEmpty()) {
-            result.skippedFiles.add(file);
-            continue;
-        }
-
-        const int fileIndex = result.files.size();
-
-        result.files.add(file);
-        result.fileSamples.push_back(std::move(fileResult.samples));
-
-        for (SliceAnalysis::Slice& sound : fileResult.slices) {
-            result.slices.push_back({ fileIndex, std::move(sound), {} });
-        }
+    if (result.error.isEmpty()) {
+        layOutMap(result);
     }
 
-    if (result.files.isEmpty()) {
-        result.error = (found.isEmpty() ? "No audio files in " : "No readable audio files in ") + fileOrFolder.getFullPathName();
-        return result;
+    if (result.error.isEmpty()) {
+        finish(result);
     }
-
-    if (static_cast<int>(result.slices.size()) < minimumSliceCount) {
-        result.error = "Only " + juce::String(static_cast<int>(result.slices.size())) + " slices; the map needs at least " + juce::String(minimumSliceCount);
-        return result;
-    }
-
-    layOutMap(result);
-
-    if (result.error.isNotEmpty()) {
-        return result;
-    }
-
-    buildIndex(result);
-
-    result.error = validate(result);
 
     return result;
 }
@@ -117,14 +67,9 @@ CorpusAnalysis::Result CorpusAnalysis::fromJson(const juce::var& json, const juc
 
     Result result;
 
-    if (files == nullptr || slices == nullptr || ! isFinite(json[versionKey]) || static_cast<int>(json[versionKey]) != analysisFileVersion) {
-        result.error = "This is not a Kit-Cat analysis";
-        return result;
-    }
+    result.error = headerError(json);
 
-    // The corpus rate is fixed; a file naming another is refused before it can size any buffer.
-    if (! isFinite(json[sampleRateKey]) || static_cast<double>(json[sampleRateKey]) != SliceAnalysis::sampleRate) {
-        result.error = "The analysis was made at a sample rate Kit-Cat does not use";
+    if (result.error.isNotEmpty()) {
         return result;
     }
 
@@ -140,20 +85,20 @@ CorpusAnalysis::Result CorpusAnalysis::fromJson(const juce::var& json, const juc
         readSlices(*slices, result);
     }
 
-    if (result.error.isNotEmpty()) {
-        return result;
+    if (result.error.isEmpty()) {
+        finish(result);
     }
-
-    buildIndex(result);
-
-    result.error = validate(result);
 
     return result;
 }
 
-void CorpusAnalysis::buildIndex(Result& result) const
+void CorpusAnalysis::finish(Result& result) const
 {
-    result.index.build(result.slices.size(), [&result](size_t slice) -> const SliceAnalysis::Slice& { return result.slices[slice].sound; }, slicing.minimumFrequency);
+    const CorpusIndex::SoundAt soundAt = [&result](size_t slice) -> const SliceAnalysis::Slice& { return result.slices[slice].sound; };
+
+    result.index.build(result.slices.size(), soundAt, slicing.minimumFrequency);
+
+    result.error = validate(result);
 }
 
 juce::Array<juce::File> CorpusAnalysis::findAudioFiles(const juce::File& fileOrFolder) const
@@ -165,8 +110,9 @@ juce::Array<juce::File> CorpusAnalysis::findAudioFiles(const juce::File& fileOrF
         return files;
     }
 
-    // Hidden files (macOS "._" resource forks among them) are left out; a link loop is entered once.
-    for (const juce::DirectoryEntry& entry : juce::RangedDirectoryIterator(fileOrFolder, true, audioFilePattern, juce::File::findFiles, juce::File::FollowSymlinks::noCycles)) {
+    const juce::RangedDirectoryIterator entries(fileOrFolder, true, audioFilePattern, juce::File::findFiles, juce::File::FollowSymlinks::noCycles);
+
+    for (const juce::DirectoryEntry& entry : entries) {
         const juce::File file = entry.getFile();
 
         if (shouldStop()) {
@@ -204,52 +150,8 @@ juce::String CorpusAnalysis::validate(const Result& result)
         return error;
     }
 
-    if (result.index.empty() || result.index.coefficientCount() != result.slices.front().sound.meanMfcc.size()) {
+    if (result.index.nodes.empty() || result.index.coefficientCount != result.slices.front().sound.meanMfcc.size()) {
         return damagedError;
-    }
-
-    return {};
-}
-
-juce::String CorpusAnalysis::sliceError(const Result& result)
-{
-    const size_t fileCount = static_cast<size_t>(result.files.size());
-
-    if (result.sampleRate != SliceAnalysis::sampleRate || result.fileSamples.size() != fileCount) {
-        return damagedError;
-    }
-
-    if (result.slices.size() < static_cast<size_t>(minimumSliceCount)) {
-        return "Only " + juce::String(static_cast<int>(result.slices.size())) + " slices; the map needs at least " + juce::String(minimumSliceCount);
-    }
-
-    const size_t coefficients = result.slices.front().sound.meanMfcc.size();
-
-    if (coefficients < static_cast<size_t>(SliceAnalysis::minimumCoefficientCount) || coefficients > static_cast<size_t>(SliceAnalysis::maximumCoefficientCount)) {
-        return "The analysis must have between " + juce::String(SliceAnalysis::minimumCoefficientCount) + " and " + juce::String(SliceAnalysis::maximumCoefficientCount)
-             + " MFCCs";
-    }
-
-    for (const Slice& slice : result.slices) {
-        const auto finite = [](double value) { return std::isfinite(value); };
-
-        if (slice.fileIndex < 0 || static_cast<size_t>(slice.fileIndex) >= fileCount || slice.sound.meanMfcc.size() != coefficients) {
-            return damagedError;
-        }
-
-        const juce::int64 fileLength = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
-
-        if (slice.sound.startSample < 0 || slice.sound.startSample >= slice.sound.endSample || slice.sound.endSample > fileLength) {
-            return damagedError;
-        }
-
-        if (! std::all_of(slice.sound.meanMfcc.begin(), slice.sound.meanMfcc.end(), finite) || ! finite(slice.sound.pitch) || ! finite(slice.sound.pitchConfidence)) {
-            return damagedError;
-        }
-
-        if (! (slice.position.x >= 0.0f && slice.position.x <= 1.0f && slice.position.y >= 0.0f && slice.position.y <= 1.0f)) {
-            return damagedError;
-        }
     }
 
     return {};
@@ -259,48 +161,12 @@ juce::var CorpusAnalysis::toJson(const Result& result, const juce::File& baseFol
 {
     juce::DynamicObject::Ptr json = new juce::DynamicObject();
 
-    juce::Array<juce::var> files;
-    juce::Array<juce::var> slices;
-
-    for (int fileIndex = 0; fileIndex < result.files.size(); ++fileIndex) {
-        juce::DynamicObject::Ptr file = new juce::DynamicObject();
-
-        const juce::int64 length = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(fileIndex)].size());
-
-        file->setProperty(pathKey, result.files[fileIndex].getFullPathName());
-        file->setProperty(relativePathKey, result.files[fileIndex].getRelativePathFrom(baseFolder));
-        file->setProperty(lengthKey, length);
-
-        files.add(file.get());
-    }
-
-    for (const Slice& slice : result.slices) {
-        juce::DynamicObject::Ptr entry = new juce::DynamicObject();
-
-        juce::Array<juce::var> mfcc;
-
-        for (const double coefficient : slice.sound.meanMfcc) {
-            mfcc.add(coefficient);
-        }
-
-        entry->setProperty(fileKey, slice.fileIndex);
-        entry->setProperty(startKey, slice.sound.startSample);
-        entry->setProperty(endKey, slice.sound.endSample);
-        entry->setProperty(xKey, slice.position.x);
-        entry->setProperty(yKey, slice.position.y);
-        entry->setProperty(pitchKey, slice.sound.pitch);
-        entry->setProperty(pitchConfidenceKey, slice.sound.pitchConfidence);
-        entry->setProperty(mfccKey, mfcc);
-
-        slices.add(entry.get());
-    }
-
     json->setProperty(versionKey, analysisFileVersion);
     json->setProperty(sampleRateKey, result.sampleRate);
     json->setProperty(sourceKey, result.source.getFullPathName());
     json->setProperty(relativeSourceKey, result.source.getRelativePathFrom(baseFolder));
-    json->setProperty(filesKey, files);
-    json->setProperty(slicesKey, slices);
+    json->setProperty(filesKey, filesToJson(result, baseFolder));
+    json->setProperty(slicesKey, slicesToJson(result));
 
     return json.get();
 }
@@ -309,43 +175,61 @@ juce::String CorpusAnalysis::save(const Result& result, const juce::File& analys
 {
     const juce::var json = toJson(result, analysisFile.getParentDirectory());
 
-    if (! analysisFile.replaceWithText(juce::JSON::toString(json, false, std::numeric_limits<double>::max_digits10))) {
+    const juce::String text = juce::JSON::toString(json, false, std::numeric_limits<double>::max_digits10);
+
+    if (! analysisFile.replaceWithText(text)) {
         return "Could not write " + analysisFile.getFullPathName();
     }
 
     return {};
 }
 
+void CorpusAnalysis::sliceFiles(const juce::Array<juce::File>& found, Result& result) const
+{
+    for (const juce::File& file : found) {
+        SliceAnalysis::Result fileResult = slicing.analyse(file, shouldStop);
+
+        const int fileIndex = result.files.size();
+
+        if (shouldStop()) {
+            break;
+        }
+
+        if (fileResult.error.isNotEmpty()) {
+            result.skippedFiles.add(file);
+            continue;
+        }
+
+        result.files.add(file);
+        result.fileSamples.push_back(std::move(fileResult.samples));
+
+        for (SliceAnalysis::Slice& sound : fileResult.slices) {
+            result.slices.push_back({ fileIndex, std::move(sound), {} });
+        }
+    }
+
+    if (shouldStop()) {
+        result.error = SliceAnalysis::stoppedError;
+    }
+}
+
 void CorpusAnalysis::layOutMap(Result& result) const
 {
-    const fluid::index sliceCount       = static_cast<fluid::index>(result.slices.size());
-    const fluid::index coefficientCount = slicing.coefficientCount;
+    const fluid::index sliceCount = static_cast<fluid::index>(result.slices.size());
 
     fluid::FluidTensor<std::string, 1> ids(sliceCount);
 
-    fluid::RealMatrix descriptors(sliceCount, coefficientCount);
-    fluid::RealMatrix scaled(sliceCount, coefficientCount);
     fluid::RealMatrix embedding;
     fluid::RealMatrix positions(sliceCount, 2);
-
-    fluid::algorithm::Standardization standardization;
-
-    MapLayout::DataSet scaledSet;
 
     fluid::algorithm::Normalization normalization;
 
     for (fluid::index slice = 0; slice < sliceCount; ++slice) {
         ids(slice) = std::to_string(slice);
-
-        for (fluid::index coefficient = 0; coefficient < coefficientCount; ++coefficient) {
-            descriptors(slice, coefficient) = result.slices[static_cast<size_t>(slice)].sound.meanMfcc[static_cast<size_t>(coefficient)];
-        }
     }
 
-    standardization.init(descriptors);
-    standardization.process(descriptors, scaled);
+    const MapLayout::DataSet scaledSet(ids, standardisedDescriptors(result));
 
-    scaledSet = MapLayout::DataSet(ids, scaled);
     embedding = layout.train(scaledSet, shouldStop);
 
     if (shouldStop()) {
@@ -357,8 +241,36 @@ void CorpusAnalysis::layOutMap(Result& result) const
     normalization.process(embedding, positions);
 
     for (fluid::index slice = 0; slice < sliceCount; ++slice) {
-        result.slices[static_cast<size_t>(slice)].position = { static_cast<float>(positions(slice, 0)), static_cast<float>(positions(slice, 1)) };
+        const juce::Point<double> position { positions(slice, 0), positions(slice, 1) };
+
+        result.slices[static_cast<size_t>(slice)].position = position.toFloat();
     }
+}
+
+namespace
+{
+bool isFinite(const juce::var& value)
+{
+    return (value.isInt() || value.isInt64() || value.isDouble()) && std::isfinite(static_cast<double>(value));
+}
+
+juce::int64 readSample(const juce::var& value)
+{
+    if (! isFinite(value)) {
+        return -1;
+    }
+
+    return static_cast<juce::int64>(value);
+}
+
+double readNumber(const juce::var& value)
+{
+    if (! isFinite(value)) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    return static_cast<double>(value);
+}
 }
 
 void CorpusAnalysis::readFiles(const juce::Array<juce::var>& files, const juce::File& baseFolder, Result& result) const
@@ -384,7 +296,6 @@ void CorpusAnalysis::readFiles(const juce::Array<juce::var>& files, const juce::
             return;
         }
 
-        // The saved length is checked against the file's own before any samples are allocated.
         slicing.readMonoSamples(audioFile, fileResult, shouldStop, expectedLength);
 
         if (fileResult.error.isNotEmpty()) {
@@ -399,38 +310,201 @@ void CorpusAnalysis::readFiles(const juce::Array<juce::var>& files, const juce::
 
 void CorpusAnalysis::readSlices(const juce::Array<juce::var>& slices, Result& result) const
 {
-    const auto readNumber = [](const juce::var& value) { return isFinite(value) ? static_cast<double>(value) : std::numeric_limits<double>::quiet_NaN(); };
-
     for (const juce::var& slice : slices) {
         const juce::Array<juce::var>* mfcc = slice[mfccKey].getArray();
-
-        Slice entry;
 
         if (mfcc == nullptr || ! isFinite(slice[fileKey])) {
             result.error = damagedError;
             return;
         }
 
-        entry.fileIndex         = static_cast<int>(slice[fileKey]);
-        entry.sound.startSample = readSample(slice[startKey]);
-        entry.sound.endSample   = readSample(slice[endKey]);
-        entry.position          = { static_cast<float>(readNumber(slice[xKey])), static_cast<float>(readNumber(slice[yKey])) };
-
-        if (slice.hasProperty(pitchKey)) {
-            entry.sound.pitch = readNumber(slice[pitchKey]);
-        }
-
-        if (slice.hasProperty(pitchConfidenceKey)) {
-            entry.sound.pitchConfidence = readNumber(slice[pitchConfidenceKey]);
-        }
-
-        for (const juce::var& coefficient : *mfcc) {
-            entry.sound.meanMfcc.push_back(readNumber(coefficient));
-        }
-
-        result.slices.push_back(std::move(entry));
+        result.slices.push_back(readSlice(slice, *mfcc));
     }
 
-    // Every field read here is checked before buildIndex reads it.
     result.error = sliceError(result);
+}
+
+fluid::RealMatrix CorpusAnalysis::standardisedDescriptors(const Result& result) const
+{
+    const fluid::index sliceCount       = static_cast<fluid::index>(result.slices.size());
+    const fluid::index coefficientCount = slicing.coefficientCount;
+
+    fluid::RealMatrix descriptors(sliceCount, coefficientCount);
+    fluid::RealMatrix scaled(sliceCount, coefficientCount);
+
+    fluid::algorithm::Standardization standardization;
+
+    for (fluid::index slice = 0; slice < sliceCount; ++slice) {
+        const std::vector<double>& meanMfcc = result.slices[static_cast<size_t>(slice)].sound.meanMfcc;
+
+        for (fluid::index coefficient = 0; coefficient < coefficientCount; ++coefficient) {
+            descriptors(slice, coefficient) = meanMfcc[static_cast<size_t>(coefficient)];
+        }
+    }
+
+    standardization.init(descriptors);
+    standardization.process(descriptors, scaled);
+
+    return scaled;
+}
+
+CorpusAnalysis::Slice CorpusAnalysis::readSlice(const juce::var& slice, const juce::Array<juce::var>& mfcc)
+{
+    Slice entry;
+
+    entry.fileIndex         = static_cast<int>(slice[fileKey]);
+    entry.sound.startSample = readSample(slice[startKey]);
+    entry.sound.endSample   = readSample(slice[endKey]);
+    entry.position          = juce::Point<double>(readNumber(slice[xKey]), readNumber(slice[yKey])).toFloat();
+
+    if (slice.hasProperty(pitchKey)) {
+        entry.sound.pitch = readNumber(slice[pitchKey]);
+    }
+
+    if (slice.hasProperty(pitchConfidenceKey)) {
+        entry.sound.pitchConfidence = readNumber(slice[pitchConfidenceKey]);
+    }
+
+    for (const juce::var& coefficient : mfcc) {
+        entry.sound.meanMfcc.push_back(readNumber(coefficient));
+    }
+
+    return entry;
+}
+
+juce::String CorpusAnalysis::countError(const Result& result, const juce::File& fileOrFolder, bool foundAny)
+{
+    const int sliceCount = static_cast<int>(result.slices.size());
+
+    if (result.files.isEmpty() && foundAny) {
+        return "No readable audio files in " + fileOrFolder.getFullPathName();
+    }
+
+    if (result.files.isEmpty()) {
+        return "No audio files in " + fileOrFolder.getFullPathName();
+    }
+
+    if (sliceCount < minimumSliceCount) {
+        return "Only " + juce::String(sliceCount) + " slices; the map needs at least " + juce::String(minimumSliceCount);
+    }
+
+    return {};
+}
+
+juce::String CorpusAnalysis::headerError(const juce::var& json)
+{
+    const juce::var version = json[versionKey];
+    const juce::var rate    = json[sampleRateKey];
+
+    const bool hasLists = json[filesKey].getArray() != nullptr && json[slicesKey].getArray() != nullptr;
+
+    if (! hasLists || ! isFinite(version) || static_cast<int>(version) != analysisFileVersion) {
+        return "This is not a Kit-Cat analysis";
+    }
+
+    if (! isFinite(rate) || static_cast<double>(rate) != SliceAnalysis::sampleRate) {
+        return "The analysis was made at a sample rate Kit-Cat does not use";
+    }
+
+    return {};
+}
+
+juce::String CorpusAnalysis::sliceError(const Result& result)
+{
+    const size_t fileCount  = static_cast<size_t>(result.files.size());
+    const int    sliceCount = static_cast<int>(result.slices.size());
+
+    const juce::String fewest = juce::String(SliceAnalysis::minimumCoefficientCount);
+    const juce::String most   = juce::String(SliceAnalysis::maximumCoefficientCount);
+
+    if (result.sampleRate != SliceAnalysis::sampleRate || result.fileSamples.size() != fileCount) {
+        return damagedError;
+    }
+
+    if (sliceCount < minimumSliceCount) {
+        return "Only " + juce::String(sliceCount) + " slices; the map needs at least " + juce::String(minimumSliceCount);
+    }
+
+    const size_t coefficients = result.slices.front().sound.meanMfcc.size();
+
+    if (coefficients < static_cast<size_t>(SliceAnalysis::minimumCoefficientCount) || coefficients > static_cast<size_t>(SliceAnalysis::maximumCoefficientCount)) {
+        return "The analysis must have between " + fewest + " and " + most + " MFCCs";
+    }
+
+    for (const Slice& slice : result.slices) {
+        if (isDamaged(slice, result, coefficients)) {
+            return damagedError;
+        }
+    }
+
+    return {};
+}
+
+juce::Array<juce::var> CorpusAnalysis::filesToJson(const Result& result, const juce::File& baseFolder)
+{
+    juce::Array<juce::var> files;
+
+    for (int fileIndex = 0; fileIndex < result.files.size(); ++fileIndex) {
+        juce::DynamicObject::Ptr file = new juce::DynamicObject();
+
+        const juce::int64 length = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(fileIndex)].size());
+
+        file->setProperty(pathKey, result.files[fileIndex].getFullPathName());
+        file->setProperty(relativePathKey, result.files[fileIndex].getRelativePathFrom(baseFolder));
+        file->setProperty(lengthKey, length);
+
+        files.add(file.get());
+    }
+
+    return files;
+}
+
+juce::Array<juce::var> CorpusAnalysis::slicesToJson(const Result& result)
+{
+    juce::Array<juce::var> slices;
+
+    for (const Slice& slice : result.slices) {
+        juce::DynamicObject::Ptr entry = new juce::DynamicObject();
+
+        juce::Array<juce::var> mfcc;
+
+        for (const double coefficient : slice.sound.meanMfcc) {
+            mfcc.add(coefficient);
+        }
+
+        entry->setProperty(fileKey, slice.fileIndex);
+        entry->setProperty(startKey, slice.sound.startSample);
+        entry->setProperty(endKey, slice.sound.endSample);
+        entry->setProperty(xKey, slice.position.x);
+        entry->setProperty(yKey, slice.position.y);
+        entry->setProperty(pitchKey, slice.sound.pitch);
+        entry->setProperty(pitchConfidenceKey, slice.sound.pitchConfidence);
+        entry->setProperty(mfccKey, mfcc);
+
+        slices.add(entry.get());
+    }
+
+    return slices;
+}
+
+bool CorpusAnalysis::isDamaged(const Slice& slice, const Result& result, size_t coefficients)
+{
+    const auto finite = [](double value) { return std::isfinite(value); };
+
+    const SliceAnalysis::Slice& sound = slice.sound;
+
+    const bool inFile = slice.fileIndex >= 0 && static_cast<size_t>(slice.fileIndex) < result.fileSamples.size();
+    const bool onMap  = slice.position.x >= 0.0f && slice.position.x <= 1.0f && slice.position.y >= 0.0f && slice.position.y <= 1.0f;
+
+    if (! inFile || sound.meanMfcc.size() != coefficients || ! onMap) {
+        return true;
+    }
+
+    const juce::int64 fileLength = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
+
+    if (sound.startSample < 0 || sound.startSample >= sound.endSample || sound.endSample > fileLength) {
+        return true;
+    }
+
+    return ! std::all_of(sound.meanMfcc.begin(), sound.meanMfcc.end(), finite) || ! finite(sound.pitch) || ! finite(sound.pitchConfidence);
 }

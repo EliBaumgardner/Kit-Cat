@@ -20,11 +20,17 @@
     shorter, and leaves out a last grain the file ends inside. A slice's pitch averages only the
     frames with confidence above voicedConfidence, weighted by it, and is 0 when there are none.
 
-    readMonoSamples reads the file in blocks of readBlockSize frames, mixes them to mono, and
-    resamples to sampleRate, the one corpus rate, low-passing first when the file's rate is higher
-    so nothing above the corpus's Nyquist frequency folds back. It refuses a file whose rate is
+    analyseFrames runs a FrameAnalyser over each frame into Frames, and collectSlices finds the
+    slices' spans (findSpans) and averages each span's frames into a Slice (describeSpan, with
+    measurePitch for its confidence-weighted pitch).
+
+    readMonoSamples reads the file in blocks of readBlockSize frames (mixToMono), mixes them to
+    mono, and resamples to sampleRate (lowerRate), the one corpus rate, low-passing first, forward
+    and then backward (filterBothWays), when the file's rate is higher, so nothing above the
+    corpus's Nyquist frequency folds back and no onset moves. It refuses a file whose rate is
     outside minimumSourceRate to maximumSourceRate or that is too long to hold, and, when given an
-    expected length, a file whose resampled length differs, before it allocates the samples.
+    expected length, a file whose resampled length differs (its name followed by changedSuffix),
+    before it allocates the samples (readerError, lengthError).
 
     settingsError checks every setting against its range and names the first one outside it;
     analyse refuses to run with one. analyse and readMonoSamples ask shouldStop on every block
@@ -38,6 +44,7 @@ class SliceAnalysis
 {
 public:
     struct Result;
+    struct Frames;
 
     enum class SlicingMode
     {
@@ -87,6 +94,14 @@ public:
         std::vector<Slice> slices;
     };
 
+    struct Frames
+    {
+        std::vector<juce::int64> onsetSamples;
+        std::vector<double>      mfccs;
+        std::vector<double>      pitches;
+        std::vector<double>      confidences;
+    };
+
     double threshold             = 0.5;
 
     double grainSizeMilliseconds = 60.0;
@@ -132,25 +147,27 @@ public:
     static constexpr double referenceFrequency = 440.0;
     static constexpr double semitonesPerOctave = 12.0;
 
-    static constexpr const char* stoppedError = "The analysis was stopped";
+    static constexpr double maximumThreshold         = 1000.0;
+    static constexpr double maximumGrainMilliseconds = 60000.0;
+    static constexpr double millisecondsPerSecond    = 1000.0;
 
-    [[nodiscard]] static juce::String changedError (const juce::File& file);
+    static constexpr const char* stoppedError  = "The analysis was stopped";
+    static constexpr const char* changedSuffix = " has changed since the analysis was saved";
 
 private:
-    struct Frames;
-
     using Spans = std::vector<juce::Range<juce::int64>>;
-
-    [[nodiscard]] Frames analyseFrames (const std::vector<float>& samples, const std::function<bool()>& shouldStop) const;
-    [[nodiscard]] Spans  findSpans     (const Frames& frames, juce::int64 lengthInSamples) const;
 
     void collectSlices (const Frames& frames, Result& result) const;
 
-    struct Frames
-    {
-        std::vector<juce::int64> onsetSamples;
-        std::vector<double>      mfccs;
-        std::vector<double>      pitches;
-        std::vector<double>      confidences;
-    };
+    [[nodiscard]] Frames             analyseFrames (const std::vector<float>& samples, const std::function<bool()>& shouldStop) const;
+    [[nodiscard]] Spans              findSpans     (const Frames& frames, juce::int64 lengthInSamples) const;
+    [[nodiscard]] Slice              describeSpan  (const Frames& frames, juce::Range<juce::int64> span) const;
+    [[nodiscard]] std::vector<float> mixToMono     (juce::AudioFormatReader& reader, juce::int64 sourceLength, const std::function<bool()>& shouldStop) const;
+
+    [[nodiscard]] static juce::String readerError (const juce::File& file, const juce::AudioFormatReader* reader);
+    [[nodiscard]] static juce::String lengthError (const juce::File& file, juce::int64 sourceLength, double resampledLength, juce::int64 expectedLength);
+
+    static void measurePitch   (const Frames& frames, juce::Range<juce::int64> frameRange, Slice& slice);
+    static void lowerRate      (std::vector<float>& mono, double sourceRate, Result& result);
+    static void filterBothWays (std::vector<float>& samples, double sourceRate);
 };

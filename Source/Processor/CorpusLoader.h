@@ -11,23 +11,25 @@
 #include <functional>
 
 /*
-    The starter of corpus analysis jobs, with the status the interface shows: getStatusText and
-    getState (Idle or Analysing). Jobs run on analysisPool, a single worker thread, so one runs at
-    a time.
+    The starter of corpus analysis jobs, with the status the interface shows: statusText and
+    state (Idle or Analysing). Jobs run on analysisPool, a single worker thread, so one runs at a
+    time.
 
-    analyse analyses a file or folder (by default the settings' CorpusPath), loadAnalysis reads a
-    saved analysis file, and restore reopens the analysis a project was saved with, falling back
-    to analysing its CorpusPath when the saved analysis cannot be read (its audio moved or
-    changed), and saying so in the status. saveAnalysis writes the published corpus to a file
-    straight away. Starting a job reads the analysis settings from the host parameters into a
-    CorpusAnalysis (readSettings, with a fixed map seed, so the same corpus and settings always
-    give the same map), fades out the slices SlicePlayer is playing, and stops the job in
-    progress. A job that throws ends with its message as the error. A finished job's Result comes
-    back to the message thread, where it is dropped if a newer job has started since; otherwise
-    it sets the status and, without an error, is published through CorpusPublisher, its source is
-    stored as CorpusPath (only then, so a failed analysis never changes the project's corpus), and
-    its JSON is kept for savedAnalysis, which the processor writes into the saved state. Every
-    status change sends a change message; a publish also calls onPublished.
+    analyse analyses a file or folder, loadAnalysis reads a saved analysis file, and restore
+    reopens the analysis a project was saved with, falling back to analysing its CorpusPath when
+    the saved analysis cannot be read (its audio moved or changed). The slices, and so the
+    mappings, may then differ, and the status says so. saveAnalysis writes the published corpus to
+    a file straight away. Starting a job reads the analysis settings from the host parameters into
+    a CorpusAnalysis (readSettings, with a fixed map seed, so the same corpus and settings always
+    give the same map), fades out the slices SlicePlayer is playing, and stops the job in progress.
+    A job that throws ends with its message as the error (runJob), so no exception escapes into
+    JUCE's pool, which would swallow it and leave the state at Analysing. A finished job's Result
+    comes back to the message thread, where it is dropped if a newer job has started since;
+    otherwise it sets the status (finishJob) and, without an error, is published (publishCorpus)
+    through CorpusPublisher, its source is stored as CorpusPath (only then, so a failed analysis
+    never changes the project's corpus), and its JSON is kept for savedAnalysis, which the
+    processor writes into the saved state. Every status change sends a change message; a publish
+    also calls onPublished.
 
     While CorpusPublisher holds a replaced corpus a block was still reading, a timer asks it to
     free the corpus once the block has ended. longestSliceSeconds is the longest slice of the
@@ -42,18 +44,18 @@
 class CorpusLoader : public juce::ChangeBroadcaster, private juce::Timer
 {
 public:
+    enum class AnalysisState;
+
     CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTreeState& parameters, CorpusPublisher& corpusPublisher, SlicePlayer& slicePlayer);
     ~CorpusLoader() override;
 
-    void analyse      ();
     void analyse      (const juce::File& fileOrFolder);
     void loadAnalysis (const juce::File& analysisFile);
     void restore      (const juce::String& analysisJson);
     void saveAnalysis (const juce::File& analysisFile);
 
-    [[nodiscard]] CorpusAnalysis readSettings () const;
-
-    [[nodiscard]] juce::String savedAnalysis () const;
+    [[nodiscard]] CorpusAnalysis readSettings  () const;
+    [[nodiscard]] juce::String   savedAnalysis () const;
 
     enum class AnalysisState
     {
@@ -61,10 +63,11 @@ public:
         Analysing
     };
 
-    [[nodiscard]] const juce::String& getStatusText () const noexcept { return statusText; }
-    [[nodiscard]] AnalysisState       getState      () const noexcept { return state; }
-
     std::function<void()> onPublished;
+
+    juce::String statusText = "Load a sample or a folder of samples to map its slices.";
+
+    AnalysisState state = AnalysisState::Idle;
 
     std::atomic<double> longestSliceSeconds { 0.0 };
 
@@ -73,6 +76,18 @@ public:
     static constexpr int collectionIntervalMilliseconds = 100;
 
 private:
+    struct JobOutcome;
+
+    using Job = std::function<JobOutcome(const CorpusAnalysis&)>;
+
+    void startJob      (const juce::String& status, Job job);
+    void finishJob     (std::shared_ptr<JobOutcome> outcome);
+    void publishCorpus (std::shared_ptr<CorpusAnalysis::Result> corpus);
+    void timerCallback () override;
+
+    [[nodiscard]] static JobOutcome   runJob   (const Job& job, const CorpusAnalysis& analysis);
+    [[nodiscard]] static juce::String describe (const JobOutcome& outcome);
+
     struct JobOutcome
     {
         CorpusAnalysis::Result result;
@@ -80,24 +95,12 @@ private:
         juce::String notice;
     };
 
-    using Job = std::function<JobOutcome(const CorpusAnalysis&)>;
-
-    void startJob      (const juce::String& status, Job job);
-    void finishJob     (std::shared_ptr<JobOutcome> outcome);
-    void timerCallback () override;
-
-    [[nodiscard]] static juce::String describe (const JobOutcome& outcome);
-
     juce::ValueTree settings;
 
     juce::AudioProcessorValueTreeState& parameters;
 
     CorpusPublisher& corpusPublisher;
     SlicePlayer&     slicePlayer;
-
-    juce::String statusText = "Load a sample or a folder of samples to map its slices.";
-
-    AnalysisState state = AnalysisState::Idle;
 
     juce::String analysisJson;
 

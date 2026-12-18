@@ -8,11 +8,11 @@
 
 namespace Parameters
 {
-namespace
-{
-// Ranges follow what each step accepts: SliceAnalysis::settingsError, MapLayout::settingsError,
-// TargetMatcher::maximumCandidates and the player's fade, which never lasts less than a sample.
-const std::array<Spec, 16> specs { {
+const juce::Identifier parameterType { "PARAM" };
+const juce::Identifier idProperty { "id" };
+const juce::Identifier valueProperty { "value" };
+
+const std::array<Spec, specCount> specs { {
     { StateIdentifiers::SlicingMode, "Slicing mode", Kind::Choice, 0.0f, 1.0f, 0.0f, 0, "", false },
     { StateIdentifiers::OnsetThreshold, "Onset threshold", Kind::Float, 0.0f, 10.0f, 0.5f, 2, "", false },
     { StateIdentifiers::OnsetMetric, "Onset metric", Kind::Choice, 0.0f, static_cast<float>(SliceAnalysis::onsetMetricCount - 1), 0.0f, 0, "", false },
@@ -32,6 +32,8 @@ const std::array<Spec, 16> specs { {
     { StateIdentifiers::LengthMilliseconds, "Slice length", Kind::Float, 0.0f, 10000.0f, 0.0f, 0, " ms", true },
 } };
 
+namespace
+{
 std::unique_ptr<juce::RangedAudioParameter> createParameter(const Spec& spec)
 {
     const juce::ParameterID parameterID { spec.id.toString(), versionHint };
@@ -44,7 +46,7 @@ std::unique_ptr<juce::RangedAudioParameter> createParameter(const Spec& spec)
             return std::make_unique<juce::AudioParameterInt>(parameterID, spec.name, static_cast<int>(spec.lowest), static_cast<int>(spec.highest), static_cast<int>(spec.defaultValue),
                                                              juce::AudioParameterIntAttributes().withAutomatable(spec.automatable).withLabel(spec.suffix));
         case Kind::Bool:
-            return std::make_unique<juce::AudioParameterBool>(parameterID, spec.name, spec.defaultValue > 0.5f, juce::AudioParameterBoolAttributes().withAutomatable(spec.automatable));
+            return std::make_unique<juce::AudioParameterBool>(parameterID, spec.name, spec.defaultValue > onThreshold, juce::AudioParameterBoolAttributes().withAutomatable(spec.automatable));
         case Kind::Float:
             break;
     }
@@ -71,7 +73,11 @@ const Spec& find(const juce::Identifier& id)
 
     jassert(found != specs.end());
 
-    return found != specs.end() ? *found : specs.front();
+    if (found == specs.end()) {
+        return specs.front();
+    }
+
+    return *found;
 }
 
 juce::StringArray choicesFor(const juce::Identifier& id)
@@ -89,15 +95,5 @@ juce::StringArray choicesFor(const juce::Identifier& id)
     }
 
     return choices;
-}
-
-juce::ValueTree parameterTree(const juce::ValueTree& state, const juce::Identifier& id)
-{
-    return state.getChildWithProperty(idProperty, id.toString());
-}
-
-const std::array<Spec, 16>& all()
-{
-    return specs;
 }
 }

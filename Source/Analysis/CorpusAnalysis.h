@@ -20,12 +20,17 @@
 
     analyse checks the settings, finds the audio files (findAudioFiles: hidden files such as macOS
     "._" files left out, symbolic links followed but never round a loop), cuts every readable file
-    with slicing, places the slices with layout, then calls buildIndex; fewer than
-    minimumSliceCount slices is an error. load reads a saved analysis file and fromJson rebuilds a
-    Result from its JSON: it reads the audio again, from the saved path or else the one relative
-    to baseFolder, refuses a file whose length changed, keeps the saved map positions and calls
-    buildIndex. toJson and save write one. validate checks every rule a Result must keep before
-    the audio thread may read it, and both analyse and fromJson end with it. When shouldStop
+    with slicing (sliceFiles, which leaves an unreadable file out and names it in skippedFiles
+    rather than failing the whole folder), places the slices with layout (layOutMap, over the
+    standardised mean MFCCs), then calls finish; no readable file or fewer than minimumSliceCount
+    slices is an error (countError). load reads a saved analysis file and fromJson rebuilds a
+    Result from its JSON: it refuses another format version or corpus rate before it can size any
+    buffer (headerError), reads the audio again (readFiles), from the saved path or else the one
+    relative to baseFolder, refuses a file whose length changed before any samples are allocated,
+    keeps the saved map positions (readSlices and readSlice, whose every field sliceError checks
+    before the index reads it) and calls finish. toJson (filesToJson, slicesToJson) and save write
+    one. finish builds the index and runs validate, which checks every rule a Result must keep
+    before the audio thread may read it (sliceError, and isDamaged for each slice). When shouldStop
     answers true, the analysis ends with stoppedError.
 
     CorpusLoader runs analyse and fromJson on its worker thread and publishes the Result through
@@ -41,7 +46,7 @@ public:
     [[nodiscard]] Result load     (const juce::File& analysisFile) const;
     [[nodiscard]] Result fromJson (const juce::var& json, const juce::File& baseFolder) const;
 
-    void buildIndex (Result& result) const;
+    void finish (Result& result) const;
 
     [[nodiscard]] juce::Array<juce::File> findAudioFiles (const juce::File& fileOrFolder) const;
 
@@ -96,11 +101,20 @@ public:
     static constexpr juce::Point<float> mapCentre { 0.5f, 0.5f };
 
 private:
+    void sliceFiles (const juce::Array<juce::File>& found, Result& result) const;
     void layOutMap  (Result& result) const;
     void readFiles  (const juce::Array<juce::var>& files, const juce::File& baseFolder, Result& result) const;
     void readSlices (const juce::Array<juce::var>& slices, Result& result) const;
 
-    [[nodiscard]] static juce::String sliceError (const Result& result);
+    [[nodiscard]] fluid::RealMatrix standardisedDescriptors (const Result& result) const;
+
+    [[nodiscard]] static Slice                  readSlice    (const juce::var& slice, const juce::Array<juce::var>& mfcc);
+    [[nodiscard]] static juce::String           countError   (const Result& result, const juce::File& fileOrFolder, bool foundAny);
+    [[nodiscard]] static juce::String           headerError  (const juce::var& json);
+    [[nodiscard]] static juce::String           sliceError   (const Result& result);
+    [[nodiscard]] static juce::Array<juce::var> filesToJson  (const Result& result, const juce::File& baseFolder);
+    [[nodiscard]] static juce::Array<juce::var> slicesToJson (const Result& result);
+    [[nodiscard]] static bool                   isDamaged    (const Slice& slice, const Result& result, size_t coefficients);
 
     static constexpr const char* versionKey         = "version";
     static constexpr const char* sampleRateKey      = "sampleRate";

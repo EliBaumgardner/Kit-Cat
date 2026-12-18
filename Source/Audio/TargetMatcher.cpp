@@ -10,85 +10,44 @@ TargetMatcher::TargetMatcher()
     reset();
 }
 
-TargetMatcher::MatchResult TargetMatcher::match(const TargetAnalyser::TargetFeatures& features, const CorpusAnalysis::Result& corpus, double pitchWeight, int candidateCount,
-                                                double repetitionPenalty) noexcept
+TargetMatcher::MatchResult TargetMatcher::match(const TargetAnalyser::TargetFeatures& features, const CorpusAnalysis::Result& corpus, const Settings& settings) noexcept
 {
-    const CorpusIndex& index = corpus.index;
+    const size_t featureCount = static_cast<size_t>(std::max(features.coefficientCount, 0));
+    const size_t coefficients = std::min(featureCount, corpus.index.coefficientCount);
+
+    const bool   targetVoiced = features.pitchConfidence > SliceAnalysis::voicedConfidence && features.pitchNote > 0.0;
+    const double pitchShare   = std::clamp(settings.pitchWeight, 0.0, 1.0);
+    const double penalty      = std::max(0.0, settings.repetitionPenalty);
+
+    const int wanted = std::clamp(settings.candidateCount, 1, maximumCandidates);
+
+    const SliceDistance distanceTo { corpus, target, recentSlices, coefficients, features.pitchNote, pitchShare, penalty, targetVoiced };
 
     MatchResult result;
+    Candidates  candidates;
 
-    if (corpus.generation != matchedGeneration) {
-        recentSlices.fill(-1);
+    candidates.wanted = static_cast<size_t>(wanted);
 
-        matchedGeneration = corpus.generation;
-    }
+    double timbreShare = 1.0;
 
-    if (index.empty() || corpus.sampleRate != SliceAnalysis::sampleRate || index.coefficientCount() > static_cast<size_t>(TargetAnalyser::maximumCoefficients)) {
+    if (! canMatch(corpus)) {
         return result;
     }
 
-    const size_t coefficients = std::min(static_cast<size_t>(std::max(features.coefficientCount, 0)), index.coefficientCount());
+    if (targetVoiced) {
+        timbreShare = 1.0 - pitchShare;
+    }
 
-    const bool targetVoiced = features.pitchConfidence > SliceAnalysis::voicedConfidence && features.pitchNote > 0.0;
+    target.fill(0.0);
 
-    const double pitchShare  = std::clamp(pitchWeight, 0.0, 1.0);
-    const double timbreShare = targetVoiced ? 1.0 - pitchShare : 1.0;
-    const double penalty     = std::max(0.0, repetitionPenalty);
+    corpus.index.standardise(features.mfccs, static_cast<int>(coefficients), target);
+    corpus.index.search(target, timbreShare, distanceTo, candidates);
 
-    std::array<double, TargetAnalyser::maximumCoefficients> target {};
-
-    Candidates candidates {};
-
-    index.standardise(features.mfccs, static_cast<int>(coefficients), target);
-
-    // Timbre distance over coefficients 1 and up, blended with the pitch distance when both are
-    // voiced, then raised for a recently played slice; never below timbreShare times the timbre
-    // distance, which is the bound CorpusIndex::search prunes with.
-    const auto distanceTo = [&](int sliceIndex) {
-        const size_t slice     = static_cast<size_t>(sliceIndex);
-        const double sliceNote = index.pitchNote(slice);
-
-        double timbre   = 0.0;
-        double distance = 0.0;
-
-        for (size_t coefficient = 1; coefficient < coefficients; ++coefficient) {
-            const double offset = target[coefficient] - index.standardised(slice, coefficient);
-
-            timbre += offset * offset;
-        }
-
-        distance = timbre;
-
-        if (targetVoiced && corpus.slices[slice].sound.pitchConfidence > SliceAnalysis::voicedConfidence && sliceNote > 0.0) {
-            const double octaves = (features.pitchNote - sliceNote) / SliceAnalysis::semitonesPerOctave;
-
-            distance = timbre * (1.0 - pitchShare) + octaves * octaves * (pitchShare * pitchDistanceScale);
-        }
-
-        if (penalty > 0.0 && std::find(recentSlices.begin(), recentSlices.end(), sliceIndex) != recentSlices.end()) {
-            distance *= 1.0 + penalty * repetitionPenaltyScale;
-        }
-
-        return distance;
-    };
-
-    const size_t wanted = static_cast<size_t>(std::clamp(candidateCount, 1, maximumCandidates));
-    const size_t found  = index.search(target, wanted, timbreShare, distanceTo, candidates);
-
-    if (found == 0) {
+    if (candidates.count == 0) {
         return result;
     }
 
-    const int chosenSlice = selectCandidate(candidates, found);
-
-    recentSlices[recentIndex] = chosenSlice;
-    recentIndex               = (recentIndex + 1) % recentHistorySize;
-
-    result.sliceIndex  = chosenSlice;
-    result.mapPosition = corpus.slices[static_cast<size_t>(chosenSlice)].position;
-    result.rms         = features.rms;
-
-    return result;
+    return recordMatch(candidates, corpus, features.rms);
 }
 
 void TargetMatcher::reset() noexcept
@@ -100,36 +59,100 @@ void TargetMatcher::reset() noexcept
     randomState       = randomSeed;
 }
 
-int TargetMatcher::selectCandidate(const Candidates& candidates, size_t count) noexcept
+bool TargetMatcher::canMatch(const CorpusAnalysis::Result& corpus) noexcept
 {
+    const CorpusIndex& index = corpus.index;
+
+    const bool tooManyCoefficients = index.coefficientCount > static_cast<size_t>(TargetAnalyser::maximumCoefficients);
+
+    if (corpus.generation != matchedGeneration) {
+        recentSlices.fill(-1);
+
+        matchedGeneration = corpus.generation;
+    }
+
+    return ! index.nodes.empty() && corpus.sampleRate == SliceAnalysis::sampleRate && ! tooManyCoefficients;
+}
+
+int TargetMatcher::selectCandidate(const Candidates& candidates) noexcept
+{
+    const size_t count = candidates.count;
+
     std::array<double, maximumCandidates> weights {};
 
     double totalWeight = 0.0;
     double accumulated = 0.0;
-    double target      = 0.0;
+    double draw        = 0.0;
 
-    jassert(count >= 1 && count <= candidates.size());
+    jassert(count >= 1 && count <= candidates.entries.size());
 
     if (count <= 1) {
-        return candidates[0].sliceIndex;
+        return candidates.entries[0].sliceIndex;
     }
 
-    // Weight each candidate by the inverse of its distance and draw one with a linear congruential step.
     for (size_t index = 0; index < count; ++index) {
-        weights[index]  = 1.0 / (candidates[index].distance + weightFloor);
+        weights[index]  = 1.0 / (candidates.entries[index].distance + weightFloor);
         totalWeight    += weights[index];
     }
 
     randomState = randomState * randomMultiplier + randomIncrement;
-    target      = static_cast<double>(randomState & randomMask) / static_cast<double>(randomRange) * totalWeight;
+    draw        = static_cast<double>(randomState & randomMask) / static_cast<double>(randomRange) * totalWeight;
 
     for (size_t index = 0; index < count; ++index) {
         accumulated += weights[index];
 
-        if (accumulated >= target) {
-            return candidates[index].sliceIndex;
+        if (accumulated >= draw) {
+            return candidates.entries[index].sliceIndex;
         }
     }
 
-    return candidates[0].sliceIndex;
+    return candidates.entries[0].sliceIndex;
+}
+
+TargetMatcher::MatchResult TargetMatcher::recordMatch(const Candidates& candidates, const CorpusAnalysis::Result& corpus, float rms) noexcept
+{
+    MatchResult result;
+
+    result.sliceIndex  = selectCandidate(candidates);
+    result.mapPosition = corpus.slices[static_cast<size_t>(result.sliceIndex)].position;
+    result.rms         = rms;
+
+    recentSlices[recentIndex] = result.sliceIndex;
+    recentIndex               = (recentIndex + 1) % recentHistorySize;
+
+    return result;
+}
+
+double TargetMatcher::SliceDistance::operator()(int sliceIndex) const noexcept
+{
+    const CorpusIndex& index = corpus.index;
+
+    const size_t slice     = static_cast<size_t>(sliceIndex);
+    const double sliceNote = index.pitchNotes[slice];
+
+    const bool sliceVoiced = corpus.slices[slice].sound.pitchConfidence > SliceAnalysis::voicedConfidence && sliceNote > 0.0;
+    const bool recent      = std::find(recentSlices.begin(), recentSlices.end(), sliceIndex) != recentSlices.end();
+
+    double timbre   = 0.0;
+    double distance = 0.0;
+
+    for (size_t coefficient = 1; coefficient < coefficients; ++coefficient) {
+        const double offset = target[coefficient] - index.standardisedMfccs[slice * index.coefficientCount + coefficient];
+
+        timbre += offset * offset;
+    }
+
+    distance = timbre;
+
+    if (targetVoiced && sliceVoiced) {
+        const double octaves = (targetNote - sliceNote) / SliceAnalysis::semitonesPerOctave;
+
+        distance = timbre * (1.0 - pitchShare) + octaves * octaves * (pitchShare * pitchDistanceScale);
+    }
+
+    if (penalty > 0.0 && recent) {
+        distance *= 1.0 + penalty * repetitionPenaltyScale;
+    }
+
+    return distance;
 }

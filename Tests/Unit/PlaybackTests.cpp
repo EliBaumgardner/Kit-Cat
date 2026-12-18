@@ -2,9 +2,14 @@
 
 #include "Audio/CorpusPublisher.h"
 #include "Audio/SlicePlayer.h"
-#include "TestCorpus.h"
+#include "Support/TestCorpus.h"
 
 #include <functional>
+
+/*
+    SlicePlayer and CorpusPublisher on their own, without a processor. renderBlocks renders
+    blockCount blocks, calling startSounds at the start of each, and returns every sample.
+*/
 
 namespace
 {
@@ -15,7 +20,6 @@ constexpr float silentGain = 0.0f;
 
 constexpr double defaultFade = 0.01;
 
-// Renders blockCount blocks, calling startSounds at the start of each, and returns every sample.
 std::vector<float> renderBlocks(SlicePlayer& player, const CorpusAnalysis::Result& corpus, int blockCount, const std::function<void(int block)>& startSounds,
                                 double fadeSeconds = defaultFade, double lengthSeconds = 0.0)
 {
@@ -135,13 +139,13 @@ TEST_CASE("a Play command plays its slice and fades out the slice before it", "[
 
     player.prepare(44100.0);
 
-    REQUIRE(player.push({ SlicePlayer::CommandKind::Play, 0 }));
+    REQUIRE(player.commands.push({ SlicePlayer::CommandKind::Play, 0 }));
 
     (void) renderBlocks(player, corpus, 1, nullptr);
 
     CHECK(player.playingCount(SlicePlayer::SlotKind::Slice) == 1);
 
-    REQUIRE(player.push({ SlicePlayer::CommandKind::Play, 1 }));
+    REQUIRE(player.commands.push({ SlicePlayer::CommandKind::Play, 1 }));
 
     (void) renderBlocks(player, corpus, 2, nullptr);
 
@@ -160,11 +164,11 @@ TEST_CASE("FadeOutAll fades the playing slice over the crossfade, not at once", 
 
     player.prepare(44100.0);
 
-    REQUIRE(player.push({ SlicePlayer::CommandKind::Play, 0 }));
+    REQUIRE(player.commands.push({ SlicePlayer::CommandKind::Play, 0 }));
 
     (void) renderBlocks(player, corpus, 2, nullptr, fadeSeconds);
 
-    REQUIRE(player.push({ SlicePlayer::CommandKind::FadeOutAll, -1 }));
+    REQUIRE(player.commands.push({ SlicePlayer::CommandKind::FadeOutAll, -1 }));
 
     const std::vector<float> rendered = renderBlocks(player, corpus, 2, nullptr, fadeSeconds);
 
@@ -303,5 +307,5 @@ TEST_CASE("a corpus replaced between blocks is freed at once", "[publisher]")
     publisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 2)));
 
     CHECK(firstCorpus.expired());
-    CHECK(publisher.published()->generation == 2);
+    CHECK(publisher.published->generation == 2);
 }

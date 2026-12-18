@@ -1,8 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Processor/PluginProcessor.h"
-#include "TestCorpus.h"
-#include "TestProcessor.h"
+#include "Support/TestCorpus.h"
+#include "Support/TestProcessor.h"
 
 #include <cmath>
 
@@ -47,7 +47,9 @@ TEST_CASE("processBlock stays realtime-safe while matching live input, playing M
         }
 
         if (block % 200 == 150) {
-            setParameter(processor, StateIdentifiers::LiveMatchingEnabled, block % 400 < 200 ? 0.0f : 1.0f);
+            const float liveMatching = static_cast<float>(block % 400 >= 200);
+
+            setParameter(processor, StateIdentifiers::LiveMatchingEnabled, liveMatching);
         }
 
         midi.clear();
@@ -63,11 +65,11 @@ TEST_CASE("processBlock stays realtime-safe while matching live input, playing M
         }
 
         if (block % 25 == 0) {
-            processor.slicePlayer.push({ SlicePlayer::CommandKind::Play, block % 300 });
+            processor.slicePlayer.commands.push({ SlicePlayer::CommandKind::Play, block % 300 });
         }
 
         if (block % 90 == 0) {
-            processor.slicePlayer.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
+            processor.slicePlayer.commands.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
         }
 
         for (int sample = 0; sample < blockSize; ++sample) {

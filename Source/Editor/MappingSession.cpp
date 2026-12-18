@@ -10,48 +10,55 @@ MappingSession::MappingSession(NoteMappings& noteMappings, juce::UndoManager& un
 
 MappingSession::Result MappingSession::sliceSelected(int sliceIndex)
 {
-    if (! isSlice(sliceIndex)) {
+    if (sliceIndex < 0 || sliceIndex >= sliceCount) {
         return {};
     }
 
-    slice = sliceIndex;
+    selectedSlice = sliceIndex;
 
-    if (key >= 0) {
-        return map(key, sliceIndex);
+    if (selectedKey >= 0) {
+        return map(selectedKey, sliceIndex);
     }
 
-    key = noteMappings.firstNoteFor(sliceIndex);
+    selectedKey = noteMappings.firstNoteFor(sliceIndex);
 
-    return { .outcome = Outcome::SliceSelected, .note = key, .slice = sliceIndex };
+    return { .outcome = Outcome::SliceSelected, .note = selectedKey, .slice = sliceIndex };
 }
 
-MappingSession::Result MappingSession::keyPressed(int noteNumber, bool dragged)
+MappingSession::Result MappingSession::keyPressed(int noteNumber, KeyboardBar::KeyGesture gesture)
 {
-    if (! isNote(noteNumber)) {
+    const int mappedSlice = noteMappings.sliceFor(noteNumber);
+
+    const bool isNote          = noteNumber >= 0 && noteNumber < NoteMappings::noteCount;
+    const bool playsSlice      = mappedSlice >= 0 && mappedSlice < sliceCount;
+    const bool mapsToSelection = selectedSlice >= 0 && selectedKey != noteNumber;
+
+    if (! isNote) {
         return {};
     }
 
-    const int mappedSlice = noteMappings.sliceFor(noteNumber);
-    const int playable    = isSlice(mappedSlice) ? mappedSlice : -1;
-
-    if (dragged) {
-        return { .outcome = playable >= 0 ? Outcome::Played : Outcome::None, .note = noteNumber, .slice = playable, .playSlice = playable, .flashSlice = playable };
+    if (gesture == KeyboardBar::KeyGesture::Dragged && playsSlice) {
+        return { .outcome = Outcome::Played, .note = noteNumber, .slice = mappedSlice, .playSlice = mappedSlice, .flashSlice = mappedSlice };
     }
 
-    if (slice >= 0 && key != noteNumber) {
-        Result result = map(noteNumber, slice);
+    if (gesture == KeyboardBar::KeyGesture::Dragged) {
+        return { .note = noteNumber };
+    }
 
-        result.playSlice = slice;
+    if (mapsToSelection) {
+        Result result = map(noteNumber, selectedSlice);
+
+        result.playSlice = selectedSlice;
 
         return result;
     }
 
-    key = noteNumber;
+    selectedKey = noteNumber;
 
-    if (playable >= 0) {
-        slice = playable;
+    if (playsSlice) {
+        selectedSlice = mappedSlice;
 
-        return { .outcome = Outcome::Showing, .note = noteNumber, .slice = playable, .playSlice = playable, .flashSlice = playable };
+        return { .outcome = Outcome::Showing, .note = noteNumber, .slice = mappedSlice, .playSlice = mappedSlice, .flashSlice = mappedSlice };
     }
 
     return { .outcome = Outcome::KeySelected, .note = noteNumber };
@@ -59,7 +66,9 @@ MappingSession::Result MappingSession::keyPressed(int noteNumber, bool dragged)
 
 MappingSession::Result MappingSession::keyRightClicked(int noteNumber)
 {
-    if (! isNote(noteNumber) || noteMappings.sliceFor(noteNumber) < 0) {
+    const bool isNote = noteNumber >= 0 && noteNumber < NoteMappings::noteCount;
+
+    if (! isNote || noteMappings.sliceFor(noteNumber) < 0) {
         return {};
     }
 
@@ -72,19 +81,23 @@ MappingSession::Result MappingSession::keyRightClicked(int noteNumber)
 
 MappingSession::Result MappingSession::noteReceived(int noteNumber)
 {
-    if (! isNote(noteNumber)) {
+    const int mappedSlice = noteMappings.sliceFor(noteNumber);
+
+    const bool isNote     = noteNumber >= 0 && noteNumber < NoteMappings::noteCount;
+    const bool playsSlice = mappedSlice >= 0 && mappedSlice < sliceCount;
+    const bool learns     = noteMappings.isLearnEnabled() && selectedSlice >= 0 && mappedSlice != selectedSlice && selectedKey < 0;
+
+    if (! isNote) {
         return {};
     }
 
-    const int mappedSlice = noteMappings.sliceFor(noteNumber);
-
-    if (noteMappings.isLearnEnabled() && slice >= 0 && mappedSlice != slice && key < 0) {
-        return map(noteNumber, slice);
+    if (learns) {
+        return map(noteNumber, selectedSlice);
     }
 
-    if (isSlice(mappedSlice)) {
-        key   = noteNumber;
-        slice = mappedSlice;
+    if (playsSlice) {
+        selectedKey   = noteNumber;
+        selectedSlice = mappedSlice;
 
         return { .outcome = Outcome::Showing, .note = noteNumber, .slice = mappedSlice };
     }
@@ -94,16 +107,18 @@ MappingSession::Result MappingSession::noteReceived(int noteNumber)
 
 MappingSession::Result MappingSession::unmapSelection()
 {
-    if (key >= 0 && noteMappings.sliceFor(key) >= 0) {
-        return keyRightClicked(key);
+    const juce::String sampleName = "Sample #" + juce::String(static_cast<juce::int64>(selectedSlice) + 1);
+
+    if (selectedKey >= 0 && noteMappings.sliceFor(selectedKey) >= 0) {
+        return keyRightClicked(selectedKey);
     }
 
-    if (key < 0 && slice >= 0 && noteMappings.firstNoteFor(slice) >= 0) {
-        undoManager.beginNewTransaction("Unmap " + sampleName(slice));
+    if (selectedKey < 0 && selectedSlice >= 0 && noteMappings.firstNoteFor(selectedSlice) >= 0) {
+        undoManager.beginNewTransaction("Unmap " + sampleName);
 
-        noteMappings.unmapSlice(slice);
+        noteMappings.unmapSlice(selectedSlice);
 
-        return { .outcome = Outcome::UnmappedSlice, .slice = slice };
+        return { .outcome = Outcome::UnmappedSlice, .slice = selectedSlice };
     }
 
     return {};
@@ -115,62 +130,64 @@ MappingSession::Result MappingSession::clearAll()
 
     noteMappings.clear();
 
-    key   = -1;
-    slice = -1;
+    selectedKey   = -1;
+    selectedSlice = -1;
 
     return { .outcome = Outcome::Cleared };
 }
 
 void MappingSession::corpusChanged(int newSliceCount)
 {
-    sliceCount = std::max(0, newSliceCount);
-    slice      = -1;
+    sliceCount    = std::max(0, newSliceCount);
+    selectedSlice = -1;
 }
 
 bool MappingSession::canUnmap() const
 {
-    if (key >= 0) {
-        return noteMappings.sliceFor(key) >= 0;
+    if (selectedKey >= 0) {
+        return noteMappings.sliceFor(selectedKey) >= 0;
     }
 
-    return slice >= 0 && noteMappings.firstNoteFor(slice) >= 0;
+    return selectedSlice >= 0 && noteMappings.firstNoteFor(selectedSlice) >= 0;
 }
 
 juce::String MappingSession::describe(const Result& result)
 {
-    const juce::String noteName = result.note >= 0 ? ArsNovaUI::PianoKeyboard::getNoteName(result.note) : juce::String();
+    const juce::String sampleName = "Sample #" + juce::String(static_cast<juce::int64>(result.slice) + 1);
+
+    juce::String noteName;
+
+    if (result.note >= 0) {
+        noteName = ArsNovaUI::PianoKeyboard::getNoteName(result.note);
+    }
 
     switch (result.outcome) {
-        case Outcome::Mapped:
-            return "Mapped " + noteName + " to " + sampleName(result.slice);
-        case Outcome::Played:
-        case Outcome::Showing:
-            return noteName + " plays " + sampleName(result.slice);
-        case Outcome::KeySelected:
-            return noteName + " selected. Click a sample on the map to map it.";
+        case Outcome::Mapped:        return "Mapped " + noteName + " to " + sampleName;
+        case Outcome::Played:        return noteName + " plays " + sampleName;
+        case Outcome::Showing:       return noteName + " plays " + sampleName;
+        case Outcome::KeySelected:   return noteName + " selected. Click a sample on the map to map it.";
+        case Outcome::UnmappedNote:  return "Unmapped " + noteName;
+        case Outcome::UnmappedSlice: return "Unmapped " + sampleName;
+        case Outcome::Cleared:       return "All MIDI mappings cleared";
+        case Outcome::None:          return {};
+
         case Outcome::SliceSelected:
-            return result.note >= 0 ? sampleName(result.slice) + " (mapped to " + noteName + ")" : sampleName(result.slice) + " selected. Press a key to map it.";
-        case Outcome::UnmappedNote:
-            return "Unmapped " + noteName;
-        case Outcome::UnmappedSlice:
-            return "Unmapped " + sampleName(result.slice);
-        case Outcome::Cleared:
-            return "All MIDI mappings cleared";
-        case Outcome::None:
             break;
     }
 
-    return {};
-}
+    if (result.note >= 0) {
+        return sampleName + " (mapped to " + noteName + ")";
+    }
 
-juce::String MappingSession::sampleName(int sliceIndex)
-{
-    return "Sample #" + juce::String(static_cast<juce::int64>(sliceIndex) + 1);
+    return sampleName + " selected. Press a key to map it.";
 }
 
 MappingSession::Result MappingSession::map(int noteNumber, int sliceIndex)
 {
-    if (! isNote(noteNumber) || ! isSlice(sliceIndex)) {
+    const bool isNote  = noteNumber >= 0 && noteNumber < NoteMappings::noteCount;
+    const bool isSlice = sliceIndex >= 0 && sliceIndex < sliceCount;
+
+    if (! isNote || ! isSlice) {
         return {};
     }
 
@@ -178,8 +195,8 @@ MappingSession::Result MappingSession::map(int noteNumber, int sliceIndex)
 
     noteMappings.map(noteNumber, sliceIndex);
 
-    key   = noteNumber;
-    slice = sliceIndex;
+    selectedKey   = noteNumber;
+    selectedSlice = sliceIndex;
 
     return { .outcome = Outcome::Mapped, .note = noteNumber, .slice = sliceIndex };
 }

@@ -2,7 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "Audio/TargetMatcher.h"
-#include "TestCorpus.h"
+#include "Support/TestCorpus.h"
 
 #include <cmath>
 #include <limits>
@@ -35,7 +35,7 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
 
     const CorpusIndex& index = corpus.index;
 
-    const int coeffCount = static_cast<int>(index.coefficientCount());
+    const int coeffCount = static_cast<int>(index.coefficientCount);
     int       mismatches = 0;
 
     juce::Random random(11);
@@ -54,7 +54,7 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
         int bestSlice = -1;
 
         for (size_t coeff = 0; coeff < static_cast<size_t>(coeffCount); ++coeff) {
-            targetStd[coeff] = (features.mfccs[coeff] - index.coefficientMean(coeff)) / index.coefficientDeviation(coeff);
+            targetStd[coeff] = (features.mfccs[coeff] - index.coefficientMean[static_cast<size_t>(coeff)]) / index.coefficientDeviation[static_cast<size_t>(coeff)];
         }
 
         for (size_t slice = 0; slice < corpus.slices.size(); ++slice) {
@@ -64,7 +64,7 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
             double distance = 0.0;
 
             for (size_t coeff = 1; coeff < static_cast<size_t>(coeffCount); ++coeff) {
-                const double diff = targetStd[coeff] - (sound.meanMfcc[coeff] - index.coefficientMean(coeff)) / index.coefficientDeviation(coeff);
+                const double diff = targetStd[coeff] - (sound.meanMfcc[coeff] - index.coefficientMean[static_cast<size_t>(coeff)]) / index.coefficientDeviation[static_cast<size_t>(coeff)];
 
                 timbre += diff * diff;
             }
@@ -83,7 +83,7 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
             }
         }
 
-        if (matcher.match(features, corpus, pitchWeight, 1, 0.0).sliceIndex != bestSlice) {
+        if (matcher.match(features, corpus, { pitchWeight, 0.0, 1 }).sliceIndex != bestSlice) {
             mismatches += 1;
         }
     }
@@ -98,7 +98,7 @@ TEST_CASE("a variation above one spreads the matches of one live frame over seve
 
     juce::Random random(5);
 
-    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount), 440.0);
 
     TargetMatcher single;
     TargetMatcher varied;
@@ -107,8 +107,8 @@ TEST_CASE("a variation above one spreads the matches of one live frame over seve
     std::set<int> variedSlices;
 
     for (int query = 0; query < 200; ++query) {
-        singleSlices.insert(single.match(features, corpus, 0.0, 1, 0.0).sliceIndex);
-        variedSlices.insert(varied.match(features, corpus, 0.0, 4, 0.0).sliceIndex);
+        singleSlices.insert(single.match(features, corpus, { 0.0, 0.0, 1 }).sliceIndex);
+        variedSlices.insert(varied.match(features, corpus, { 0.0, 0.0, 4 }).sliceIndex);
     }
 
     CHECK(singleSlices.size() == 1);
@@ -122,18 +122,18 @@ TEST_CASE("the repetition penalty moves a repeated frame off the slice it just p
 
     juce::Random random(9);
 
-    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount), 440.0);
 
     TargetMatcher withoutPenalty;
     TargetMatcher withPenalty;
 
-    const int first = withoutPenalty.match(features, corpus, 0.0, 1, 0.0).sliceIndex;
+    const int first = withoutPenalty.match(features, corpus, { 0.0, 0.0, 1 }).sliceIndex;
 
     REQUIRE(first >= 0);
-    CHECK(withoutPenalty.match(features, corpus, 0.0, 1, 0.0).sliceIndex == first);
+    CHECK(withoutPenalty.match(features, corpus, { 0.0, 0.0, 1 }).sliceIndex == first);
 
-    CHECK(withPenalty.match(features, corpus, 0.0, 1, 1.0).sliceIndex == first);
-    CHECK(withPenalty.match(features, corpus, 0.0, 1, 1.0).sliceIndex != first);
+    CHECK(withPenalty.match(features, corpus, { 0.0, 1.0, 1 }).sliceIndex == first);
+    CHECK(withPenalty.match(features, corpus, { 0.0, 1.0, 1 }).sliceIndex != first);
 }
 
 TEST_CASE("a new corpus clears the slices the repetition penalty remembers", "[matching]")
@@ -142,17 +142,17 @@ TEST_CASE("a new corpus clears the slices the repetition penalty remembers", "[m
 
     juce::Random random(9);
 
-    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount), 440.0);
 
     TargetMatcher matcher;
 
     corpus.generation = 1;
 
-    const int first = matcher.match(features, corpus, 0.0, 1, 1.0).sliceIndex;
+    const int first = matcher.match(features, corpus, { 0.0, 1.0, 1 }).sliceIndex;
 
     corpus.generation = 2;
 
-    CHECK(matcher.match(features, corpus, 0.0, 1, 1.0).sliceIndex == first);
+    CHECK(matcher.match(features, corpus, { 0.0, 1.0, 1 }).sliceIndex == first);
 }
 
 TEST_CASE("the matcher refuses a corpus it cannot match against", "[matching]")
@@ -161,15 +161,15 @@ TEST_CASE("the matcher refuses a corpus it cannot match against", "[matching]")
 
     juce::Random random(9);
 
-    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount), 440.0);
 
     TargetMatcher matcher;
 
     CorpusAnalysis::Result empty;
 
-    CHECK(matcher.match(features, empty, 0.5, 4, 0.5).sliceIndex == -1);
+    CHECK(matcher.match(features, empty, { 0.5, 0.5, 4 }).sliceIndex == -1);
 
     corpus.sampleRate = 48000.0;
 
-    CHECK(matcher.match(features, corpus, 0.5, 4, 0.5).sliceIndex == -1);
+    CHECK(matcher.match(features, corpus, { 0.5, 0.5, 4 }).sliceIndex == -1);
 }

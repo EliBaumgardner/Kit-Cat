@@ -71,6 +71,7 @@ target_compile_definitions(KitCat PUBLIC
 
 target_sources(KitCat PRIVATE
         Source/Analysis/SliceAnalysis.cpp
+        Source/Analysis/FrameAnalyser.cpp
         Source/Analysis/LowPassFilter.cpp
         Source/Analysis/CorpusAnalysis.cpp
         Source/Analysis/CorpusIndex.cpp
@@ -120,6 +121,7 @@ target_compile_options(KitCatProbe PRIVATE ${KITCAT_WARNINGS})
 target_sources(KitCatProbe PRIVATE
         Source/Probe/ProbeMain.cpp
         Source/Analysis/SliceAnalysis.cpp
+        Source/Analysis/FrameAnalyser.cpp
         Source/Analysis/LowPassFilter.cpp
         Source/Analysis/CorpusAnalysis.cpp
         Source/Analysis/CorpusIndex.cpp
@@ -154,8 +156,10 @@ include(Catch)
 enable_testing()
 
 add_executable(KitCat_Tests
-        Tests/TestMain.cpp
-        Tests/TestCorpus.cpp
+        Tests/Support/JuceTestMain.cpp
+        Tests/Support/TestCorpus.cpp
+        Tests/Support/TestProcessor.cpp
+        Tests/Support/TestAudioFiles.cpp
         Tests/Unit/MatchingTests.cpp
         Tests/Unit/TargetAnalyserTests.cpp
         Tests/Unit/BridgeTests.cpp
@@ -187,8 +191,9 @@ add_test(NAME KitCat_Layering COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURR
 
 if(KITCAT_REALTIME_SANITIZER)
     add_executable(KitCat_RealtimeTests
-            Tests/TestMain.cpp
-            Tests/TestCorpus.cpp
+            Tests/Support/JuceTestMain.cpp
+            Tests/Support/TestCorpus.cpp
+            Tests/Support/TestProcessor.cpp
             Tests/Integration/RealtimeTests.cpp
     )
 

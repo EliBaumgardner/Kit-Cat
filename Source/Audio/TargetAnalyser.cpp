@@ -16,21 +16,26 @@ TargetAnalyser::TargetAnalyser()
       dct         (defaultBandCount, maximumCoefficients),
       pitchFFT    (defaultWindowSize)
 {
-    prepare(44100.0, defaultWindowSize, defaultHopSize, defaultBandCount, defaultCoefficientCount);
+    prepare({});
 }
 
-void TargetAnalyser::prepare(double newSampleRate, int newWindowSize, int newHopSize, int newBandCount, int newCoefficientCount)
+void TargetAnalyser::prepare(const Settings& settings)
 {
-    jassert(newSampleRate > 0.0 && juce::isPowerOfTwo(newWindowSize) && newWindowSize >= minimumWindowSize && newWindowSize <= maximumWindowSize);
-    jassert(newHopSize >= 1 && newHopSize <= newWindowSize && newBandCount >= 2 && newBandCount <= maximumBandCount);
-    jassert(newCoefficientCount >= 2 && newCoefficientCount <= std::min(newBandCount, maximumCoefficients));
+    jassert(settings.sampleRate > 0.0 && juce::isPowerOfTwo(settings.windowSize) && settings.windowSize >= minimumWindowSize && settings.windowSize <= maximumWindowSize);
+    jassert(settings.hopSize >= 1 && settings.hopSize <= settings.windowSize && settings.bandCount >= 2 && settings.bandCount <= maximumBandCount);
+    jassert(settings.coefficientCount >= 2 && settings.coefficientCount <= std::min(settings.bandCount, maximumCoefficients));
 
-    sampleRate       = newSampleRate > 0.0 ? newSampleRate : SliceAnalysis::sampleRate;
-    windowSize       = juce::nextPowerOfTwo(std::clamp(newWindowSize, minimumWindowSize, maximumWindowSize));
+    sampleRate = SliceAnalysis::sampleRate;
+
+    if (settings.sampleRate > 0.0) {
+        sampleRate = settings.sampleRate;
+    }
+
+    windowSize       = juce::nextPowerOfTwo(std::clamp(settings.windowSize, minimumWindowSize, maximumWindowSize));
     fftSize          = windowSize;
-    hopSize          = std::clamp(newHopSize, 1, windowSize);
-    bandCount        = std::clamp(newBandCount, 2, maximumBandCount);
-    coefficientCount = std::clamp(newCoefficientCount, 2, std::min(bandCount, maximumCoefficients));
+    hopSize          = std::clamp(settings.hopSize, 1, windowSize);
+    bandCount        = std::clamp(settings.bandCount, 2, maximumBandCount);
+    coefficientCount = std::clamp(settings.coefficientCount, 2, std::min(bandCount, maximumCoefficients));
     binCount         = fftSize / 2 + 1;
 
     inputBuffer.resize(windowSize);
@@ -53,24 +58,8 @@ TargetAnalyser::TargetFeatures TargetAnalyser::processFrame(const float* windowS
 {
     TargetFeatures features;
 
-    double sumSquares = 0.0;
-
-    const int count = std::min(sampleCount, windowSize);
-
     features.coefficientCount = coefficientCount;
-
-    for (int sample = 0; sample < count; ++sample) {
-        const double value = static_cast<double>(windowSamples[sample]);
-
-        inputBuffer(sample) = value;
-        sumSquares         += value * value;
-    }
-
-    for (int sample = count; sample < windowSize; ++sample) {
-        inputBuffer(sample) = 0.0;
-    }
-
-    features.rms = static_cast<float>(std::sqrt(sumSquares / static_cast<double>(windowSize)));
+    features.rms              = readWindow(windowSamples, sampleCount);
 
     if (features.rms < silenceLevel) {
         return features;
@@ -95,12 +84,56 @@ void TargetAnalyser::detectPitch(TargetFeatures& features)
     fluid::index minimumLag = std::lrint(sampleRate / maximumFrequency);
     fluid::index maximumLag = std::lrint(sampleRate / minimumFrequency);
 
+    const double runningSum = differenceFunction();
+
+    minimumLag = std::min(minimumLag, binCount - 1);
+    maximumLag = std::min(maximumLag, binCount - minimumLag - 1);
+
+    if (runningSum <= 0.0 || maximumLag <= minimumLag) {
+        return;
+    }
+
+    const PitchPeak peak = findPeak(minimumLag, maximumLag);
+
+    if (peak.lag < 0.0) {
+        return;
+    }
+
+    const double pitch = sampleRate / (static_cast<double>(minimumLag) + peak.lag);
+
+    features.pitchConfidence = std::max(1.0 + peak.value, 0.0);
+
+    if (pitch > minimumFrequency) {
+        const double frequencyRatio = pitch / SliceAnalysis::referenceFrequency;
+
+        features.pitchNote = SliceAnalysis::referenceNote + SliceAnalysis::semitonesPerOctave * std::log2(frequencyRatio);
+    }
+}
+
+float TargetAnalyser::readWindow(const float* windowSamples, int sampleCount) noexcept
+{
+    const int count = std::min(sampleCount, windowSize);
+
+    double sumSquares = 0.0;
+
+    for (int sample = 0; sample < count; ++sample) {
+        const double value = static_cast<double>(windowSamples[sample]);
+
+        inputBuffer(sample) = value;
+        sumSquares         += value * value;
+    }
+
+    for (int sample = count; sample < windowSize; ++sample) {
+        inputBuffer(sample) = 0.0;
+    }
+
+    return static_cast<float>(std::sqrt(sumSquares / static_cast<double>(windowSize)));
+}
+
+double TargetAnalyser::differenceFunction() noexcept
+{
     double squareSum  = 0.0;
     double runningSum = 0.0;
-    double floor      = std::numeric_limits<double>::max();
-    double bestValue  = std::numeric_limits<double>::lowest();
-    double bestLag    = -1.0;
-    double pitch      = 0.0;
 
     for (fluid::index bin = 0; bin < binCount; ++bin) {
         squareMagnitude(bin) = magnitude(bin) * magnitude(bin);
@@ -126,12 +159,14 @@ void TargetAnalyser::detectPitch(TargetFeatures& features)
         difference(lag) *= lag / runningSum;
     }
 
-    minimumLag = std::min(minimumLag, binCount - 1);
-    maximumLag = std::min(maximumLag, binCount - minimumLag - 1);
+    return runningSum;
+}
 
-    if (runningSum <= 0.0 || maximumLag <= minimumLag) {
-        return;
-    }
+TargetAnalyser::PitchPeak TargetAnalyser::findPeak(fluid::index minimumLag, fluid::index maximumLag) const noexcept
+{
+    PitchPeak peak;
+
+    double floor = std::numeric_limits<double>::max();
 
     for (fluid::index lag = minimumLag; lag < maximumLag; ++lag) {
         floor = std::min(floor, -difference(lag));
@@ -146,23 +181,12 @@ void TargetAnalyser::detectPitch(TargetFeatures& features)
             const double offset = 0.5 * (previous - next) / (previous - 2.0 * current + next);
             const double value  = current - 0.25 * (previous - next) * offset;
 
-            if (value > bestValue) {
-                bestValue = value;
-                bestLag   = static_cast<double>(lag - minimumLag) + offset;
+            if (value > peak.value) {
+                peak.value = value;
+                peak.lag   = static_cast<double>(lag - minimumLag) + offset;
             }
         }
     }
 
-    if (bestLag < 0.0) {
-        return;
-    }
-
-    pitch                    = sampleRate / (static_cast<double>(minimumLag) + bestLag);
-    features.pitchConfidence = std::max(1.0 + bestValue, 0.0);
-
-    if (pitch > minimumFrequency) {
-        const double frequencyRatio = pitch / SliceAnalysis::referenceFrequency;
-
-        features.pitchNote = SliceAnalysis::referenceNote + SliceAnalysis::semitonesPerOctave * std::log2(frequencyRatio);
-    }
+    return peak;
 }

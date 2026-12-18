@@ -19,27 +19,31 @@
 
     The dot nearest the mouse, within pickRadius, is drawn larger; pressing or dragging plays it
     through onSlicePicked, once for each dot passed over. Pressing a dot also calls
-    onSliceSelected; dragging selects nothing. The selected slice, set through setSelectedSlice,
-    is drawn with a ring. sliceColour gives the colour of a slice's dot. Scrolling pans,
-    Shift+scroll or a pinch zooms around the cursor, and a double-click shows the whole map again.
-    setLivePuck and flashSlice take what the editor drained from AudioUIBridge, and updateFlashes,
-    called each frame, fades the rings and repaints. While the state is Frozen the dots turn grey,
-    a spinner shows and the mouse plays nothing.
+    onSliceSelected; dragging selects nothing. showCorpus sets the corpus and the state, and
+    showSelection the selected slice (-1 for none, or for a slice the corpus lacks), drawn with a
+    ring; selectedSlice, focusedSlice and state are read from outside but written only here.
+    sliceColour gives the colour of a slice's dot. Scrolling pans, Shift+scroll or a pinch zooms
+    around the cursor, and a double-click shows the whole map again. setLivePuck and flashSlice
+    take what the editor drained from AudioUIBridge, and updateFlashes, called each frame, fades
+    the rings and repaints. While the state is Frozen the dots turn grey, a spinner shows and the
+    mouse plays nothing.
 
     The map can also be played from the keyboard, and is described to screen readers: the arrow
     keys move a focus ring to the nearest slice in that direction, and Return or Space plays and
     selects it, as a press would. Its accessibility handler offers press and reads the focused
-    slice as its value.
+    slice as its value through FocusedSliceValue.
 
-    KitCatAudioProcessorEditor sets the corpus and state when CorpusLoader changes, connects
-    onSlicePicked to SlicePlayer::push and onSliceSelected to MappingSession::sliceSelected, sets
-    the selected slice from the session, calls flashSlice when a key plays its slice, and asks
+    KitCatAudioProcessorEditor shows the corpus and state when CorpusLoader changes, connects
+    onSlicePicked to SlicePlayer's commands and onSliceSelected to MappingSession::sliceSelected,
+    sets the selected slice from the session, calls flashSlice when a key plays its slice, and asks
     sliceColour for the colour of each mapped key.
 */
 
 class CorpusMap : public juce::Component
 {
 public:
+    enum class MapState;
+
     CorpusMap();
 
     void paint (juce::Graphics& graphics) override;
@@ -56,28 +60,28 @@ public:
 
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler () override;
 
+    void showCorpus    (std::shared_ptr<const CorpusAnalysis::Result> newCorpus, MapState newState);
+    void showSelection (int sliceIndex);
+    void setLivePuck   (juce::Point<float> position, float rms, bool active);
+    void flashSlice    (int sliceIndex);
+    void updateFlashes ();
+
+    [[nodiscard]] juce::Colour sliceColour   (int sliceIndex) const;
+    [[nodiscard]] juce::String describeSlice (int sliceIndex) const;
+
     enum class MapState
     {
         Playable,
         Frozen
     };
 
-    void setCorpus        (std::shared_ptr<const CorpusAnalysis::Result> newCorpus);
-    void setState         (MapState newState);
-    void setSelectedSlice (int sliceIndex);
-    void setLivePuck      (juce::Point<float> position, float rms, bool active);
-    void flashSlice       (int sliceIndex);
-    void updateFlashes    ();
-
-    [[nodiscard]] juce::Colour sliceColour (int sliceIndex) const;
-
-    [[nodiscard]] int          getSelectedSlice () const noexcept { return selectedSlice; }
-    [[nodiscard]] int          getFocusedSlice  () const noexcept { return focusedSlice; }
-    [[nodiscard]] MapState     getState         () const noexcept { return state; }
-    [[nodiscard]] juce::String describeSlice    (int sliceIndex) const;
-
     std::function<void(int sliceIndex)> onSlicePicked;
     std::function<void(int sliceIndex)> onSliceSelected;
+
+    MapState state = MapState::Playable;
+
+    int selectedSlice = -1;
+    int focusedSlice  = -1;
 
     static constexpr float dotDiameter         = 6.0f;
     static constexpr float hoveredDotDiameter  = 11.0f;
@@ -92,21 +96,30 @@ public:
     static constexpr int loadingSpinnerSize = 40;
 
 private:
-    void paintSlices (juce::Graphics& graphics, const juce::AffineTransform& toScreen);
-    void pressSlice  (int sliceIndex);
-    void moveFocus   (juce::Point<float> direction);
+    void paintLivePuck (juce::Graphics& graphics, const juce::AffineTransform& toScreen);
+    void paintSlices   (juce::Graphics& graphics, const juce::AffineTransform& toScreen);
+    void paintRings    (juce::Graphics& graphics, int sliceIndex, juce::Point<float> centre, float diameter);
+    void pressSlice    (int sliceIndex);
+    void moveFocus     (juce::Point<float> direction);
 
     [[nodiscard]] juce::AffineTransform mapToScreen () const;
 
     [[nodiscard]] int nearestSlice (juce::Point<float> position) const;
+    [[nodiscard]] int sliceAhead   (juce::Point<float> direction) const;
     [[nodiscard]] int sliceCount   () const noexcept;
 
+    struct FocusedSliceValue : public juce::AccessibilityTextValueInterface
+    {
+        explicit FocusedSliceValue(CorpusMap& map);
+
+        bool         isReadOnly              () const override;
+        juce::String getCurrentValueAsString () const override;
+        void         setValueAsString        (const juce::String& newValue) override;
+
+        CorpusMap& map;
+    };
+
     std::shared_ptr<const CorpusAnalysis::Result> corpus;
-
-    MapState state = MapState::Playable;
-
-    int selectedSlice = -1;
-    int focusedSlice  = -1;
 
     std::optional<juce::Point<float>> cursorPosition;
     std::optional<juce::Point<float>> livePuckPosition;
@@ -123,6 +136,8 @@ private:
     int playedSlice  = -1;
 
     static constexpr float selectionRingOffset = 8.0f;
+    static constexpr float focusRingOffset     = 16.0f;
+    static constexpr float asideWeight         = 2.0f;
 
     static constexpr float flashFinishedLevel   = 0.01f;
     static constexpr float flashRingGrowth      = 14.0f;

@@ -12,10 +12,15 @@
     automate it: the analysis settings take effect only at the next analysis, so they are not
     automatable, while the live matching and playback settings are.
 
-    createLayout builds the AudioProcessorValueTreeState layout from the table. find gives the
-    Spec for a key. parameterTree gives the PARAM child of an AudioProcessorValueTreeState state
-    tree that holds a parameter's value, the child ParameterPanel binds its controls to. The
-    choices of a Choice parameter are its item names, in order; its value is the index.
+    Each range is what the step reading it accepts: SliceAnalysis::settingsError,
+    MapLayout::settingsError, TargetMatcher::maximumCandidates and the player's fade, which never
+    lasts less than a sample.
+
+    createLayout builds the AudioProcessorValueTreeState layout from specs. find gives the Spec
+    for a key. A parameter's value sits in the valueProperty of the PARAM child (parameterType)
+    of an AudioProcessorValueTreeState state tree whose idProperty is the parameter's ID, the
+    child ParameterPanel binds its controls to. The choices of a Choice parameter are its item
+    names, in order; its value is the index. A Bool parameter is on above onThreshold.
 */
 
 namespace Parameters
@@ -49,17 +54,17 @@ struct Spec
 
 [[nodiscard]] juce::AudioProcessorValueTreeState::ParameterLayout createLayout ();
 
-[[nodiscard]] const Spec& find (const juce::Identifier& id);
-
+[[nodiscard]] const Spec&        find       (const juce::Identifier& id);
 [[nodiscard]] juce::StringArray choicesFor (const juce::Identifier& id);
 
-[[nodiscard]] juce::ValueTree parameterTree (const juce::ValueTree& state, const juce::Identifier& id);
-
-[[nodiscard]] const std::array<Spec, 16>& all ();
-
-inline const juce::Identifier parameterType { "PARAM" };
-inline const juce::Identifier idProperty { "id" };
-inline const juce::Identifier valueProperty { "value" };
-
+constexpr int specCount   = 16;
 constexpr int versionHint = 1;
+
+constexpr float onThreshold = 0.5f;
+
+extern const std::array<Spec, specCount> specs;
+
+extern const juce::Identifier parameterType;
+extern const juce::Identifier idProperty;
+extern const juce::Identifier valueProperty;
 }

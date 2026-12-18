@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Processor/PluginProcessor.h"
-#include "TestCorpus.h"
+#include "Support/TestCorpus.h"
 
 #include <ArsNovaUI/PianoKeyboard.h>
 
@@ -331,7 +331,7 @@ TEST_CASE("A note-on for a mapped note produces sound, a flash for its slice and
     });
 
     processor.audioUIBridge.midiNotes.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
-        if (event.noteNumber == 60 && event.isNoteOn) {
+        if (event.noteNumber == 60 && event.kind == AudioUIBridge::NoteKind::NoteOn) {
             noteOnReceived = true;
         }
     });
@@ -370,7 +370,7 @@ TEST_CASE("A note-on for an unmapped note produces silence and no flash and stil
     });
 
     processor.audioUIBridge.midiNotes.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
-        if (event.noteNumber == 60 && event.isNoteOn) {
+        if (event.noteNumber == 60 && event.kind == AudioUIBridge::NoteKind::NoteOn) {
             noteOnReceived = true;
         }
     });
@@ -455,7 +455,11 @@ TEST_CASE("A note-on with velocity 0 is a note-off, and short or system messages
     processor.processBlock(buffer, midiMessages);
 
     processor.audioUIBridge.midiNotes.drain([&](const AudioUIBridge::MidiNoteEvent& event) {
-        (event.isNoteOn ? noteOns : noteOffs) += 1;
+        if (event.kind == AudioUIBridge::NoteKind::NoteOn) {
+            noteOns += 1;
+        } else {
+            noteOffs += 1;
+        }
     });
 
     CHECK(noteOns == 0);

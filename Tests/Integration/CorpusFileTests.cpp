@@ -2,12 +2,17 @@
 
 #include <limits>
 
-#include "TestAudioFiles.h"
-#include "TestCorpus.h"
+#include "Support/TestAudioFiles.h"
+#include "Support/TestCorpus.h"
+
+/*
+    Saving an analysis and loading it again. writeCorpusAudio writes the test corpus's one file to
+    a folder and points the corpus at it, and sliceField reaches one field of a slice in the
+    saved JSON so a test can damage it.
+*/
 
 namespace
 {
-// Writes the test corpus's one file to folder and points the corpus at it.
 void writeCorpusAudio(CorpusAnalysis::Result& corpus, const juce::File& folder)
 {
     const juce::File audioFile = folder.getChildFile("take.wav");

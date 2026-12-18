@@ -20,10 +20,10 @@ void CorpusPublisher::publish(std::shared_ptr<CorpusAnalysis::Result> corpus)
 
     const CorpusAnalysis::Result* raw = corpus.get();
 
-    std::shared_ptr<const CorpusAnalysis::Result> retired = std::move(publishedCorpus);
+    std::shared_ptr<const CorpusAnalysis::Result> retired = std::move(published);
 
     corpus->generation = ++corpusGeneration;
-    publishedCorpus    = std::move(corpus);
+    published    = std::move(corpus);
 
     currentCorpus.store(raw, std::memory_order_seq_cst);
 

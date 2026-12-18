@@ -20,7 +20,7 @@
 <text x="632" y="92" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">UMAP over standardised</text>
 <text x="632" y="106" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">MFCCs → 2D positions</text>
 <rect x="930" y="56" width="250" height="64" rx="8" fill="#ffffff" stroke="#3f9a6b" stroke-width="1.4"/>
-<text x="942" y="76" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">buildIndex</text>
+<text x="942" y="76" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">finish</text>
 <text x="942" y="92" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">KD-tree over the MFCCs,</text>
 <text x="942" y="106" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">pitch as fractional notes</text>
 <polyline points="250,88 328,88" fill="none" stroke="#4d4d4d" stroke-width="1.6" marker-end="url(#head)"/>
@@ -126,6 +126,6 @@
 <text x="942" y="700" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">to the host</text>
 <polyline points="1055,640 1055,662" fill="none" stroke="#4d4d4d" stroke-width="1.6" marker-end="url(#head)"/>
 <polyline points="735,640 735,728 1192,728 1192,458 1182,458" fill="none" stroke="#4d4d4d" stroke-width="1.6" marker-end="url(#head)"/>
-<text x="880" y="722" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#333" text-anchor="middle">pushPuck, pushFlash</text>
+<text x="880" y="722" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#333" text-anchor="middle">pucks.push, flashes.push</text>
 <text x="20" y="766" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#333" text-anchor="start">Only the hand-off band crosses from the message thread to the audio thread: an atomic or a lock-free FIFO. The audio thread never locks, allocates, frees or posts a message.</text>
 </svg>

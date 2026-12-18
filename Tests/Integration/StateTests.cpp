@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "State/Parameters.h"
-#include "TestProcessor.h"
+#include "Support/TestProcessor.h"
 
 namespace
 {
@@ -32,7 +32,7 @@ TEST_CASE("every parameter survives saving the state of one processor and restor
     processor.getStateInformation(state);
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
 
-    for (const Parameters::Spec& spec : Parameters::all()) {
+    for (const Parameters::Spec& spec : Parameters::specs) {
         INFO(spec.name);
         CHECK(std::abs(parameterValue(restored, spec.id) - parameterValue(processor, spec.id)) < 1e-4f);
     }
@@ -102,7 +102,7 @@ TEST_CASE("an edit to a setting through the settings tree reaches the parameter 
 {
     KitCatAudioProcessor processor;
 
-    juce::ValueTree threshold = Parameters::parameterTree(processor.settings, StateIdentifiers::OnsetThreshold);
+    juce::ValueTree threshold = processor.settings.getChildWithProperty(Parameters::idProperty, StateIdentifiers::OnsetThreshold.toString());
 
     REQUIRE(threshold.isValid());
 
