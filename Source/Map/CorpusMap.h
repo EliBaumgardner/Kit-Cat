@@ -18,18 +18,23 @@
     corpus it draws lives as long as it does.
 
     The dot nearest the mouse, within pickRadius, is drawn larger; pressing or dragging plays it
-    through onSlicePicked, once for each dot passed over. Pressing a dot also makes it
-    selectedSlice, which is drawn with a ring, and calls onSliceSelected; dragging selects nothing.
-    sliceColour gives the colour of a slice's dot. Scrolling pans, Shift+scroll or a pinch zooms
-    around the cursor, and a double-click shows the whole map again. setLivePuck and flashSlice
-    take what the editor drained from AudioUIBridge, and updateFlashes, called each frame, fades
-    the rings and repaints. While state is Frozen the dots turn grey, a spinner shows and the mouse
-    plays nothing.
+    through onSlicePicked, once for each dot passed over. Pressing a dot also calls
+    onSliceSelected; dragging selects nothing. The selected slice, set through setSelectedSlice,
+    is drawn with a ring. sliceColour gives the colour of a slice's dot. Scrolling pans,
+    Shift+scroll or a pinch zooms around the cursor, and a double-click shows the whole map again.
+    setLivePuck and flashSlice take what the editor drained from AudioUIBridge, and updateFlashes,
+    called each frame, fades the rings and repaints. While the state is Frozen the dots turn grey,
+    a spinner shows and the mouse plays nothing.
 
-    KitCatAudioProcessorEditor sets corpus and state when CorpusLoader changes, and connects
-    onSlicePicked to SlicePlayer::push and onSliceSelected to NoteMapper::sliceSelected. NoteMapper
-    reads and sets selectedSlice, calls flashSlice when a key plays its slice, and asks sliceColour
-    for the colour of each mapped key.
+    The map can also be played from the keyboard, and is described to screen readers: the arrow
+    keys move a focus ring to the nearest slice in that direction, and Return or Space plays and
+    selects it, as a press would. Its accessibility handler offers press and reads the focused
+    slice as its value.
+
+    KitCatAudioProcessorEditor sets the corpus and state when CorpusLoader changes, connects
+    onSlicePicked to SlicePlayer::push and onSliceSelected to MappingSession::sliceSelected, sets
+    the selected slice from the session, calls flashSlice when a key plays its slice, and asks
+    sliceColour for the colour of each mapped key.
 */
 
 class CorpusMap : public juce::Component
@@ -47,11 +52,9 @@ public:
     void mouseWheelMove   (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
     void mouseMagnify     (const juce::MouseEvent& event, float scaleFactor) override;
 
-    void setLivePuck   (juce::Point<float> position, float rms, bool active);
-    void flashSlice    (int sliceIndex);
-    void updateFlashes ();
+    bool keyPressed (const juce::KeyPress& key) override;
 
-    juce::Colour sliceColour (int sliceIndex) const;
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler () override;
 
     enum class MapState
     {
@@ -59,14 +62,22 @@ public:
         Frozen
     };
 
-    std::shared_ptr<const CorpusAnalysis::Result> corpus;
+    void setCorpus        (std::shared_ptr<const CorpusAnalysis::Result> newCorpus);
+    void setState         (MapState newState);
+    void setSelectedSlice (int sliceIndex);
+    void setLivePuck      (juce::Point<float> position, float rms, bool active);
+    void flashSlice       (int sliceIndex);
+    void updateFlashes    ();
+
+    [[nodiscard]] juce::Colour sliceColour (int sliceIndex) const;
+
+    [[nodiscard]] int          getSelectedSlice () const noexcept { return selectedSlice; }
+    [[nodiscard]] int          getFocusedSlice  () const noexcept { return focusedSlice; }
+    [[nodiscard]] MapState     getState         () const noexcept { return state; }
+    [[nodiscard]] juce::String describeSlice    (int sliceIndex) const;
 
     std::function<void(int sliceIndex)> onSlicePicked;
     std::function<void(int sliceIndex)> onSliceSelected;
-
-    MapState state = MapState::Playable;
-
-    int selectedSlice = -1;
 
     static constexpr float dotDiameter         = 6.0f;
     static constexpr float hoveredDotDiameter  = 11.0f;
@@ -81,9 +92,21 @@ public:
     static constexpr int loadingSpinnerSize = 40;
 
 private:
-    void paintSlices (juce::Graphics& graphics, const juce::AffineTransform& mapToScreen);
+    void paintSlices (juce::Graphics& graphics, const juce::AffineTransform& toScreen);
+    void pressSlice  (int sliceIndex);
+    void moveFocus   (juce::Point<float> direction);
 
-    int nearestSlice (juce::Point<float> position) const;
+    [[nodiscard]] juce::AffineTransform mapToScreen () const;
+
+    [[nodiscard]] int nearestSlice (juce::Point<float> position) const;
+    [[nodiscard]] int sliceCount   () const noexcept;
+
+    std::shared_ptr<const CorpusAnalysis::Result> corpus;
+
+    MapState state = MapState::Playable;
+
+    int selectedSlice = -1;
+    int focusedSlice  = -1;
 
     std::optional<juce::Point<float>> cursorPosition;
     std::optional<juce::Point<float>> livePuckPosition;

@@ -5,62 +5,105 @@
 
 void SlicePlayer::prepare(double sampleRate)
 {
-    hostSampleRate = sampleRate;
+    jassert(sampleRate > 0.0);
+
+    hostSampleRate = sampleRate > 0.0 ? sampleRate : SliceAnalysis::sampleRate;
 
     slots.fill({});
+    releaseSlots.fill({});
 
     for (int index = 0; index <= hannTableSize; ++index) {
         hannTable[static_cast<size_t>(index)] = static_cast<float>(0.5 * (1.0 - std::cos(2.0 * juce::MathConstants<double>::pi * index / hannTableSize)));
     }
 }
 
-void SlicePlayer::push(Command command)
+bool SlicePlayer::push(Command command) noexcept
 {
-    juce::AbstractFifo::ScopedWrite write = commandFifo.write(1);
-
-    if (write.blockSize1 > 0) {
-        commands[static_cast<size_t>(write.startIndex1)] = command;
-    }
+    return commands.push(command);
 }
 
-void SlicePlayer::checkGeneration(const CorpusAnalysis::Result* corpus)
+void SlicePlayer::beginBlock(juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* blockCorpus, double fadeSeconds, double lengthSeconds) noexcept
 {
-    std::uint64_t generation = 0;
-
-    if (corpus != nullptr) {
-        generation = corpus->generation;
-    }
+    const std::uint64_t generation = blockCorpus != nullptr ? blockCorpus->generation : 0;
 
     if (generation != playingGeneration) {
         slots.fill({});
+        releaseSlots.fill({});
 
         playingGeneration = generation;
     }
+
+    output       = &buffer;
+    corpus       = blockCorpus;
+    renderedUpTo = 0;
+    fadeSamples  = std::max(minimumFadeSamples, fadeSeconds * hostSampleRate);
+    speed        = SliceAnalysis::sampleRate / hostSampleRate;
+
+    lengthCorpusSamples = std::max(0.0, lengthSeconds) * SliceAnalysis::sampleRate;
+
+    takeCommands();
 }
 
-void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, const CorpusAnalysis::Result& corpus, int startSample)
+void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, int sampleInBlock) noexcept
 {
-    if (sliceIndex < 0 || sliceIndex >= static_cast<int>(corpus.slices.size())) {
+    if (output == nullptr || corpus == nullptr || sliceIndex < 0 || sliceIndex >= static_cast<int>(corpus->slices.size())) {
         return;
     }
 
-    const CorpusAnalysis::Slice& slice = corpus.slices[static_cast<size_t>(sliceIndex)];
+    renderTo(std::clamp(sampleInBlock, renderedUpTo, output->getNumSamples()));
 
-    const double fileEnd       = static_cast<double>(corpus.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
-    const double lengthSamples = lengthSeconds.load() * corpus.sampleRate;
+    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<size_t>(sliceIndex)];
 
-    double endPosition = static_cast<double>(slice.sound.endSample);
-    double grainLength = 0.0;
+    const double endPosition = spanEnd(slice);
+    const size_t chosen      = chooseSlot(kind);
 
+    if (slots[chosen].state != SlotState::Idle) {
+        release(slots[chosen]);
+    }
+
+    slots[chosen] = { .state       = SlotState::Playing,
+                      .kind        = kind,
+                      .fileIndex   = slice.fileIndex,
+                      .position    = static_cast<double>(slice.sound.startSample),
+                      .endPosition = endPosition,
+                      .grainLength = std::max(1.0, (endPosition - static_cast<double>(slice.sound.startSample)) / speed),
+                      .targetGain  = gain };
+}
+
+void SlicePlayer::endBlock() noexcept
+{
+    if (output != nullptr) {
+        renderTo(output->getNumSamples());
+    }
+
+    output = nullptr;
+    corpus = nullptr;
+}
+
+int SlicePlayer::playingCount(SlotKind kind) const noexcept
+{
+    return static_cast<int>(std::count_if(slots.begin(), slots.end(), [kind](const Slot& slot) { return slot.state != SlotState::Idle && slot.kind == kind; }));
+}
+
+void SlicePlayer::takeCommands() noexcept
+{
+    commands.drain([this](const Command& command) {
+        for (Slot& slot : slots) {
+            if (slot.kind == SlotKind::Slice && slot.state == SlotState::Playing) {
+                slot.state    = SlotState::FadingOut;
+                slot.fadeStep = static_cast<float>(1.0 / fadeSamples);
+            }
+        }
+
+        if (command.kind == CommandKind::Play) {
+            start(SlotKind::Slice, command.sliceIndex, 1.0f, 0);
+        }
+    });
+}
+
+size_t SlicePlayer::chooseSlot(SlotKind kind) const noexcept
+{
     size_t chosen = 0;
-
-    if (lengthSamples > 0.0) {
-        endPosition = std::min(static_cast<double>(slice.sound.startSample) + lengthSamples, fileEnd);
-    }
-
-    if (kind == SlotKind::Grain) {
-        grainLength = std::max(1.0, endPosition - static_cast<double>(slice.sound.startSample));
-    }
 
     for (size_t index = 0; index < slots.size(); ++index) {
         const Slot& candidate = slots[index];
@@ -69,22 +112,20 @@ void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, const CorpusA
         const bool candidateMatches = candidate.kind == kind;
         const bool currentMatches   = current.kind == kind;
         const bool sameStanding     = candidateMatches == currentMatches;
-        const bool playedLonger     = candidate.elapsedSamples > current.elapsedSamples;
-        const bool fadedFurther     = candidate.fadeGain < current.fadeGain;
 
         bool takesOver = candidateMatches && ! currentMatches;
 
         if (candidate.state == SlotState::Idle) {
-            chosen = index;
-            break;
+            return index;
         }
 
+        // Among slots of the same standing a grain takes the oldest, a slice the quietest.
         if (sameStanding && candidate.kind == SlotKind::Grain) {
-            takesOver = playedLonger;
+            takesOver = candidate.elapsedSamples > current.elapsedSamples;
         }
 
         if (sameStanding && candidate.kind == SlotKind::Slice) {
-            takesOver = fadedFurther;
+            takesOver = candidate.fadeGain < current.fadeGain;
         }
 
         if (takesOver) {
@@ -92,73 +133,113 @@ void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, const CorpusA
         }
     }
 
-    slots[chosen] = { .state       = SlotState::Playing,
-                      .kind        = kind,
-                      .fileIndex   = slice.fileIndex,
-                      .startDelay  = startSample,
-                      .position    = static_cast<double>(slice.sound.startSample),
-                      .endPosition = endPosition,
-                      .grainLength = grainLength,
-                      .targetGain  = gain };
+    return chosen;
 }
 
-void SlicePlayer::render(juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result* corpus)
+void SlicePlayer::release(const Slot& slot) noexcept
 {
-    const double requestedFadeSamples = fadeSeconds.load() * hostSampleRate;
+    const float takeoverStep = static_cast<float>(1.0 / std::max(minimumFadeSamples, takeoverFadeSeconds * hostSampleRate));
 
-    fadeSamples = std::max(minimumFadeSamples, requestedFadeSamples);
+    auto quietest = std::min_element(releaseSlots.begin(), releaseSlots.end(), [](const Slot& a, const Slot& b) {
+        const float aGain = a.state == SlotState::Idle ? -1.0f : a.fadeGain;
+        const float bGain = b.state == SlotState::Idle ? -1.0f : b.fadeGain;
 
-    takeCommands(corpus);
+        return aGain < bGain;
+    });
+
+    *quietest          = slot;
+    quietest->state    = SlotState::FadingOut;
+    quietest->fadeStep = std::max(slot.fadeStep, takeoverStep);
+}
+
+double SlicePlayer::spanEnd(const CorpusAnalysis::Slice& slice) const noexcept
+{
+    const double fileEnd = static_cast<double>(corpus->fileSamples[static_cast<size_t>(slice.fileIndex)].size());
+
+    if (lengthCorpusSamples > 0.0) {
+        return std::min(static_cast<double>(slice.sound.startSample) + lengthCorpusSamples, fileEnd);
+    }
+
+    return static_cast<double>(slice.sound.endSample);
+}
+
+void SlicePlayer::renderTo(int endSample) noexcept
+{
+    for (int first = renderedUpTo; first < endSample; first += chunkSize) {
+        renderChunk(first, std::min(first + chunkSize, endSample));
+    }
+
+    renderedUpTo = std::max(renderedUpTo, endSample);
+}
+
+void SlicePlayer::renderChunk(int firstSample, int endSample) noexcept
+{
+    const int length = endSample - firstSample;
+
+    for (int channel = 0; channel < output->getNumChannels(); ++channel) {
+        output->clear(channel, firstSample, length);
+    }
 
     if (corpus == nullptr) {
         return;
     }
 
+    // The grains' windows summed sample by sample; where they pass 1, each grain is divided by the sum.
+    std::fill_n(grainScale.begin(), length, 0.0f);
+
+    for (const std::array<Slot, slotCount>* pool : { &slots, &releaseSlots }) {
+        for (const Slot& slot : *pool) {
+            if (slot.state == SlotState::Idle || slot.kind != SlotKind::Grain) {
+                continue;
+            }
+
+            for (int offset = 0; offset < length && slot.elapsedSamples + offset < slot.grainLength; ++offset) {
+                grainScale[static_cast<size_t>(offset)] += windowAt(slot.elapsedSamples + offset, slot.grainLength);
+            }
+        }
+    }
+
+    for (int offset = 0; offset < length; ++offset) {
+        grainScale[static_cast<size_t>(offset)] = 1.0f / std::max(1.0f, grainScale[static_cast<size_t>(offset)]);
+    }
+
     for (Slot& slot : slots) {
         if (slot.state != SlotState::Idle) {
-            renderSlot(slot, buffer, *corpus);
+            renderSlot(slot, firstSample, endSample);
+        }
+    }
+
+    for (Slot& slot : releaseSlots) {
+        if (slot.state != SlotState::Idle) {
+            renderSlot(slot, firstSample, endSample);
         }
     }
 }
 
-void SlicePlayer::takeCommands(const CorpusAnalysis::Result* corpus)
+float SlicePlayer::windowAt(double elapsedSamples, double grainLength) const noexcept
 {
-    juce::AbstractFifo::ScopedRead read = commandFifo.read(commandFifo.getNumReady());
+    const double tablePosition = std::clamp(elapsedSamples / grainLength, 0.0, 1.0) * hannTableSize;
 
-    read.forEach([this, corpus](int index) {
-        const Command& command = commands[static_cast<size_t>(index)];
+    const size_t tableIndex = static_cast<size_t>(tablePosition);
+    const size_t tableNext  = std::min(tableIndex + 1, static_cast<size_t>(hannTableSize));
 
-        for (Slot& slot : slots) {
-            if (slot.kind == SlotKind::Slice && slot.state == SlotState::Playing) {
-                slot.state = SlotState::FadingOut;
-            }
-        }
+    const float tableFraction = static_cast<float>(tablePosition - static_cast<double>(tableIndex));
 
-        if (command.kind == CommandKind::Play && corpus != nullptr) {
-            start(SlotKind::Slice, command.sliceIndex, 1.0f, *corpus, 0);
-        }
-    });
+    return hannTable[tableIndex] + (hannTable[tableNext] - hannTable[tableIndex]) * tableFraction;
 }
 
-void SlicePlayer::renderSlot(Slot& slot, juce::AudioBuffer<float>& buffer, const CorpusAnalysis::Result& corpus) const
+void SlicePlayer::renderSlot(Slot& slot, int firstSample, int endSample) const noexcept
 {
-    const std::vector<float>& samples = corpus.fileSamples[static_cast<size_t>(slot.fileIndex)];
-
-    const double speed = corpus.sampleRate / hostSampleRate;
-
-    const float fadeStep = static_cast<float>(1.0 / fadeSamples);
+    const std::vector<float>& samples = corpus->fileSamples[static_cast<size_t>(slot.fileIndex)];
 
     const size_t lastIndex = samples.size() - 1;
 
-    const int firstSample  = slot.startDelay;
-    const int channelCount = buffer.getNumChannels();
+    const int channelCount = output->getNumChannels();
 
-    float* const* channels = buffer.getArrayOfWritePointers();
+    float* const* channels = output->getArrayOfWritePointers();
 
-    slot.startDelay = 0;
-
-    for (int sample = firstSample; sample < buffer.getNumSamples() && slot.state != SlotState::Idle; ++sample) {
-        const size_t index     = static_cast<size_t>(slot.position);
+    for (int sample = firstSample; sample < endSample && slot.state != SlotState::Idle; ++sample) {
+        const size_t index     = std::min(static_cast<size_t>(slot.position), lastIndex);
         const size_t nextIndex = std::min(index + 1, lastIndex);
 
         const float fraction     = static_cast<float>(slot.position - static_cast<double>(index));
@@ -166,15 +247,9 @@ void SlicePlayer::renderSlot(Slot& slot, juce::AudioBuffer<float>& buffer, const
         float       value        = 0.0f;
 
         if (slot.kind == SlotKind::Grain) {
-            const double tablePosition = std::clamp(slot.elapsedSamples / slot.grainLength, 0.0, 1.0) * hannTableSize;
+            const float window = windowAt(slot.elapsedSamples, slot.grainLength);
 
-            const size_t tableIndex = static_cast<size_t>(tablePosition);
-            const size_t tableNext  = std::min(tableIndex + 1, static_cast<size_t>(hannTableSize));
-
-            const float tableFraction = static_cast<float>(tablePosition - static_cast<double>(tableIndex));
-            const float window        = hannTable[tableIndex] + (hannTable[tableNext] - hannTable[tableIndex]) * tableFraction;
-
-            value = interpolated * window * slot.targetGain;
+            value = interpolated * window * slot.fadeGain * slot.targetGain * grainScale[static_cast<size_t>(sample - firstSample)];
         } else {
             const float attack  = static_cast<float>(std::min(1.0, slot.elapsedSamples / fadeSamples));
             const float release = static_cast<float>(std::clamp((slot.endPosition - slot.position) / (fadeSamples * speed), 0.0, 1.0));
@@ -189,11 +264,11 @@ void SlicePlayer::renderSlot(Slot& slot, juce::AudioBuffer<float>& buffer, const
         slot.position       += speed;
         slot.elapsedSamples += 1.0;
 
-        if (slot.kind == SlotKind::Slice && slot.state == SlotState::FadingOut) {
-            slot.fadeGain -= fadeStep;
+        if (slot.state == SlotState::FadingOut) {
+            slot.fadeGain -= slot.fadeStep;
         }
 
-        if (slot.position >= slot.endPosition || (slot.kind == SlotKind::Slice && slot.fadeGain <= 0.0f) || (slot.kind == SlotKind::Grain && slot.elapsedSamples >= slot.grainLength)) {
+        if (slot.position >= slot.endPosition || slot.fadeGain <= 0.0f || (slot.kind == SlotKind::Grain && slot.elapsedSamples >= slot.grainLength)) {
             slot.state = SlotState::Idle;
         }
     }

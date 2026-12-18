@@ -8,3 +8,5 @@ cmake-build-*/
 CLAUDE.md
 CLAUDE.local.md
 docs/
+build/
+build-*/

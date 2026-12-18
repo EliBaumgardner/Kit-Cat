@@ -3,6 +3,8 @@
 #include <flucoma/data/FluidDataSet.hpp>
 #include <flucoma/data/TensorTypes.hpp>
 
+#include <juce_core/juce_core.h>
+
 #include <Eigen/Core>
 #include <Eigen/SparseCore>
 
@@ -21,7 +23,9 @@
     makes a starting layout from those links, and then over iterationCount rounds pulls linked
     points together and pushes randomly chosen points apart, in steps that shrink from
     learningRate toward zero. minimumDistance sets how tightly close points may pack. seed fixes
-    the random choices; when it is empty, each run differs.
+    the random choices; when it is empty, each run differs. settingsError names the first setting
+    outside its range (fewer than minimumNeighbourCount neighbours leaves findSigma nothing to
+    read); CorpusAnalysis refuses to run with one.
 
     CorpusAnalysis holds one as layout and runs it on CorpusLoader's worker thread. train asks
     shouldStop for every point while linking and on every round, and returns an empty matrix when
@@ -33,7 +37,9 @@ class MapLayout
 public:
     using DataSet = fluid::FluidDataSet<std::string, double, 1>;
 
-    fluid::RealMatrix train (const DataSet& descriptors, const std::function<bool()>& shouldStop) const;
+    [[nodiscard]] fluid::RealMatrix train (const DataSet& descriptors, const std::function<bool()>& shouldStop) const;
+
+    [[nodiscard]] juce::String settingsError () const;
 
     int neighbourCount = 15;
     int iterationCount = 200;
@@ -42,6 +48,12 @@ public:
     double learningRate    = 1.0;
 
     std::optional<unsigned int> seed;
+
+    static constexpr int minimumNeighbourCount = 2;
+    static constexpr int maximumNeighbourCount = 200;
+    static constexpr int maximumIterationCount = 10000;
+
+    static constexpr double maximumMinimumDistance = 100.0;
 
 private:
     Eigen::SparseMatrix<double> buildGraph (const DataSet& descriptors, fluid::index neighbours, const std::function<bool()>& shouldStop) const;
@@ -54,7 +66,7 @@ private:
 
     struct AbCurve
     {
-        AbCurve (double minimumDistance);
+        explicit AbCurve (double minimumDistance);
 
         int operator() (const Eigen::VectorXd& ab, Eigen::VectorXd& residuals) const;
         int values     () const;

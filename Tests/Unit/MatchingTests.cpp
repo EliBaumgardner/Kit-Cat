@@ -6,6 +6,26 @@
 
 #include <cmath>
 #include <limits>
+#include <set>
+
+namespace
+{
+TargetAnalyser::TargetFeatures randomFeatures(juce::Random& random, int coefficientCount, double pitch)
+{
+    TargetAnalyser::TargetFeatures features;
+
+    features.rms              = 0.5f;
+    features.coefficientCount = coefficientCount;
+    features.pitchNote        = 69.0 + 12.0 * std::log2(pitch / 440.0);
+    features.pitchConfidence  = 0.9;
+
+    for (int coefficient = 0; coefficient < coefficientCount; ++coefficient) {
+        features.mfccs[static_cast<size_t>(coefficient)] = 40.0 * random.nextDouble() - 20.0;
+    }
+
+    return features;
+}
+}
 
 TEST_CASE("the KD-tree search returns the slice an exhaustive search over the same distance returns", "[matching]")
 {
@@ -13,7 +33,9 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
 
     const CorpusAnalysis::Result corpus = makeTestCorpus(2000, 7);
 
-    const int coeffCount = static_cast<int>(corpus.mfccMean.size());
+    const CorpusIndex& index = corpus.index;
+
+    const int coeffCount = static_cast<int>(index.coefficientCount());
     int       mismatches = 0;
 
     juce::Random random(11);
@@ -21,23 +43,18 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
     TargetMatcher matcher;
 
     for (int query = 0; query < 300; ++query) {
-        TargetAnalyser::TargetFeatures features;
+        const double targetPitch = 80.0 + 920.0 * random.nextDouble();
+
+        const TargetAnalyser::TargetFeatures features = randomFeatures(random, coeffCount, targetPitch);
 
         std::vector<double> targetStd(static_cast<size_t>(coeffCount), 0.0);
 
-        const double targetPitch  = 80.0 + 920.0 * random.nextDouble();
-        double       bestDistance = std::numeric_limits<double>::max();
+        double bestDistance = std::numeric_limits<double>::max();
 
         int bestSlice = -1;
 
-        features.rms              = 0.5f;
-        features.coefficientCount = coeffCount;
-        features.pitchNote        = 69.0 + 12.0 * std::log2(targetPitch / 440.0);
-        features.pitchConfidence  = 0.9;
-
-        for (int coeff = 0; coeff < coeffCount; ++coeff) {
-            features.mfccs[static_cast<size_t>(coeff)] = 40.0 * random.nextDouble() - 20.0;
-            targetStd[static_cast<size_t>(coeff)]      = (features.mfccs[static_cast<size_t>(coeff)] - corpus.mfccMean[static_cast<size_t>(coeff)]) / corpus.mfccStdDev[static_cast<size_t>(coeff)];
+        for (size_t coeff = 0; coeff < static_cast<size_t>(coeffCount); ++coeff) {
+            targetStd[coeff] = (features.mfccs[coeff] - index.coefficientMean(coeff)) / index.coefficientDeviation(coeff);
         }
 
         for (size_t slice = 0; slice < corpus.slices.size(); ++slice) {
@@ -46,8 +63,8 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
             double timbre   = 0.0;
             double distance = 0.0;
 
-            for (int coeff = 1; coeff < coeffCount; ++coeff) {
-                const double diff = targetStd[static_cast<size_t>(coeff)] - corpus.standardizedMfccs[slice * static_cast<size_t>(coeffCount) + static_cast<size_t>(coeff)];
+            for (size_t coeff = 1; coeff < static_cast<size_t>(coeffCount); ++coeff) {
+                const double diff = targetStd[coeff] - (sound.meanMfcc[coeff] - index.coefficientMean(coeff)) / index.coefficientDeviation(coeff);
 
                 timbre += diff * diff;
             }
@@ -73,4 +90,86 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
 
     INFO("pitch weight " << pitchWeight);
     CHECK(mismatches == 0);
+}
+
+TEST_CASE("a variation above one spreads the matches of one live frame over several slices", "[matching]")
+{
+    const CorpusAnalysis::Result corpus = makeTestCorpus(200, 3);
+
+    juce::Random random(5);
+
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+
+    TargetMatcher single;
+    TargetMatcher varied;
+
+    std::set<int> singleSlices;
+    std::set<int> variedSlices;
+
+    for (int query = 0; query < 200; ++query) {
+        singleSlices.insert(single.match(features, corpus, 0.0, 1, 0.0).sliceIndex);
+        variedSlices.insert(varied.match(features, corpus, 0.0, 4, 0.0).sliceIndex);
+    }
+
+    CHECK(singleSlices.size() == 1);
+    CHECK(variedSlices.size() > 1);
+    CHECK(variedSlices.size() <= 4);
+}
+
+TEST_CASE("the repetition penalty moves a repeated frame off the slice it just played", "[matching]")
+{
+    const CorpusAnalysis::Result corpus = makeTestCorpus(200, 3);
+
+    juce::Random random(9);
+
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+
+    TargetMatcher withoutPenalty;
+    TargetMatcher withPenalty;
+
+    const int first = withoutPenalty.match(features, corpus, 0.0, 1, 0.0).sliceIndex;
+
+    REQUIRE(first >= 0);
+    CHECK(withoutPenalty.match(features, corpus, 0.0, 1, 0.0).sliceIndex == first);
+
+    CHECK(withPenalty.match(features, corpus, 0.0, 1, 1.0).sliceIndex == first);
+    CHECK(withPenalty.match(features, corpus, 0.0, 1, 1.0).sliceIndex != first);
+}
+
+TEST_CASE("a new corpus clears the slices the repetition penalty remembers", "[matching]")
+{
+    CorpusAnalysis::Result corpus = makeTestCorpus(200, 3);
+
+    juce::Random random(9);
+
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+
+    TargetMatcher matcher;
+
+    corpus.generation = 1;
+
+    const int first = matcher.match(features, corpus, 0.0, 1, 1.0).sliceIndex;
+
+    corpus.generation = 2;
+
+    CHECK(matcher.match(features, corpus, 0.0, 1, 1.0).sliceIndex == first);
+}
+
+TEST_CASE("the matcher refuses a corpus it cannot match against", "[matching]")
+{
+    CorpusAnalysis::Result corpus = makeTestCorpus(50, 3);
+
+    juce::Random random(9);
+
+    const TargetAnalyser::TargetFeatures features = randomFeatures(random, static_cast<int>(corpus.index.coefficientCount()), 440.0);
+
+    TargetMatcher matcher;
+
+    CorpusAnalysis::Result empty;
+
+    CHECK(matcher.match(features, empty, 0.5, 4, 0.5).sliceIndex == -1);
+
+    corpus.sampleRate = 48000.0;
+
+    CHECK(matcher.match(features, corpus, 0.5, 4, 0.5).sliceIndex == -1);
 }

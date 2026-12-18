@@ -21,12 +21,16 @@ TargetAnalyser::TargetAnalyser()
 
 void TargetAnalyser::prepare(double newSampleRate, int newWindowSize, int newHopSize, int newBandCount, int newCoefficientCount)
 {
-    sampleRate       = newSampleRate;
-    windowSize       = newWindowSize;
-    fftSize          = newWindowSize;
-    hopSize          = newHopSize;
-    bandCount        = newBandCount;
-    coefficientCount = newCoefficientCount;
+    jassert(newSampleRate > 0.0 && juce::isPowerOfTwo(newWindowSize) && newWindowSize >= minimumWindowSize && newWindowSize <= maximumWindowSize);
+    jassert(newHopSize >= 1 && newHopSize <= newWindowSize && newBandCount >= 2 && newBandCount <= maximumBandCount);
+    jassert(newCoefficientCount >= 2 && newCoefficientCount <= std::min(newBandCount, maximumCoefficients));
+
+    sampleRate       = newSampleRate > 0.0 ? newSampleRate : SliceAnalysis::sampleRate;
+    windowSize       = juce::nextPowerOfTwo(std::clamp(newWindowSize, minimumWindowSize, maximumWindowSize));
+    fftSize          = windowSize;
+    hopSize          = std::clamp(newHopSize, 1, windowSize);
+    bandCount        = std::clamp(newBandCount, 2, maximumBandCount);
+    coefficientCount = std::clamp(newCoefficientCount, 2, std::min(bandCount, maximumCoefficients));
     binCount         = fftSize / 2 + 1;
 
     inputBuffer.resize(windowSize);
@@ -45,7 +49,7 @@ void TargetAnalyser::prepare(double newSampleRate, int newWindowSize, int newHop
     dct.init(bandCount, coefficientCount);
 }
 
-TargetAnalyser::TargetFeatures TargetAnalyser::processFrame(const float* windowSamples, int sampleCount)
+TargetAnalyser::TargetFeatures TargetAnalyser::processFrame(const float* windowSamples, int sampleCount) noexcept
 {
     TargetFeatures features;
 

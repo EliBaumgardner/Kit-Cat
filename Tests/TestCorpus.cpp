@@ -1,5 +1,6 @@
 #include "TestCorpus.h"
 
+#include <array>
 #include <cmath>
 
 CorpusAnalysis::Result makeTestCorpus(int sliceCount, juce::int64 seed)
@@ -42,6 +43,22 @@ CorpusAnalysis::Result makeTestCorpus(int sliceCount, juce::int64 seed)
     }
 
     analysis.buildIndex(corpus);
+
+    return corpus;
+}
+
+CorpusAnalysis::Result makeSpreadTestCorpus()
+{
+    static constexpr std::array<std::array<float, 2>, 8> positions {{
+        { 0.5f, 0.5f }, { 0.9f, 0.5f }, { 0.1f, 0.5f }, { 0.5f, 0.9f },
+        { 0.5f, 0.1f }, { 0.75f, 0.55f }, { 0.2f, 0.85f }, { 0.85f, 0.15f }
+    }};
+
+    CorpusAnalysis::Result corpus = makeTestCorpus(static_cast<int>(positions.size()), 42);
+
+    for (size_t slice = 0; slice < positions.size(); ++slice) {
+        corpus.slices[slice].position = { positions[slice][0], positions[slice][1] };
+    }
 
     return corpus;
 }

@@ -14,7 +14,8 @@ fluid::RealMatrix MapLayout::train(const DataSet& descriptors, const std::functi
 {
     using AbDifference = Eigen::NumericalDiff<AbCurve>;
 
-    const fluid::index neighbours = std::min(static_cast<fluid::index>(neighbourCount), descriptors.size() - 1);
+    // A point is its own nearest neighbour, so at most size - 1 others can be linked to it.
+    const fluid::index neighbours = std::clamp(static_cast<fluid::index>(neighbourCount), static_cast<fluid::index>(1), std::max(static_cast<fluid::index>(1), descriptors.size() - 1));
     fluid::index       entry      = 0;
 
     std::random_device device;
@@ -42,14 +43,18 @@ fluid::RealMatrix MapLayout::train(const DataSet& descriptors, const std::functi
 
     double maximumWeight = 0.0;
 
+    jassert(descriptors.size() >= 2);
+
     if (shouldStop()) {
         return {};
     }
 
+    // Fit a and b of the curve 1 / (1 + a d^2b) to the target attraction for minimumDistance.
     abFit.minimize(ab);
 
     embedding = normalizeEmbedding(spectralEmbedding.train(graph, dimensionCount), random);
 
+    // Each edge of the graph becomes a (head, tail) pair, sampled in proportion to its weight.
     graph.makeCompressed();
 
     heads.resize(graph.nonZeros());
@@ -103,6 +108,7 @@ Eigen::SparseMatrix<double> MapLayout::buildGraph(const DataSet& descriptors, fl
 
     graph.reserve(pointCount * neighbours);
 
+    // Link each point to its nearest neighbours, leaving out the first hit, which is the point itself.
     for (fluid::index point = 0; point < pointCount && ! shouldStop(); ++point) {
         auto [nearestDistances, nearestIds] = tree.kNearest(data.row(point), neighbours + 1);
 
@@ -120,6 +126,7 @@ Eigen::SparseMatrix<double> MapLayout::buildGraph(const DataSet& descriptors, fl
         return graph;
     }
 
+    // Weight each link by exp(-(d - nearest) / sigma), so every point's nearest link weighs 1.
     sigma = findSigma(distances, neighbours);
 
     for (fluid::index outer = 0; outer < graph.outerSize(); ++outer) {
@@ -128,12 +135,15 @@ Eigen::SparseMatrix<double> MapLayout::buildGraph(const DataSet& descriptors, fl
         }
     }
 
+    // Symmetrise as a fuzzy union: w + w' - w * w'.
     transposed = graph.transpose();
     graph      = (graph + transposed) - graph.cwiseProduct(transposed);
 
     return graph;
 }
 
+// For each point, a binary search for the bandwidth at which its neighbours' summed membership,
+// measured from its nearest neighbour, equals log2(neighbours), as UMAP's smooth_knn_dist does.
 Eigen::ArrayXd MapLayout::findSigma(const Eigen::ArrayXXd& distances, fluid::index neighbours) const
 {
     const double target = std::log2(neighbours);
@@ -181,6 +191,8 @@ Eigen::ArrayXd MapLayout::findSigma(const Eigen::ArrayXXd& distances, fluid::ind
     return sigma;
 }
 
+// Scale the spectral layout so its largest coordinate is 10, add a little noise to separate equal
+// points, and stretch each axis to 0 to 10, as FluCoMa does before the first epoch.
 Eigen::ArrayXXd MapLayout::normalizeEmbedding(const Eigen::ArrayXXd& embedding, std::mt19937_64& random) const
 {
     const double expansion = 10.0 / embedding.abs().maxCoeff();
@@ -201,6 +213,9 @@ Eigen::ArrayXXd MapLayout::normalizeEmbedding(const Eigen::ArrayXXd& embedding, 
     return 10.0 * result;
 }
 
+// Stochastic gradient descent over the edges: each due edge pulls its two points together, then
+// pushes the head away from a few random points. Gradients are clipped to gradientBound, and the
+// step size falls linearly from learningRate to 0 over the epochs.
 void MapLayout::optimizeLayout(Eigen::ArrayXXd& embedding, const Eigen::ArrayXi& heads, const Eigen::ArrayXi& tails, const Eigen::ArrayXd& epochsPerSample, const Eigen::VectorXd& ab,
                                std::mt19937_64& random, const std::function<bool()>& shouldStop) const
 {
@@ -281,6 +296,23 @@ void MapLayout::optimizeLayout(Eigen::ArrayXXd& embedding, const Eigen::ArrayXi&
 
         alpha = learningRate * (1.0 - (static_cast<double>(epoch) / static_cast<double>(iterationCount)));
     }
+}
+
+juce::String MapLayout::settingsError() const
+{
+    if (neighbourCount < minimumNeighbourCount || neighbourCount > maximumNeighbourCount) {
+        return "The neighbour count must be between " + juce::String(minimumNeighbourCount) + " and " + juce::String(maximumNeighbourCount);
+    }
+
+    if (iterationCount < 1 || iterationCount > maximumIterationCount || ! (learningRate > 0.0 && learningRate <= 1.0)) {
+        return "The map's iteration count or learning rate is out of range";
+    }
+
+    if (! (minimumDistance >= 0.0 && minimumDistance <= maximumMinimumDistance)) {
+        return "The minimum distance must be between 0 and " + juce::String(maximumMinimumDistance);
+    }
+
+    return {};
 }
 
 MapLayout::AbCurve::AbCurve(double minimumDistance)

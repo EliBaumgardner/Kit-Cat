@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Plugin/PluginProcessor.h"
+#include "Processor/PluginProcessor.h"
 #include "TestCorpus.h"
 
 #include <ArsNovaUI/PianoKeyboard.h>
@@ -9,8 +9,8 @@ static int mappedNoteCount(const NoteMappings& noteMappings)
 {
     int count = 0;
 
-    for (const std::atomic<int>& slice : noteMappings.slices) {
-        if (slice.load() != NoteMappings::unmapped) {
+    for (int note = 0; note < NoteMappings::noteCount; ++note) {
+        if (noteMappings.sliceFor(note) != NoteMappings::unmapped) {
             count += 1;
         }
     }
@@ -114,9 +114,9 @@ TEST_CASE("NoteMappings reads back the slices of the notes it mapped and leaves 
     processor.noteMappings.map(60, 4);
     processor.noteMappings.map(64, 9);
 
-    CHECK(processor.noteMappings.slices[60].load() == 4);
-    CHECK(processor.noteMappings.slices[64].load() == 9);
-    CHECK(processor.noteMappings.slices[62].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(60) == 4);
+    CHECK(processor.noteMappings.sliceFor(64) == 9);
+    CHECK(processor.noteMappings.sliceFor(62) == NoteMappings::unmapped);
 }
 
 TEST_CASE("NoteMappings writes the mapped notes in ascending order to the MidiMappings property", "[midi]")
@@ -157,8 +157,8 @@ TEST_CASE("NoteMappings unmaps one note and leaves the others", "[midi]")
     processor.noteMappings.map(64, 9);
     processor.noteMappings.unmapNote(60);
 
-    CHECK(processor.noteMappings.slices[60].load() == NoteMappings::unmapped);
-    CHECK(processor.noteMappings.slices[64].load() == 9);
+    CHECK(processor.noteMappings.sliceFor(60) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(64) == 9);
 }
 
 TEST_CASE("NoteMappings unmaps every note that plays a slice and leaves the others", "[midi]")
@@ -170,9 +170,9 @@ TEST_CASE("NoteMappings unmaps every note that plays a slice and leaves the othe
     processor.noteMappings.map(67, 2);
     processor.noteMappings.unmapSlice(9);
 
-    CHECK(processor.noteMappings.slices[60].load() == NoteMappings::unmapped);
-    CHECK(processor.noteMappings.slices[64].load() == NoteMappings::unmapped);
-    CHECK(processor.noteMappings.slices[67].load() == 2);
+    CHECK(processor.noteMappings.sliceFor(60) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(64) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(67) == 2);
 }
 
 TEST_CASE("NoteMappings clears every note", "[midi]")
@@ -195,7 +195,7 @@ TEST_CASE("NoteMappings takes a mapping back when the edit is undone", "[midi]")
     processor.noteMappings.map(60, 4);
     processor.undoManager.undo();
 
-    CHECK(processor.noteMappings.slices[60].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(60) == NoteMappings::unmapped);
 }
 
 TEST_CASE("NoteMappings returns a mapping when the undone edit is redone", "[midi]")
@@ -208,7 +208,7 @@ TEST_CASE("NoteMappings returns a mapping when the undone edit is redone", "[mid
     processor.undoManager.undo();
     processor.undoManager.redo();
 
-    CHECK(processor.noteMappings.slices[60].load() == 4);
+    CHECK(processor.noteMappings.sliceFor(60) == 4);
 }
 
 TEST_CASE("NoteMappings survive saving the state of one processor and restoring it on another", "[midi]")
@@ -227,9 +227,9 @@ TEST_CASE("NoteMappings survive saving the state of one processor and restoring 
 
     restoredProcessor.setStateInformation(state.getData(), stateSize);
 
-    CHECK(restoredProcessor.noteMappings.slices[60].load() == 4);
-    CHECK(restoredProcessor.noteMappings.slices[64].load() == 9);
-    CHECK(restoredProcessor.noteMappings.slices[62].load() == NoteMappings::unmapped);
+    CHECK(restoredProcessor.noteMappings.sliceFor(60) == 4);
+    CHECK(restoredProcessor.noteMappings.sliceFor(64) == 9);
+    CHECK(restoredProcessor.noteMappings.sliceFor(62) == NoteMappings::unmapped);
 }
 
 TEST_CASE("Restoring a state saved without colour presets keeps the processor's presets", "[state]")
@@ -261,7 +261,7 @@ TEST_CASE("NoteMappings ignores a pair whose note is above 127 and maps the vali
 
     processor.settings.setProperty(StateIdentifiers::MidiMappings, "128:3,60:4", nullptr);
 
-    CHECK(processor.noteMappings.slices[60].load() == 4);
+    CHECK(processor.noteMappings.sliceFor(60) == 4);
     CHECK(processor.noteMappings.firstNoteFor(3) == NoteMappings::unmapped);
 }
 
@@ -271,8 +271,8 @@ TEST_CASE("NoteMappings ignores a pair whose slice is negative and maps the vali
 
     processor.settings.setProperty(StateIdentifiers::MidiMappings, "61:-2,60:4", nullptr);
 
-    CHECK(processor.noteMappings.slices[60].load() == 4);
-    CHECK(processor.noteMappings.slices[61].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(60) == 4);
+    CHECK(processor.noteMappings.sliceFor(61) == NoteMappings::unmapped);
 }
 
 TEST_CASE("NoteMappings ignores a pair without a colon and maps the valid pair beside it", "[midi]")
@@ -281,8 +281,8 @@ TEST_CASE("NoteMappings ignores a pair without a colon and maps the valid pair b
 
     processor.settings.setProperty(StateIdentifiers::MidiMappings, "62,60:4", nullptr);
 
-    CHECK(processor.noteMappings.slices[60].load() == 4);
-    CHECK(processor.noteMappings.slices[62].load() == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(60) == 4);
+    CHECK(processor.noteMappings.sliceFor(62) == NoteMappings::unmapped);
 }
 
 TEST_CASE("NoteMappings calls onChanged once for a change that alters the table", "[midi]")
@@ -324,13 +324,13 @@ TEST_CASE("A note-on for a mapped note produces sound, a flash for its slice and
 
     processor.processBlock(buffer, midiMessages);
 
-    processor.audioUIBridge.flashFifo.drain([&flashReceived](const AudioUIBridge::SliceFlash& flash) {
+    processor.audioUIBridge.flashes.drain([&flashReceived](const AudioUIBridge::SliceFlash& flash) {
         if (flash.sliceIndex == 2) {
             flashReceived = true;
         }
     });
 
-    processor.audioUIBridge.midiFifo.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
+    processor.audioUIBridge.midiNotes.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
         if (event.noteNumber == 60 && event.isNoteOn) {
             noteOnReceived = true;
         }
@@ -365,11 +365,11 @@ TEST_CASE("A note-on for an unmapped note produces silence and no flash and stil
 
     processor.processBlock(buffer, midiMessages);
 
-    processor.audioUIBridge.flashFifo.drain([&flashReceived](const AudioUIBridge::SliceFlash& flash) {
+    processor.audioUIBridge.flashes.drain([&flashReceived](const AudioUIBridge::SliceFlash& flash) {
         flashReceived = true;
     });
 
-    processor.audioUIBridge.midiFifo.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
+    processor.audioUIBridge.midiNotes.drain([&noteOnReceived](const AudioUIBridge::MidiNoteEvent& event) {
         if (event.noteNumber == 60 && event.isNoteOn) {
             noteOnReceived = true;
         }
@@ -378,4 +378,111 @@ TEST_CASE("A note-on for an unmapped note produces silence and no flash and stil
     CHECK(buffer.getMagnitude(0, blockSize) == 0.0f);
     CHECK_FALSE(flashReceived);
     CHECK(noteOnReceived);
+}
+
+TEST_CASE("NoteMappings ignores a pair whose slice is not a whole number or is too large", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    processor.settings.setProperty(StateIdentifiers::MidiMappings, "61:abc,62:4x,63:99999999999,64:2147483647,60:4", nullptr);
+
+    CHECK(processor.noteMappings.sliceFor(60) == 4);
+    CHECK(processor.noteMappings.sliceFor(61) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(62) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(63) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(64) == NoteMappings::unmapped);
+}
+
+TEST_CASE("NoteMappings gives unmapped for a note outside MIDI's range", "[midi]")
+{
+    KitCatAudioProcessor processor;
+
+    CHECK(processor.noteMappings.sliceFor(-1) == NoteMappings::unmapped);
+    CHECK(processor.noteMappings.sliceFor(128) == NoteMappings::unmapped);
+}
+
+TEST_CASE("A note mapped to a slice the corpus does not have plays nothing and flashes nothing", "[midi][playback]")
+{
+    constexpr int blockSize = 512;
+
+    KitCatAudioProcessor processor;
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midiMessages;
+
+    bool flashReceived = false;
+
+    processor.prepareToPlay(44100.0, blockSize);
+    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
+    processor.noteMappings.map(60, 50);
+
+    buffer.clear();
+
+    midiMessages.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0);
+
+    processor.processBlock(buffer, midiMessages);
+
+    processor.audioUIBridge.flashes.drain([&flashReceived](const AudioUIBridge::SliceFlash&) { flashReceived = true; });
+
+    CHECK(buffer.getMagnitude(0, blockSize) == 0.0f);
+    CHECK_FALSE(flashReceived);
+}
+
+TEST_CASE("A note-on with velocity 0 is a note-off, and short or system messages are ignored", "[midi]")
+{
+    constexpr int blockSize = 512;
+
+    KitCatAudioProcessor processor;
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midiMessages;
+
+    const juce::uint8 sysex[] = { 0xf0, 0x7e, 0x00, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0xf7 };
+
+    int noteOns  = 0;
+    int noteOffs = 0;
+
+    processor.prepareToPlay(44100.0, blockSize);
+    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
+    processor.noteMappings.map(60, 2);
+
+    buffer.clear();
+
+    midiMessages.addEvent(juce::MidiMessage(0x90, 60, 0), 0);
+    midiMessages.addEvent(juce::MidiMessage::programChange(1, 5), 1);
+    midiMessages.addEvent(sysex, static_cast<int>(sizeof(sysex)), 2);
+
+    processor.processBlock(buffer, midiMessages);
+
+    processor.audioUIBridge.midiNotes.drain([&](const AudioUIBridge::MidiNoteEvent& event) {
+        (event.isNoteOn ? noteOns : noteOffs) += 1;
+    });
+
+    CHECK(noteOns == 0);
+    CHECK(noteOffs == 1);
+    CHECK(buffer.getMagnitude(0, blockSize) == 0.0f);
+}
+
+TEST_CASE("A note-on late in the block starts its slice at its own sample", "[midi][playback]")
+{
+    constexpr int blockSize = 512;
+    constexpr int noteTime  = 400;
+
+    KitCatAudioProcessor processor;
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer         midiMessages;
+
+    processor.prepareToPlay(44100.0, blockSize);
+    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
+    processor.noteMappings.map(60, 2);
+
+    buffer.clear();
+
+    midiMessages.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), noteTime);
+
+    processor.processBlock(buffer, midiMessages);
+
+    CHECK(buffer.getMagnitude(0, 0, noteTime) == 0.0f);
+    CHECK(buffer.getMagnitude(0, noteTime, blockSize - noteTime) > 0.0f);
 }

@@ -8,40 +8,74 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <numeric>
+
+namespace
+{
+bool isFinite(const juce::var& value)
+{
+    return (value.isInt() || value.isInt64() || value.isDouble()) && std::isfinite(static_cast<double>(value));
+}
+
+juce::int64 readSample(const juce::var& value)
+{
+    if (! isFinite(value)) {
+        return -1;
+    }
+
+    return static_cast<juce::int64>(value);
+}
+}
 
 CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) const
 {
     Result result;
 
-    result.source     = fileOrFolder;
-    result.sampleRate = slicing.sampleRate;
+    result.source = fileOrFolder;
+    result.error  = settingsError();
+
+    if (result.error.isNotEmpty()) {
+        return result;
+    }
 
     if (! fileOrFolder.exists()) {
         result.error = fileOrFolder.getFileName() + " is no longer at " + fileOrFolder.getParentDirectory().getFullPathName() + ". Load it from where it is now.";
         return result;
     }
 
-    result.files = findAudioFiles(fileOrFolder);
+    const juce::Array<juce::File> found = findAudioFiles(fileOrFolder);
 
-    if (result.files.isEmpty()) {
-        result.error = "No audio files in " + fileOrFolder.getFullPathName();
+    if (shouldStop()) {
+        result.error = SliceAnalysis::stoppedError;
         return result;
     }
 
-    for (int fileIndex = 0; fileIndex < result.files.size(); ++fileIndex) {
-        SliceAnalysis::Result fileResult = slicing.analyse(result.files[fileIndex], shouldStop);
+    for (const juce::File& file : found) {
+        SliceAnalysis::Result fileResult = slicing.analyse(file, shouldStop);
 
-        if (fileResult.error.isNotEmpty()) {
-            result.error = fileResult.error;
+        if (shouldStop()) {
+            result.error = SliceAnalysis::stoppedError;
             return result;
         }
 
+        // One unreadable file is left out and named rather than failing the whole folder.
+        if (fileResult.error.isNotEmpty()) {
+            result.skippedFiles.add(file);
+            continue;
+        }
+
+        const int fileIndex = result.files.size();
+
+        result.files.add(file);
         result.fileSamples.push_back(std::move(fileResult.samples));
 
         for (SliceAnalysis::Slice& sound : fileResult.slices) {
             result.slices.push_back({ fileIndex, std::move(sound), {} });
         }
+    }
+
+    if (result.files.isEmpty()) {
+        result.error = (found.isEmpty() ? "No audio files in " : "No readable audio files in ") + fileOrFolder.getFullPathName();
+        return result;
     }
 
     if (static_cast<int>(result.slices.size()) < minimumSliceCount) {
@@ -57,64 +91,54 @@ CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) c
 
     buildIndex(result);
 
+    result.error = validate(result);
+
     return result;
 }
 
 CorpusAnalysis::Result CorpusAnalysis::load(const juce::File& analysisFile) const
 {
-    const juce::var json = juce::JSON::parse(analysisFile);
-
-    const juce::Array<juce::var>* files  = json[filesKey].getArray();
-    const juce::Array<juce::var>* slices = json[slicesKey].getArray();
-
-    SliceAnalysis reading = slicing;
+    juce::var json;
 
     Result result;
 
-    if (files == nullptr || slices == nullptr || static_cast<int>(json[versionKey]) != analysisFileVersion) {
+    if (analysisFile.getSize() > maximumAnalysisFileSize || juce::JSON::parse(analysisFile.loadFileAsString(), json).failed()) {
         result.error = analysisFile.getFileName() + " is not a Kit-Cat analysis";
         return result;
     }
 
-    reading.sampleRate = json[sampleRateKey];
-    result.sampleRate  = reading.sampleRate;
-    result.source      = juce::File::createFileWithoutCheckingPath(json[sourceKey].toString());
+    return fromJson(json, analysisFile.getParentDirectory());
+}
+
+CorpusAnalysis::Result CorpusAnalysis::fromJson(const juce::var& json, const juce::File& baseFolder) const
+{
+    const juce::Array<juce::var>* files  = json[filesKey].getArray();
+    const juce::Array<juce::var>* slices = json[slicesKey].getArray();
+
+    Result result;
+
+    if (files == nullptr || slices == nullptr || ! isFinite(json[versionKey]) || static_cast<int>(json[versionKey]) != analysisFileVersion) {
+        result.error = "This is not a Kit-Cat analysis";
+        return result;
+    }
+
+    // The corpus rate is fixed; a file naming another is refused before it can size any buffer.
+    if (! isFinite(json[sampleRateKey]) || static_cast<double>(json[sampleRateKey]) != SliceAnalysis::sampleRate) {
+        result.error = "The analysis was made at a sample rate Kit-Cat does not use";
+        return result;
+    }
+
+    result.source = juce::File::createFileWithoutCheckingPath(json[sourceKey].toString());
 
     if (! result.source.exists() && json.hasProperty(relativeSourceKey)) {
-        result.source = analysisFile.getParentDirectory().getChildFile(json[relativeSourceKey].toString());
+        result.source = baseFolder.getChildFile(json[relativeSourceKey].toString());
     }
 
-    for (const juce::var& file : *files) {
-        juce::File audioFile = juce::File::createFileWithoutCheckingPath(file[pathKey].toString());
+    readFiles(*files, baseFolder, result);
 
-        SliceAnalysis::Result fileResult;
-
-        if (shouldStop()) {
-            result.error = SliceAnalysis::stoppedError;
-            return result;
-        }
-
-        if (! audioFile.existsAsFile() && file.hasProperty(relativePathKey)) {
-            audioFile = analysisFile.getParentDirectory().getChildFile(file[relativePathKey].toString());
-        }
-
-        reading.readMonoSamples(audioFile, fileResult);
-
-        if (fileResult.error.isNotEmpty()) {
-            result.error = fileResult.error;
-            return result;
-        }
-
-        if (fileResult.lengthInSamples != static_cast<juce::int64>(file[lengthKey])) {
-            result.error = audioFile.getFileName() + " has changed since the analysis was saved";
-            return result;
-        }
-
-        result.files.add(audioFile);
-        result.fileSamples.push_back(std::move(fileResult.samples));
+    if (result.error.isEmpty()) {
+        readSlices(*slices, result);
     }
-
-    readSlices(*slices, analysisFile.getFileName(), result);
 
     if (result.error.isNotEmpty()) {
         return result;
@@ -122,81 +146,17 @@ CorpusAnalysis::Result CorpusAnalysis::load(const juce::File& analysisFile) cons
 
     buildIndex(result);
 
+    result.error = validate(result);
+
     return result;
 }
 
 void CorpusAnalysis::buildIndex(Result& result) const
 {
-    const size_t sliceCount = result.slices.size();
-
-    size_t coefficientCount = 0;
-
-    std::vector<size_t> order(sliceCount);
-
-    if (sliceCount > 0) {
-        coefficientCount = result.slices.front().sound.meanMfcc.size();
-    }
-
-    if (coefficientCount <= 1) {
-        return;
-    }
-
-    result.mfccMean.assign(coefficientCount, 0.0);
-    result.mfccStdDev.assign(coefficientCount, 0.0);
-    result.pitchNotes.assign(sliceCount, 0.0);
-    result.standardizedMfccs.assign(sliceCount * coefficientCount, 0.0);
-
-    result.kdTree.clear();
-    result.kdTree.reserve(sliceCount);
-
-    for (size_t slice = 0; slice < sliceCount; ++slice) {
-        const SliceAnalysis::Slice& sound = result.slices[slice].sound;
-
-        if (sound.pitch > slicing.minimumFrequency) {
-            const double frequencyRatio = sound.pitch / SliceAnalysis::referenceFrequency;
-
-            result.pitchNotes[slice] = SliceAnalysis::referenceNote + SliceAnalysis::semitonesPerOctave * std::log2(frequencyRatio);
-        }
-
-        for (size_t coefficient = 0; coefficient < coefficientCount; ++coefficient) {
-            result.mfccMean[coefficient] += sound.meanMfcc[coefficient];
-        }
-    }
-
-    for (double& mean : result.mfccMean) {
-        mean /= static_cast<double>(sliceCount);
-    }
-
-    for (const Slice& slice : result.slices) {
-        for (size_t coefficient = 0; coefficient < coefficientCount; ++coefficient) {
-            const double deviation = slice.sound.meanMfcc[coefficient] - result.mfccMean[coefficient];
-
-            result.mfccStdDev[coefficient] += deviation * deviation;
-        }
-    }
-
-    for (double& deviation : result.mfccStdDev) {
-        deviation = std::sqrt(deviation / static_cast<double>(sliceCount));
-
-        if (deviation < minimumDeviation) {
-            deviation = 1.0;
-        }
-    }
-
-    for (size_t slice = 0; slice < sliceCount; ++slice) {
-        for (size_t coefficient = 0; coefficient < coefficientCount; ++coefficient) {
-            const double value = result.slices[slice].sound.meanMfcc[coefficient];
-
-            result.standardizedMfccs[slice * coefficientCount + coefficient] = (value - result.mfccMean[coefficient]) / result.mfccStdDev[coefficient];
-        }
-    }
-
-    std::iota(order.begin(), order.end(), size_t { 0 });
-
-    buildSubTree(result, order, 0, sliceCount, 0);
+    result.index.build(result.slices.size(), [&result](size_t slice) -> const SliceAnalysis::Slice& { return result.slices[slice].sound; }, slicing.minimumFrequency);
 }
 
-juce::Array<juce::File> CorpusAnalysis::findAudioFiles(const juce::File& fileOrFolder)
+juce::Array<juce::File> CorpusAnalysis::findAudioFiles(const juce::File& fileOrFolder) const
 {
     juce::Array<juce::File> files;
 
@@ -205,40 +165,97 @@ juce::Array<juce::File> CorpusAnalysis::findAudioFiles(const juce::File& fileOrF
         return files;
     }
 
-    files = fileOrFolder.findChildFiles(juce::File::findFiles, true, audioFilePattern);
+    // Hidden files (macOS "._" resource forks among them) are left out; a link loop is entered once.
+    for (const juce::DirectoryEntry& entry : juce::RangedDirectoryIterator(fileOrFolder, true, audioFilePattern, juce::File::findFiles, juce::File::FollowSymlinks::noCycles)) {
+        const juce::File file = entry.getFile();
+
+        if (shouldStop()) {
+            return {};
+        }
+
+        if (entry.isHidden() || file.getFileName().startsWith("._")) {
+            continue;
+        }
+
+        files.addIfNotAlreadyThere(file.getLinkedTarget());
+    }
 
     files.sort();
 
     return files;
 }
 
-juce::String CorpusAnalysis::describe(const Result& result)
+juce::String CorpusAnalysis::settingsError() const
 {
-    if (result.error.isNotEmpty()) {
-        return result.error;
+    const juce::String slicingError = slicing.settingsError();
+
+    if (slicingError.isNotEmpty()) {
+        return slicingError;
     }
 
-    return juce::String(static_cast<int>(result.slices.size())) + " slices from " + juce::String(result.files.size()) + " files at " + juce::String(result.sampleRate) + " Hz";
+    return layout.settingsError();
 }
 
-juce::String CorpusAnalysis::summarise(const Result& result)
+juce::String CorpusAnalysis::validate(const Result& result)
 {
-    juce::String text = describe(result) + "\n";
+    const juce::String error = sliceError(result);
 
-    if (result.error.isNotEmpty()) {
-        return text;
+    if (error.isNotEmpty()) {
+        return error;
+    }
+
+    if (result.index.empty() || result.index.coefficientCount() != result.slices.front().sound.meanMfcc.size()) {
+        return damagedError;
+    }
+
+    return {};
+}
+
+juce::String CorpusAnalysis::sliceError(const Result& result)
+{
+    const size_t fileCount = static_cast<size_t>(result.files.size());
+
+    if (result.sampleRate != SliceAnalysis::sampleRate || result.fileSamples.size() != fileCount) {
+        return damagedError;
+    }
+
+    if (result.slices.size() < static_cast<size_t>(minimumSliceCount)) {
+        return "Only " + juce::String(static_cast<int>(result.slices.size())) + " slices; the map needs at least " + juce::String(minimumSliceCount);
+    }
+
+    const size_t coefficients = result.slices.front().sound.meanMfcc.size();
+
+    if (coefficients < static_cast<size_t>(SliceAnalysis::minimumCoefficientCount) || coefficients > static_cast<size_t>(SliceAnalysis::maximumCoefficientCount)) {
+        return "The analysis must have between " + juce::String(SliceAnalysis::minimumCoefficientCount) + " and " + juce::String(SliceAnalysis::maximumCoefficientCount)
+             + " MFCCs";
     }
 
     for (const Slice& slice : result.slices) {
-        const double startSeconds = static_cast<double>(slice.sound.startSample) / result.sampleRate;
+        const auto finite = [](double value) { return std::isfinite(value); };
 
-        text << "  " << result.files[slice.fileIndex].getFileName() << " " << juce::String(startSeconds, 3) << " s  map " << juce::String(slice.position.x, 3) << " " << juce::String(slice.position.y, 3) << "\n";
+        if (slice.fileIndex < 0 || static_cast<size_t>(slice.fileIndex) >= fileCount || slice.sound.meanMfcc.size() != coefficients) {
+            return damagedError;
+        }
+
+        const juce::int64 fileLength = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
+
+        if (slice.sound.startSample < 0 || slice.sound.startSample >= slice.sound.endSample || slice.sound.endSample > fileLength) {
+            return damagedError;
+        }
+
+        if (! std::all_of(slice.sound.meanMfcc.begin(), slice.sound.meanMfcc.end(), finite) || ! finite(slice.sound.pitch) || ! finite(slice.sound.pitchConfidence)) {
+            return damagedError;
+        }
+
+        if (! (slice.position.x >= 0.0f && slice.position.x <= 1.0f && slice.position.y >= 0.0f && slice.position.y <= 1.0f)) {
+            return damagedError;
+        }
     }
 
-    return text;
+    return {};
 }
 
-juce::String CorpusAnalysis::save(const Result& result, const juce::File& analysisFile)
+juce::var CorpusAnalysis::toJson(const Result& result, const juce::File& baseFolder)
 {
     juce::DynamicObject::Ptr json = new juce::DynamicObject();
 
@@ -251,7 +268,7 @@ juce::String CorpusAnalysis::save(const Result& result, const juce::File& analys
         const juce::int64 length = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(fileIndex)].size());
 
         file->setProperty(pathKey, result.files[fileIndex].getFullPathName());
-        file->setProperty(relativePathKey, result.files[fileIndex].getRelativePathFrom(analysisFile.getParentDirectory()));
+        file->setProperty(relativePathKey, result.files[fileIndex].getRelativePathFrom(baseFolder));
         file->setProperty(lengthKey, length);
 
         files.add(file.get());
@@ -281,11 +298,18 @@ juce::String CorpusAnalysis::save(const Result& result, const juce::File& analys
     json->setProperty(versionKey, analysisFileVersion);
     json->setProperty(sampleRateKey, result.sampleRate);
     json->setProperty(sourceKey, result.source.getFullPathName());
-    json->setProperty(relativeSourceKey, result.source.getRelativePathFrom(analysisFile.getParentDirectory()));
+    json->setProperty(relativeSourceKey, result.source.getRelativePathFrom(baseFolder));
     json->setProperty(filesKey, files);
     json->setProperty(slicesKey, slices);
 
-    if (! analysisFile.replaceWithText(juce::JSON::toString(juce::var(json.get()), false, std::numeric_limits<double>::max_digits10))) {
+    return json.get();
+}
+
+juce::String CorpusAnalysis::save(const Result& result, const juce::File& analysisFile)
+{
+    const juce::var json = toJson(result, analysisFile.getParentDirectory());
+
+    if (! analysisFile.replaceWithText(juce::JSON::toString(json, false, std::numeric_limits<double>::max_digits10))) {
         return "Could not write " + analysisFile.getFullPathName();
     }
 
@@ -337,77 +361,76 @@ void CorpusAnalysis::layOutMap(Result& result) const
     }
 }
 
-void CorpusAnalysis::readSlices(const juce::Array<juce::var>& slices, const juce::String& analysisFileName, Result& result) const
+void CorpusAnalysis::readFiles(const juce::Array<juce::var>& files, const juce::File& baseFolder, Result& result) const
 {
-    const juce::String damaged = analysisFileName + " is damaged";
+    for (const juce::var& file : files) {
+        juce::File audioFile = juce::File::createFileWithoutCheckingPath(file[pathKey].toString());
+
+        const juce::int64 expectedLength = readSample(file[lengthKey]);
+
+        SliceAnalysis::Result fileResult;
+
+        if (shouldStop()) {
+            result.error = SliceAnalysis::stoppedError;
+            return;
+        }
+
+        if (! audioFile.existsAsFile() && file.hasProperty(relativePathKey)) {
+            audioFile = baseFolder.getChildFile(file[relativePathKey].toString());
+        }
+
+        if (expectedLength <= 0) {
+            result.error = damagedError;
+            return;
+        }
+
+        // The saved length is checked against the file's own before any samples are allocated.
+        slicing.readMonoSamples(audioFile, fileResult, shouldStop, expectedLength);
+
+        if (fileResult.error.isNotEmpty()) {
+            result.error = fileResult.error;
+            return;
+        }
+
+        result.files.add(audioFile);
+        result.fileSamples.push_back(std::move(fileResult.samples));
+    }
+}
+
+void CorpusAnalysis::readSlices(const juce::Array<juce::var>& slices, Result& result) const
+{
+    const auto readNumber = [](const juce::var& value) { return isFinite(value) ? static_cast<double>(value) : std::numeric_limits<double>::quiet_NaN(); };
 
     for (const juce::var& slice : slices) {
         const juce::Array<juce::var>* mfcc = slice[mfccKey].getArray();
 
         Slice entry;
 
-        entry.fileIndex         = slice[fileKey];
-        entry.sound.startSample = slice[startKey];
-        entry.sound.endSample   = slice[endKey];
-        entry.position          = { static_cast<float>(slice[xKey]), static_cast<float>(slice[yKey]) };
+        if (mfcc == nullptr || ! isFinite(slice[fileKey])) {
+            result.error = damagedError;
+            return;
+        }
+
+        entry.fileIndex         = static_cast<int>(slice[fileKey]);
+        entry.sound.startSample = readSample(slice[startKey]);
+        entry.sound.endSample   = readSample(slice[endKey]);
+        entry.position          = { static_cast<float>(readNumber(slice[xKey])), static_cast<float>(readNumber(slice[yKey])) };
 
         if (slice.hasProperty(pitchKey)) {
-            entry.sound.pitch = slice[pitchKey];
+            entry.sound.pitch = readNumber(slice[pitchKey]);
         }
 
         if (slice.hasProperty(pitchConfidenceKey)) {
-            entry.sound.pitchConfidence = slice[pitchConfidenceKey];
-        }
-
-        if (entry.fileIndex < 0 || entry.fileIndex >= result.files.size() || mfcc == nullptr || entry.sound.startSample < 0 || entry.sound.startSample >= entry.sound.endSample
-            || entry.sound.endSample > static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(entry.fileIndex)].size())) {
-            result.error = damaged;
-            return;
+            entry.sound.pitchConfidence = readNumber(slice[pitchConfidenceKey]);
         }
 
         for (const juce::var& coefficient : *mfcc) {
-            entry.sound.meanMfcc.push_back(coefficient);
-        }
-
-        if (! result.slices.empty() && entry.sound.meanMfcc.size() != result.slices.front().sound.meanMfcc.size()) {
-            result.error = damaged;
-            return;
+            entry.sound.meanMfcc.push_back(readNumber(coefficient));
         }
 
         result.slices.push_back(std::move(entry));
     }
-}
 
-int CorpusAnalysis::buildSubTree(Result& result, std::vector<size_t>& order, size_t start, size_t end, size_t depth) const
-{
-    const size_t coefficientCount = result.mfccMean.size();
-    const size_t splitDim         = 1 + depth % (coefficientCount - 1);
-    const size_t middle           = start + (end - start) / 2;
-    const size_t nodeIndex        = result.kdTree.size();
-
-    const std::vector<size_t>::iterator firstElement  = order.begin() + start;
-    const std::vector<size_t>::iterator middleElement = order.begin() + middle;
-    const std::vector<size_t>::iterator lastElement   = order.begin() + end;
-
-    if (start >= end) {
-        return -1;
-    }
-
-    std::nth_element(firstElement, middleElement, lastElement,[&](size_t a, size_t b) {
-        return result.standardizedMfccs[a * coefficientCount + splitDim] < result.standardizedMfccs[b * coefficientCount + splitDim];
-    });
-
-    const size_t sliceIndex = order[middle];
-
-    const double splitValue = result.standardizedMfccs[sliceIndex * coefficientCount + splitDim];
-
-    result.kdTree.push_back({ static_cast<int>(sliceIndex), -1, -1, static_cast<int>(splitDim), splitValue });
-
-    const int left  = buildSubTree(result, order, start, middle, depth + 1);
-    const int right = buildSubTree(result, order, middle + 1, end, depth + 1);
-
-    result.kdTree[nodeIndex].leftChild  = left;
-    result.kdTree[nodeIndex].rightChild = right;
-
-    return static_cast<int>(nodeIndex);
+    // Every field read here is checked before buildIndex reads it.
+    result.error = sliceError(result);
 }

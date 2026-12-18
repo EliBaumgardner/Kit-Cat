@@ -1,7 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
-#include "Plugin/PluginProcessor.h"
+#include "Processor/PluginProcessor.h"
 #include "TestCorpus.h"
+#include "TestProcessor.h"
 
 #include <cmath>
 
@@ -102,14 +104,14 @@ TEST_CASE("a drum loop analysed as a corpus answers the same drums with grains",
 
     CorpusAnalysis::Result corpus = analysis.analyse(audioFile);
 
-    INFO(CorpusAnalysis::describe(corpus));
+    INFO(corpus.error);
     REQUIRE(corpus.error.isEmpty());
     REQUIRE(corpus.slices.size() >= static_cast<size_t>(CorpusAnalysis::minimumSliceCount));
-    REQUIRE(! corpus.kdTree.empty());
+    REQUIRE(! corpus.index.empty());
 
     processor.prepareToPlay(sampleRate, blockSize);
     processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(std::move(corpus)));
-    processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, true, nullptr);
+    setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
     for (size_t start = 0; start + blockSize <= drums.size(); start += blockSize) {
         buffer.copyFrom(0, 0, drums.data() + start, blockSize);
@@ -136,12 +138,14 @@ TEST_CASE("a drum loop analysed as a corpus answers the same drums with grains",
 
 TEST_CASE("a grain starts no earlier than the input that triggered it and within one hop of it", "[live]")
 {
-    constexpr double sampleRate = 44100.0;
+    const double sampleRate = GENERATE(44100.0, 48000.0, 96000.0);
+    const int    blockSize  = GENERATE(64, 512, 1000);
 
-    constexpr int blockSize    = 512;
-    constexpr int silentBlocks = 8;
-    constexpr int onsetOffset  = 300;
-    constexpr int onset        = silentBlocks * blockSize + onsetOffset;
+    const int silentBlocks = 8192 / blockSize + 1;
+    const int onset        = silentBlocks * blockSize + blockSize / 2;
+
+    // One hop of the 44.1 kHz analysis in host samples, plus the resampler's one-sample delay.
+    const double hopInHostSamples = TargetAnalyser::defaultHopSize * sampleRate / SliceAnalysis::sampleRate;
 
     KitCatAudioProcessor processor;
 
@@ -153,9 +157,9 @@ TEST_CASE("a grain starts no earlier than the input that triggered it and within
 
     processor.prepareToPlay(sampleRate, blockSize);
     processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
-    processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, true, nullptr);
+    setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
-    for (int block = 0; block < silentBlocks + 4 && firstSound < 0; ++block) {
+    for (int block = 0; block < silentBlocks + 8192 / blockSize + 2 && firstSound < 0; ++block) {
         for (int sample = 0; sample < blockSize; ++sample) {
             const int time = block * blockSize + sample;
 
@@ -178,12 +182,13 @@ TEST_CASE("a grain starts no earlier than the input that triggered it and within
         }
     }
 
+    INFO("host rate " << sampleRate << ", block size " << blockSize);
     REQUIRE(firstSound >= 0);
 
     const int latency = firstSound - onset;
 
     CHECK(latency >= 0);
-    CHECK(latency <= TargetAnalyser::defaultHopSize + 1);
+    CHECK(latency <= hopInHostSamples + 2.0 * sampleRate / SliceAnalysis::sampleRate + 1.0);
 }
 
 TEST_CASE("switching live matching off takes the live puck off the map", "[live]")
@@ -205,7 +210,7 @@ TEST_CASE("switching live matching off takes the live puck off the map", "[live]
 
     processor.prepareToPlay(sampleRate, blockSize);
     processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
-    processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, true, nullptr);
+    setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
     for (int block = 0; block <= toneBlocks; ++block) {
         for (int sample = 0; sample < blockSize; ++sample) {
@@ -217,17 +222,17 @@ TEST_CASE("switching live matching off takes the live puck off the map", "[live]
         }
 
         if (block == toneBlocks) {
-            processor.audioUIBridge.puckFifo.drain([&puckActive](const AudioUIBridge::LivePuck& puck) { puckActive = puck.active; });
+            processor.audioUIBridge.pucks.drain([&puckActive](const AudioUIBridge::LivePuck& puck) { puckActive = puck.active; });
 
             REQUIRE(puckActive);
 
-            processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, false, nullptr);
+            setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 0.0f);
         }
 
         processor.processBlock(buffer, midi);
     }
 
-    processor.audioUIBridge.puckFifo.drain([&puckActive](const AudioUIBridge::LivePuck& puck) { puckActive = puck.active; });
+    processor.audioUIBridge.pucks.drain([&puckActive](const AudioUIBridge::LivePuck& puck) { puckActive = puck.active; });
 
     CHECK(! puckActive);
 }

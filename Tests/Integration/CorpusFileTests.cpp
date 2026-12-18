@@ -1,16 +1,28 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
+
+#include "TestAudioFiles.h"
 #include "TestCorpus.h"
 
-struct TemporaryFolder
+namespace
 {
-    juce::File folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("KitCatCorpusFileTests", "", false);
+// Writes the test corpus's one file to folder and points the corpus at it.
+void writeCorpusAudio(CorpusAnalysis::Result& corpus, const juce::File& folder)
+{
+    const juce::File audioFile = folder.getChildFile("take.wav");
 
-    ~TemporaryFolder()
-    {
-        folder.deleteRecursively();
-    }
-};
+    REQUIRE(writeWav(audioFile, corpus.fileSamples[0], corpus.sampleRate));
+
+    corpus.source = folder;
+    corpus.files.set(0, audioFile);
+}
+
+juce::var& sliceField(juce::var& json, int slice, const char* field)
+{
+    return *json["slices"].getArray()->getReference(slice).getDynamicObject()->getProperties().getVarPointer(field);
+}
+}
 
 TEST_CASE("a saved analysis loads again after its corpus folder has been moved", "[corpus]")
 {
@@ -18,8 +30,6 @@ TEST_CASE("a saved analysis loads again after its corpus folder has been moved",
 
     const juce::File original  = temporary.folder.getChildFile("Recorded");
     const juce::File moved     = temporary.folder.getChildFile("Elsewhere").getChildFile("Recorded");
-    const juce::File audioFile = original.getChildFile("take.wav");
-
     CorpusAnalysis::Result corpus = makeTestCorpus(20, 13);
     CorpusAnalysis::Result loaded;
 
@@ -28,22 +38,7 @@ TEST_CASE("a saved analysis loads again after its corpus folder has been moved",
     REQUIRE(original.createDirectory());
     REQUIRE(moved.getParentDirectory().createDirectory());
 
-    juce::AudioBuffer<float> audio(1, static_cast<int>(corpus.fileSamples[0].size()));
-
-    juce::WavAudioFormat wav;
-
-    std::unique_ptr<juce::OutputStream>      stream = std::make_unique<juce::FileOutputStream>(audioFile);
-    std::unique_ptr<juce::AudioFormatWriter> writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(corpus.sampleRate).withNumChannels(1).withBitsPerSample(32));
-
-    audio.copyFrom(0, 0, corpus.fileSamples[0].data(), audio.getNumSamples());
-
-    REQUIRE(writer != nullptr);
-    REQUIRE(writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples()));
-
-    writer.reset();
-
-    corpus.source = original;
-    corpus.files.set(0, audioFile);
+    writeCorpusAudio(corpus, original);
 
     REQUIRE(CorpusAnalysis::save(corpus, original.getChildFile("analysis.json")).isEmpty());
     REQUIRE(original.moveFileTo(moved));
@@ -68,8 +63,6 @@ TEST_CASE("an audio file with no samples gives no slices", "[corpus]")
 
     SliceAnalysis::Result result;
 
-    REQUIRE(temporary.folder.createDirectory());
-
     std::unique_ptr<juce::OutputStream>      stream = std::make_unique<juce::FileOutputStream>(audioFile);
     std::unique_ptr<juce::AudioFormatWriter> writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(slicing.sampleRate).withNumChannels(1).withBitsPerSample(32));
 
@@ -81,4 +74,84 @@ TEST_CASE("an audio file with no samples gives no slices", "[corpus]")
 
     CHECK(result.error.isEmpty());
     CHECK(result.slices.empty());
+}
+
+TEST_CASE("a saved analysis that names another corpus rate, an infinite value or too few slices is refused", "[corpus]")
+{
+    TemporaryFolder temporary;
+
+    CorpusAnalysis::Result corpus = makeTestCorpus(20, 13);
+
+    const CorpusAnalysis analysis;
+
+    writeCorpusAudio(corpus, temporary.folder);
+
+    REQUIRE(analysis.fromJson(CorpusAnalysis::toJson(corpus, temporary.folder), temporary.folder).error.isEmpty());
+
+    juce::var otherRate = CorpusAnalysis::toJson(corpus, temporary.folder);
+    juce::var infinite  = CorpusAnalysis::toJson(corpus, temporary.folder);
+    juce::var outside   = CorpusAnalysis::toJson(corpus, temporary.folder);
+    juce::var tooFew    = CorpusAnalysis::toJson(corpus, temporary.folder);
+    juce::var badFile   = CorpusAnalysis::toJson(corpus, temporary.folder);
+
+    otherRate.getDynamicObject()->setProperty("sampleRate", 48000.0);
+    sliceField(infinite, 3, "x") = std::numeric_limits<double>::infinity();
+    sliceField(outside, 3, "end") = 1.0e12;
+    sliceField(badFile, 3, "file") = 4;
+    tooFew["slices"].getArray()->removeRange(CorpusAnalysis::minimumSliceCount - 1, 100);
+
+    CHECK(analysis.fromJson(otherRate, temporary.folder).error.isNotEmpty());
+    CHECK(analysis.fromJson(infinite, temporary.folder).error.isNotEmpty());
+    CHECK(analysis.fromJson(outside, temporary.folder).error.isNotEmpty());
+    CHECK(analysis.fromJson(tooFew, temporary.folder).error.isNotEmpty());
+    CHECK(analysis.fromJson(badFile, temporary.folder).error.isNotEmpty());
+    CHECK(analysis.fromJson(juce::var("not an analysis"), temporary.folder).error.isNotEmpty());
+}
+
+TEST_CASE("a damaged analysis file is refused with an error rather than a crash", "[corpus]")
+{
+    TemporaryFolder temporary;
+
+    const juce::File broken = temporary.folder.getChildFile("broken.json");
+
+    REQUIRE(broken.replaceWithText("{ \"version\": 1, \"slices\": [ { \"x\": 1e999 "));
+
+    CHECK(CorpusAnalysis().load(broken).error.isNotEmpty());
+    CHECK(CorpusAnalysis().load(temporary.folder.getChildFile("missing.json")).error.isNotEmpty());
+}
+
+TEST_CASE("the folder scan skips hidden and resource-fork files, and analysis skips a file it cannot read", "[corpus]")
+{
+    TemporaryFolder temporary;
+
+    const juce::File good = temporary.folder.getChildFile("good.wav");
+
+    REQUIRE(writeWav(good, makeSine(440.0, 44100.0, 4410), 44100.0));
+    REQUIRE(temporary.folder.getChildFile("._good.wav").replaceWithText("resource fork"));
+    REQUIRE(temporary.folder.getChildFile(".hidden.wav").replaceWithText("hidden"));
+    REQUIRE(temporary.folder.getChildFile("broken.wav").replaceWithText("not audio"));
+
+    const CorpusAnalysis analysis;
+
+    const juce::Array<juce::File> found = analysis.findAudioFiles(temporary.folder);
+
+    REQUIRE(found.size() == 2);
+    CHECK(found[0].getFileName() == "broken.wav");
+    CHECK(found[1].getFileName() == "good.wav");
+
+    const CorpusAnalysis::Result result = analysis.analyse(temporary.folder);
+
+    REQUIRE(result.skippedFiles.size() == 1);
+    CHECK(result.skippedFiles[0].getFileName() == "broken.wav");
+}
+
+TEST_CASE("an analysis with settings out of range is refused before any file is read", "[corpus]")
+{
+    TemporaryFolder temporary;
+
+    CorpusAnalysis analysis;
+
+    analysis.slicing.coefficientCount = 100;
+
+    CHECK(analysis.analyse(temporary.folder).error.isNotEmpty());
 }

@@ -1,11 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Plugin/PluginProcessor.h"
+#include "Processor/PluginProcessor.h"
 #include "TestCorpus.h"
+#include "TestProcessor.h"
 
 #include <cmath>
 
-TEST_CASE("processBlock stays realtime-safe while matching live input, browsing, retuning and republishing", "[realtime]")
+TEST_CASE("processBlock stays realtime-safe while matching live input, playing MIDI, browsing, retuning and republishing", "[realtime]")
 {
     constexpr double sampleRate = 48000.0;
 
@@ -24,7 +25,13 @@ TEST_CASE("processBlock stays realtime-safe while matching live input, browsing,
 
     processor.prepareToPlay(sampleRate, blockSize);
     processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(300, 5)));
-    processor.settings.setProperty(StateIdentifiers::LiveMatchingEnabled, true, nullptr);
+    setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
+
+    for (int note = 48; note < 72; ++note) {
+        processor.noteMappings.map(note, note % 40);
+    }
+
+    const juce::uint8 sysex[] = { 0xf0, 0x7e, 0x00, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0xf7 };
 
     for (int block = 0; block < blockCount; ++block) {
         const double frequency = 110.0 * std::pow(2.0, static_cast<double>(block % 48) / 12.0);
@@ -32,9 +39,23 @@ TEST_CASE("processBlock stays realtime-safe while matching live input, browsing,
         const bool silent = block % 40 >= 34;
 
         if (block % 100 == 50) {
-            processor.settings.setProperty(StateIdentifiers::PitchWeight, static_cast<double>(block % 300) / 300.0, nullptr);
-            processor.settings.setProperty(StateIdentifiers::CandidateCount, 1 + block % 7, nullptr);
-            processor.settings.setProperty(StateIdentifiers::RepetitionPenalty, static_cast<double>(block % 200) / 200.0, nullptr);
+            setParameter(processor, StateIdentifiers::PitchWeight, static_cast<float>(block % 300) / 300.0f);
+            setParameter(processor, StateIdentifiers::CandidateCount, static_cast<float>(1 + block % 7));
+            setParameter(processor, StateIdentifiers::RepetitionPenalty, static_cast<float>(block % 200) / 200.0f);
+            setParameter(processor, StateIdentifiers::FadeMilliseconds, static_cast<float>(1 + block % 50));
+            setParameter(processor, StateIdentifiers::LengthMilliseconds, static_cast<float>(block % 400));
+        }
+
+        if (block % 200 == 150) {
+            setParameter(processor, StateIdentifiers::LiveMatchingEnabled, block % 400 < 200 ? 0.0f : 1.0f);
+        }
+
+        midi.clear();
+
+        if (block % 3 == 0) {
+            midi.addEvent(juce::MidiMessage::noteOn(1, 48 + block % 24, 0.7f), block % blockSize);
+            midi.addEvent(juce::MidiMessage::noteOff(1, 48 + (block + 12) % 24), (block * 7) % blockSize);
+            midi.addEvent(sysex, static_cast<int>(sizeof(sysex)), 3);
         }
 
         if (block == blockCount / 2) {

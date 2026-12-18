@@ -4,11 +4,11 @@
 #include "Audio/CorpusPublisher.h"
 #include "Audio/SlicePlayer.h"
 #include "Map/CorpusMap.h"
-#include "Plugin/CorpusLoader.h"
-#include "Plugin/NoteMapper.h"
-#include "Plugin/NoteMappings.h"
-#include "UI/CorpusBar.h"
+#include "Processor/CorpusLoader.h"
+#include "Editor/MappingSession.h"
+#include "State/NoteMappings.h"
 #include "UI/ParameterPanel.h"
+#include "UI/CorpusBar.h"
 #include "UI/KeyboardBar.h"
 
 #include <ArsNovaUI/PopupWindow.h>
@@ -26,13 +26,16 @@
 
     It connects the components to the processor. The corpus bar's buttons open file choosers and
     call CorpusLoader, or open ArsNovaUI's SettingsMenu; a slice picked on the map is pushed to
-    SlicePlayer as Play. It owns a NoteMapper and connects it to the map's onSliceSelected, the
-    keyboard's key clicks, the keyboard bar's two buttons and NoteMappings::onChanged, which it
-    clears when it closes. As a change listener on CorpusLoader it shows the status text, hands
-    CorpusMap the published corpus, freezes the map while an analysis runs and has NoteMapper mark
-    the mapped keys. Its 60 Hz timer drains AudioUIBridge's flashes and pucks into CorpusMap and
-    fades the flashes, and sends each MIDI note event to the keyboard's pressed keys and each
-    note-on to NoteMapper::noteReceived.
+    SlicePlayer as Play. It owns a MappingSession, the rules of mapping notes to slices, and passes
+    it the map's onSliceSelected, the keyboard's key presses and right-clicks, the keyboard bar's
+    buttons and each MIDI note-on; apply shows what each call returns (the status text, the
+    selected key and slice, Unmap enabled or not) and plays or flashes the slice it names.
+    showMappings, which is NoteMappings::onChanged while the window is open, marks the mapped keys
+    in their slices' colours. As a change listener on CorpusLoader it shows the status text, hands
+    CorpusMap the published corpus, freezes the map while an analysis runs and tells the session
+    how many slices the new corpus has. Its 60 Hz timer drains AudioUIBridge's flashes and pucks
+    into CorpusMap and fades the flashes, and sends each MIDI note event to the keyboard's pressed
+    keys. Cmd+Z and Cmd+Shift+Z undo and redo.
 
     Interface zoom and theme colour are saved in interfaceSettings, a file on this computer rather
     than in the project, and ScaledView scales the whole workspace by the zoom.
@@ -57,6 +60,11 @@ private:
     void chooseAnalysisToLoad ();
     void openSettings         ();
     void applyZoom            ();
+    void apply                (const MappingSession::Result& result);
+    void showMappings         ();
+    void showCorpus           ();
+
+    bool keyPressed (const juce::KeyPress& key) override;
 
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
     void timerCallback          () override;
@@ -90,7 +98,7 @@ private:
 
     KeyboardBar keyboardBar;
 
-    NoteMapper noteMapper;
+    MappingSession mappingSession;
 
     int panelWidth = ParameterPanel::defaultWidth;
 
@@ -99,4 +107,5 @@ private:
     static constexpr int openingWidth      = 960;
     static constexpr int openingHeight     = 560;
     static constexpr int maximumWindowSide = 8192;
+    static constexpr int timerHz           = 60;
 };

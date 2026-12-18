@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Audio/AudioUIBridge.h"
+#include "Audio/CommandFifo.h"
 
 #include <thread>
 
@@ -10,7 +10,7 @@ struct SequencedCommand
     int check    = 0;
 };
 
-TEST_CASE("CommandFifo hands commands across threads in order, untorn, and flags what it drops", "[bridge]")
+TEST_CASE("CommandFifo hands commands across threads in order, untorn, and counts what it drops", "[bridge]")
 {
     constexpr int commandCount = 200000;
 
@@ -23,9 +23,13 @@ TEST_CASE("CommandFifo hands commands across threads in order, untorn, and flags
     int outOfOrder   = 0;
     int torn         = 0;
 
-    std::thread producer([&fifo, &producing] {
+    std::atomic<int> refused { 0 };
+
+    std::thread producer([&fifo, &producing, &refused] {
         for (int sequence = 0; sequence < commandCount; ++sequence) {
-            fifo.push({ sequence, sequence * 3 + 1 });
+            if (! fifo.push({ sequence, sequence * 3 + 1 })) {
+                refused += 1;
+            }
         }
 
         producing.store(false);
@@ -55,5 +59,26 @@ TEST_CASE("CommandFifo hands commands across threads in order, untorn, and flags
     CHECK(outOfOrder == 0);
     CHECK(torn == 0);
     CHECK(received > 0);
-    CHECK((received == commandCount) != fifo.overflowed.load());
+    CHECK(received + refused.load() == commandCount);
+    CHECK(fifo.takeDroppedCount() == refused.load());
+    CHECK(fifo.takeDroppedCount() == 0);
+}
+
+TEST_CASE("CommandFifo holds exactly its capacity", "[bridge]")
+{
+    CommandFifo<SequencedCommand, 4> fifo;
+
+    int received = 0;
+
+    for (int sequence = 0; sequence < 4; ++sequence) {
+        CHECK(fifo.push({ sequence, 0 }));
+    }
+
+    CHECK_FALSE(fifo.push({ 4, 0 }));
+    CHECK(fifo.takeDroppedCount() == 1);
+
+    fifo.drain([&received](const SequencedCommand&) { received += 1; });
+
+    CHECK(received == 4);
+    CHECK_FALSE(fifo.hasPending());
 }

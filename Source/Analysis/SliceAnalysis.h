@@ -2,6 +2,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -11,14 +12,23 @@
     Slice holds its start and end sample, its MFCCs averaged over the frames it covers, and its
     pitch in Hz with a confidence from 0 to 1.
 
-    analyse reads the file and goes through it a frame at a time (windowSize samples every
-    hopSize), taking MFCCs, pitch and, in SlicingMode::Onset, onsets. Onset mode cuts at every
-    onset onsetMetric finds above threshold, at least minimumSliceFrames apart, so the slices cover
-    the whole file. Granular mode cuts grains of grainSizeMilliseconds every grainHopMilliseconds,
-    which overlap when the hop is shorter, and leaves out a last grain the file ends inside. A
-    slice's pitch averages only the frames with confidence above voicedConfidence, weighted by it,
-    and is 0 when there are none. readMonoSamples is the reading step alone. analyse asks
-    shouldStop on every frame and returns stoppedError when it answers true.
+    analyse reads the file (readMonoSamples) and cuts the samples (analyseSamples), which goes
+    through them a frame at a time (windowSize samples every hopSize), taking MFCCs, pitch and, in
+    SlicingMode::Onset, onsets. Onset mode cuts at every onset onsetMetric finds above threshold,
+    at least minimumSliceFrames apart, so the slices cover the whole file. Granular mode cuts
+    grains of grainSizeMilliseconds every grainHopMilliseconds, which overlap when the hop is
+    shorter, and leaves out a last grain the file ends inside. A slice's pitch averages only the
+    frames with confidence above voicedConfidence, weighted by it, and is 0 when there are none.
+
+    readMonoSamples reads the file in blocks of readBlockSize frames, mixes them to mono, and
+    resamples to sampleRate, the one corpus rate, low-passing first when the file's rate is higher
+    so nothing above the corpus's Nyquist frequency folds back. It refuses a file whose rate is
+    outside minimumSourceRate to maximumSourceRate or that is too long to hold, and, when given an
+    expected length, a file whose resampled length differs, before it allocates the samples.
+
+    settingsError checks every setting against its range and names the first one outside it;
+    analyse refuses to run with one. analyse and readMonoSamples ask shouldStop on every block
+    and frame and return stoppedError when it answers true.
 
     CorpusAnalysis holds one as slicing, set by CorpusLoader::readSettings, runs it on each file on
     CorpusLoader's worker thread, and calls readMonoSamples to load a saved analysis.
@@ -28,10 +38,6 @@ class SliceAnalysis
 {
 public:
     struct Result;
-
-    Result analyse (const juce::File& file, const std::function<bool()>& shouldStop) const;
-
-    void readMonoSamples (const juce::File& file, Result& result) const;
 
     enum class SlicingMode
     {
@@ -52,6 +58,13 @@ public:
         ComplexDeviation,
         RectifiedComplexDeviation
     };
+
+    [[nodiscard]] Result analyse        (const juce::File& file, const std::function<bool()>& shouldStop) const;
+    [[nodiscard]] Result analyseSamples (std::vector<float> samples, const std::function<bool()>& shouldStop) const;
+
+    void readMonoSamples (const juce::File& file, Result& result, const std::function<bool()>& shouldStop, juce::int64 expectedLength = anyLength) const;
+
+    [[nodiscard]] juce::String settingsError () const;
 
     struct Slice
     {
@@ -74,14 +87,13 @@ public:
         std::vector<Slice> slices;
     };
 
-    double sampleRate            = 44100.0;
     double threshold             = 0.5;
 
     double grainSizeMilliseconds = 60.0;
     double grainHopMilliseconds  = 30.0;
 
-    double minimumFrequency      = 20.0;
-    double maximumFrequency      = 20000.0;
+    double minimumFrequency      = defaultMinimumFrequency;
+    double maximumFrequency      = defaultMaximumFrequency;
 
     SlicingMode slicingMode = SlicingMode::Onset;
 
@@ -95,7 +107,25 @@ public:
     int bandCount          = 40;
     int coefficientCount   = 13;
 
-    static constexpr int maximumFilterSize = 101;
+    static constexpr double sampleRate              = 44100.0;
+    static constexpr double defaultMinimumFrequency = 20.0;
+    static constexpr double defaultMaximumFrequency = 20000.0;
+
+    static constexpr int onsetMetricCount        = 10;
+    static constexpr int minimumCoefficientCount = 2;
+    static constexpr int maximumCoefficientCount = 40;
+    static constexpr int maximumFilterSize       = 101;
+    static constexpr int readBlockSize           = 65536;
+
+    static constexpr double antiAliasCutoffRatio = 0.45;
+    static constexpr double minimumSourceRate    = 4000.0;
+    static constexpr double maximumSourceRate    = 768000.0;
+
+    static constexpr juce::int64 anyLength = -1;
+
+    static constexpr std::array<const char*, onsetMetricCount> onsetMetricNames { "Energy", "High frequency content", "Spectral flux", "Modified Kullback-Leibler",
+                                                                                 "Itakura-Saito", "Cosine", "Phase deviation", "Weighted phase deviation",
+                                                                                 "Complex deviation", "Rectified complex deviation" };
 
     static constexpr double voicedConfidence   = 0.3;
     static constexpr double referenceNote      = 69.0;
@@ -104,10 +134,15 @@ public:
 
     static constexpr const char* stoppedError = "The analysis was stopped";
 
+    [[nodiscard]] static juce::String changedError (const juce::File& file);
+
 private:
     struct Frames;
 
-    Frames analyseFrames (const std::vector<float>& samples, const std::function<bool()>& shouldStop) const;
+    using Spans = std::vector<juce::Range<juce::int64>>;
+
+    [[nodiscard]] Frames analyseFrames (const std::vector<float>& samples, const std::function<bool()>& shouldStop) const;
+    [[nodiscard]] Spans  findSpans     (const Frames& frames, juce::int64 lengthInSamples) const;
 
     void collectSlices (const Frames& frames, Result& result) const;
 

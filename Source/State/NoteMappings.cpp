@@ -1,4 +1,4 @@
-#include "Plugin/NoteMappings.h"
+#include "State/NoteMappings.h"
 
 NoteMappings::NoteMappings(juce::ValueTree settings, juce::UndoManager& undoManager)
     : settings   (settings),
@@ -22,7 +22,7 @@ void NoteMappings::map(int noteNumber, int sliceIndex)
 {
     std::array<int, noteCount> table = readTable();
 
-    if (noteNumber < 0 || noteNumber >= noteCount) {
+    if (noteNumber < 0 || noteNumber >= noteCount || sliceIndex < 0 || sliceIndex > maximumSlice) {
         return;
     }
 
@@ -66,6 +66,25 @@ void NoteMappings::clear()
     write(table);
 }
 
+void NoteMappings::setLearnEnabled(bool enabled)
+{
+    settings.setProperty(StateIdentifiers::MidiLearn, enabled, nullptr);
+}
+
+int NoteMappings::sliceFor(int noteNumber) const noexcept
+{
+    if (noteNumber < 0 || noteNumber >= noteCount) {
+        return unmapped;
+    }
+
+    return slices[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
+}
+
+bool NoteMappings::isLearnEnabled() const
+{
+    return static_cast<bool>(settings.getProperty(StateIdentifiers::MidiLearn, true));
+}
+
 int NoteMappings::firstNoteFor(int sliceIndex) const
 {
     for (int note = 0; note < noteCount; ++note) {
@@ -94,8 +113,8 @@ void NoteMappings::valueTreePropertyChanged(juce::ValueTree& tree, const juce::I
             const int colonPosition = pair.indexOfChar(':');
 
             if (colonPosition > 0) {
-                const int note  = pair.substring(0, colonPosition).getIntValue();
-                const int slice = pair.substring(colonPosition + 1).getIntValue();
+                const int note  = parseSlice(pair.substring(0, colonPosition));
+                const int slice = parseSlice(pair.substring(colonPosition + 1));
 
                 if (note >= 0 && note < noteCount && slice >= 0) {
                     table[static_cast<size_t>(note)] = slice;
@@ -130,6 +149,20 @@ void NoteMappings::write(const std::array<int, noteCount>& table)
     const juce::String text = pairs.joinIntoString(",");
 
     settings.setProperty(StateIdentifiers::MidiMappings, text, &undoManager);
+}
+
+int NoteMappings::parseSlice(const juce::String& text)
+{
+    const juce::String digits = text.trim();
+
+    // Only a plain whole number counts; anything else, or one past maximumSlice, is not a slice.
+    if (digits.isEmpty() || digits.length() > 10 || ! digits.containsOnly("0123456789")) {
+        return unmapped;
+    }
+
+    const juce::int64 value = digits.getLargeIntValue();
+
+    return value <= maximumSlice ? static_cast<int>(value) : unmapped;
 }
 
 std::array<int, NoteMappings::noteCount> NoteMappings::readTable() const

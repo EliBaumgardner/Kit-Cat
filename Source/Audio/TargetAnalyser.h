@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Analysis/SliceAnalysis.h"
+
 #include <flucoma/algorithms/public/DCT.hpp>
 #include <flucoma/algorithms/public/MelBands.hpp>
 #include <flucoma/algorithms/public/STFT.hpp>
@@ -15,17 +17,19 @@
     spectrum, of the same kind SliceAnalysis keeps for each slice), and its pitch as a fractional
     MIDI note with a confidence from 0 to 1.
 
-    prepare sets the sample rate and the window, hop, mel band and coefficient counts, up to
-    defaultWindowSize, defaultBandCount and maximumCoefficients, and sizes every buffer; it
-    allocates, so it runs from prepareToPlay. processFrame analyses one window
+    prepare sets the sample rate and the window, hop, mel band and coefficient counts and sizes
+    every buffer; it allocates, so it runs from prepareToPlay. A window size that is not a power of
+    two from minimumWindowSize to maximumWindowSize, a hop outside 1 to the window, or a band or
+    coefficient count outside its range is a programming error: it asserts, and is brought into
+    range. processFrame analyses one window
     into those buffers without allocating. A window quieter than 1e-5 gets its level only, with no
     MFCCs or pitch. The pitch step is FluCoMa's YINFFT rewritten onto the buffers prepare made,
     because FluCoMa's own version allocates on every frame.
 
-    KitCatAudioProcessor prepares it for maximumCoefficients, so the live window has every
-    coefficient a corpus can have whatever the analysis settings are, and processBlock calls
-    processFrame on the audio thread once per hop, on the last 1024 input samples, and passes the
-    result to TargetMatcher, which compares as many coefficients as the corpus has.
+    LiveInput prepares it at the corpus rate, SliceAnalysis::sampleRate, for maximumCoefficients,
+    so the live window has every coefficient a corpus can have whatever the analysis settings
+    are, and calls processFrame on the audio thread once per hop, on the last 1024 input samples
+    resampled to the corpus rate. TargetMatcher compares as many coefficients as the corpus has.
 */
 
 class TargetAnalyser
@@ -37,9 +41,12 @@ public:
 
     void prepare (double sampleRate, int windowSize = defaultWindowSize, int hopSize = defaultHopSize, int bandCount = defaultBandCount, int coefficientCount = defaultCoefficientCount);
 
-    TargetFeatures processFrame (const float* windowSamples, int sampleCount);
+    [[nodiscard]] TargetFeatures processFrame (const float* windowSamples, int sampleCount) noexcept;
 
-    static constexpr int maximumCoefficients     = 40;
+    static constexpr int maximumCoefficients     = SliceAnalysis::maximumCoefficientCount;
+    static constexpr int minimumWindowSize       = 64;
+    static constexpr int maximumWindowSize       = 8192;
+    static constexpr int maximumBandCount        = 128;
     static constexpr int defaultWindowSize       = 1024;
     static constexpr int defaultHopSize          = 256;
     static constexpr int defaultBandCount        = 40;
@@ -48,8 +55,8 @@ public:
 
     static constexpr float silenceLevel = 1e-5f;
 
-    static constexpr double minimumFrequency = 20.0;
-    static constexpr double maximumFrequency = 20000.0;
+    static constexpr double minimumFrequency = SliceAnalysis::defaultMinimumFrequency;
+    static constexpr double maximumFrequency = SliceAnalysis::defaultMaximumFrequency;
 
     struct TargetFeatures
     {

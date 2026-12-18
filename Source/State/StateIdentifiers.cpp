@@ -1,4 +1,4 @@
-#include "Plugin/StateIdentifiers.h"
+#include "State/StateIdentifiers.h"
 
 const juce::Identifier StateIdentifiers::KitCatState { "KitCatState" };
 const juce::Identifier StateIdentifiers::CorpusPath { "CorpusPath" };
@@ -23,3 +23,6 @@ const juce::Identifier StateIdentifiers::PitchWeight { "PitchWeight" };
 const juce::Identifier StateIdentifiers::CandidateCount { "CandidateCount" };
 const juce::Identifier StateIdentifiers::RepetitionPenalty { "RepetitionPenalty" };
 const juce::Identifier StateIdentifiers::MidiMappings { "MidiMappings" };
+const juce::Identifier StateIdentifiers::MidiLearn { "MidiLearn" };
+const juce::Identifier StateIdentifiers::StateVersion { "StateVersion" };
+const juce::Identifier StateIdentifiers::AnalysisData { "AnalysisData" };

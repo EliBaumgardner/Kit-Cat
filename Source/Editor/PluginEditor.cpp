@@ -1,8 +1,15 @@
-#include "Plugin/PluginEditor.h"
-#include "Plugin/PluginProcessor.h"
+#include "Editor/PluginEditor.h"
+#include "Processor/PluginProcessor.h"
 
 #include <ArsNovaUI/Menus/SettingsMenu.h>
 #include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
+
+// Declared by KitCatAudioProcessor and defined here, so the processor's folder never includes the
+// editor's.
+juce::AudioProcessorEditor* KitCatAudioProcessor::createEditor()
+{
+    return new KitCatAudioProcessorEditor(*this);
+}
 
 KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& processorToUse)
     : AudioProcessorEditor(processorToUse),
@@ -15,7 +22,7 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
       settings            (processorToUse.settings),
       colourPresets       (processorToUse.colourPresets),
       parameterPanel      (processorToUse.settings, processorToUse.undoManager),
-      noteMapper          (processorToUse.noteMappings, keyboardBar, corpusMap, slicePlayer)
+      mappingSession      (processorToUse.noteMappings, processorToUse.undoManager)
 {
     juce::PropertiesFile::Options interfaceSettingsOptions;
 
@@ -50,13 +57,19 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
     corpusBar.onSettings     = [this] { openSettings(); };
 
     corpusMap.onSlicePicked   = [this](int sliceIndex) { slicePlayer.push({ SlicePlayer::CommandKind::Play, sliceIndex }); };
-    corpusMap.onSliceSelected = [this](int sliceIndex) { noteMapper.sliceSelected(sliceIndex); };
+    corpusMap.onSliceSelected = [this](int sliceIndex) { apply(mappingSession.sliceSelected(sliceIndex)); };
 
-    keyboardBar.pianoKeyboard.onNoteClicked      = [this](int noteNumber) { noteMapper.keyClicked(noteNumber); };
-    keyboardBar.pianoKeyboard.onNoteRightClicked = [this](int noteNumber) { noteMapper.keyRightClicked(noteNumber); };
-    keyboardBar.onUnmapClicked                   = [this] { noteMapper.unmapSelection(); };
-    keyboardBar.onClearAllClicked                = [this] { noteMapper.clearAll(); };
-    noteMappings.onChanged                       = [this] { noteMapper.showMappings(); };
+    keyboardBar.onKeyPressed      = [this](int noteNumber, bool dragged) { apply(mappingSession.keyPressed(noteNumber, dragged)); };
+    keyboardBar.onKeyRightClicked = [this](int noteNumber) { apply(mappingSession.keyRightClicked(noteNumber)); };
+    keyboardBar.onUnmapClicked    = [this] { apply(mappingSession.unmapSelection()); };
+    keyboardBar.onClearAllClicked = [this] { apply(mappingSession.clearAll()); };
+    keyboardBar.onLearnClicked    = [this] {
+        noteMappings.setLearnEnabled(! noteMappings.isLearnEnabled());
+
+        keyboardBar.setLearnShown(noteMappings.isLearnEnabled());
+    };
+
+    noteMappings.onChanged = [this] { showMappings(); };
 
     parameterPanel.resizer.onWidthDragged = [this](int newWidth) {
         panelWidth = newWidth;
@@ -80,7 +93,11 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
 
     setResizeLimits(minimumWindowWidth, minimumWindowHeight, maximumWindowSide, maximumWindowSide);
 
-    startTimerHz(60);
+    setWantsKeyboardFocus(true);
+
+    keyboardBar.setLearnShown(noteMappings.isLearnEnabled());
+
+    startTimerHz(timerHz);
 }
 
 KitCatAudioProcessorEditor::~KitCatAudioProcessorEditor()
@@ -133,9 +150,7 @@ void KitCatAudioProcessorEditor::chooseCorpus()
             return;
         }
 
-        settings.setProperty(StateIdentifiers::CorpusPath, chooser.getResult().getFullPathName(), nullptr);
-
-        corpusLoader.analyse();
+        corpusLoader.analyse(chooser.getResult());
     });
 }
 
@@ -205,35 +220,105 @@ void KitCatAudioProcessorEditor::changeListenerCallback(juce::ChangeBroadcaster*
 {
     juce::ignoreUnused(source);
 
-    corpusBar.statusLabel.setText(corpusLoader.statusText, juce::dontSendNotification);
+    showCorpus();
+}
 
-    corpusMap.corpus = corpusPublisher.publishedCorpus;
-    corpusMap.state  = CorpusMap::MapState::Playable;
+void KitCatAudioProcessorEditor::showCorpus()
+{
+    const std::shared_ptr<const CorpusAnalysis::Result>& corpus = corpusPublisher.published();
 
-    if (corpusLoader.state == CorpusLoader::AnalysisState::Analysing) {
-        corpusMap.state = CorpusMap::MapState::Frozen;
+    const bool analysing = corpusLoader.getState() == CorpusLoader::AnalysisState::Analysing;
+
+    corpusBar.statusLabel.setText(corpusLoader.getStatusText(), juce::dontSendNotification);
+
+    corpusMap.setCorpus(corpus);
+    corpusMap.setState(analysing ? CorpusMap::MapState::Frozen : CorpusMap::MapState::Playable);
+
+    mappingSession.corpusChanged(corpus != nullptr ? static_cast<int>(corpus->slices.size()) : 0);
+
+    corpusMap.setSelectedSlice(mappingSession.selectedSlice());
+
+    showMappings();
+}
+
+void KitCatAudioProcessorEditor::apply(const MappingSession::Result& result)
+{
+    if (result.outcome != MappingSession::Outcome::None) {
+        keyboardBar.setStatus(MappingSession::describe(result));
     }
 
-    corpusMap.repaint();
+    if (result.playSlice >= 0) {
+        (void) slicePlayer.push({ SlicePlayer::CommandKind::Play, result.playSlice });
+    }
 
-    noteMapper.showMappings();
+    if (result.flashSlice >= 0) {
+        corpusMap.flashSlice(result.flashSlice);
+    }
+
+    keyboardBar.showSelection(mappingSession.selectedKey());
+    corpusMap.setSelectedSlice(mappingSession.selectedSlice());
+
+    keyboardBar.setUnmapEnabled(mappingSession.canUnmap());
+}
+
+void KitCatAudioProcessorEditor::showMappings()
+{
+    keyboardBar.clearMappedKeys();
+
+    for (int note = 0; note < NoteMappings::noteCount; ++note) {
+        const int sliceIndex = noteMappings.sliceFor(note);
+
+        if (sliceIndex >= 0) {
+            const juce::Colour colour = corpusMap.sliceColour(sliceIndex);
+
+            // A mapping to a slice the corpus does not have keeps a marker, in the muted text colour.
+            keyboardBar.showMappedKey(note, colour.isTransparent() ? lookAndFeel.mutedTextColour : colour);
+        }
+    }
+
+    keyboardBar.setUnmapEnabled(mappingSession.canUnmap());
+    keyboardBar.setLearnShown(noteMappings.isLearnEnabled());
+}
+
+bool KitCatAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
+{
+    const bool command = key.getModifiers().isCommandDown();
+    const bool isZ     = key.getKeyCode() == 'Z' || key.getKeyCode() == 'z';
+
+    if (command && isZ && key.getModifiers().isShiftDown()) {
+        return undoManager.redo();
+    }
+
+    if (command && isZ) {
+        return undoManager.undo();
+    }
+
+    return false;
 }
 
 void KitCatAudioProcessorEditor::timerCallback()
 {
-    audioUIBridge.flashFifo.drain([this](const AudioUIBridge::SliceFlash& flash) {
+    (void) audioUIBridge.flashes.takeDroppedCount();
+    (void) audioUIBridge.pucks.takeDroppedCount();
+
+    audioUIBridge.flashes.drain([this](const AudioUIBridge::SliceFlash& flash) {
         corpusMap.flashSlice(flash.sliceIndex);
     });
 
-    audioUIBridge.puckFifo.drain([this](const AudioUIBridge::LivePuck& puck) {
+    audioUIBridge.pucks.drain([this](const AudioUIBridge::LivePuck& puck) {
         corpusMap.setLivePuck(puck.position, puck.rms, puck.active);
     });
 
-    audioUIBridge.midiFifo.drain([this](const AudioUIBridge::MidiNoteEvent& event) {
-        keyboardBar.pianoKeyboard.setKeyPressed(event.noteNumber, event.isNoteOn);
+    // A dropped note-off would leave its key lit, so after any drop every key is released first.
+    if (audioUIBridge.midiNotes.takeDroppedCount() > 0) {
+        keyboardBar.releaseAllNotes();
+    }
+
+    audioUIBridge.midiNotes.drain([this](const AudioUIBridge::MidiNoteEvent& event) {
+        keyboardBar.showNotePressed(event.noteNumber, event.isNoteOn);
 
         if (event.isNoteOn) {
-            noteMapper.noteReceived(event.noteNumber);
+            apply(mappingSession.noteReceived(event.noteNumber));
         }
     });
 

@@ -1,6 +1,6 @@
 #include "UI/ParameterPanel.h"
-#include "Audio/TargetAnalyser.h"
-#include "Plugin/StateIdentifiers.h"
+#include "State/Parameters.h"
+#include "State/StateIdentifiers.h"
 
 #include <ArsNovaUI/Theme/CustomLookAndFeel.h>
 
@@ -17,6 +17,8 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
 
       thresholdEditor        (undoManager),
       minimumSliceEditor     (undoManager),
+      grainSizeEditor        (undoManager),
+      grainHopEditor         (undoManager),
       coefficientEditor      (undoManager),
       neighbourEditor        (undoManager),
       minimumDistanceEditor  (undoManager),
@@ -29,13 +31,15 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
 {
     const std::array<ArsNovaUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
 
-    const std::array<ArsNovaUI::CaptionLabel*, 14> softLabels { &slicingModeLabel, &metricLabel, &liveMatchingLabel, &thresholdEditor.label, &minimumSliceEditor.label, &coefficientEditor.label, &neighbourEditor.label, &minimumDistanceEditor.label, &gateThresholdEditor.label, &pitchWeightEditor.label, &candidateCountEditor.label, &repetitionPenaltyEditor.label, &fadeEditor.label, &lengthEditor.label };
+    const std::array<ArsNovaUI::CaptionLabel*, 16> softLabels { &slicingModeLabel, &metricLabel, &liveMatchingLabel, &thresholdEditor.label, &minimumSliceEditor.label, &grainSizeEditor.label, &grainHopEditor.label, &coefficientEditor.label, &neighbourEditor.label, &minimumDistanceEditor.label, &gateThresholdEditor.label, &pitchWeightEditor.label, &candidateCountEditor.label, &repetitionPenaltyEditor.label, &fadeEditor.label, &lengthEditor.label };
 
     analysisHeading.setText("Analysis", juce::dontSendNotification);
     slicingModeLabel.setText("Slicing mode", juce::dontSendNotification);
     thresholdEditor.label.setText("Onset threshold", juce::dontSendNotification);
     metricLabel.setText("Onset metric", juce::dontSendNotification);
     minimumSliceEditor.label.setText("Shortest slice (hops)", juce::dontSendNotification);
+    grainSizeEditor.label.setText("Grain size", juce::dontSendNotification);
+    grainHopEditor.label.setText("Grain hop", juce::dontSendNotification);
     coefficientEditor.label.setText("MFCC coefficients", juce::dontSendNotification);
     neighbourEditor.label.setText("Map neighbours", juce::dontSendNotification);
     minimumDistanceEditor.label.setText("Map minimum distance", juce::dontSendNotification);
@@ -64,8 +68,9 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
 
     fillSelectors();
 
-    liveMatchingSwitch.isOn     = static_cast<bool>(settings[StateIdentifiers::LiveMatchingEnabled]);
-    liveMatchingSwitch.onToggle = [this](bool enabled) { this->settings.setProperty(StateIdentifiers::LiveMatchingEnabled, enabled, &this->undoManager); };
+    liveMatchingSwitch.isOn     = parameterValue(StateIdentifiers::LiveMatchingEnabled) > 0.5f;
+    liveMatchingSwitch.onToggle = [this](bool enabled) { writeParameter(StateIdentifiers::LiveMatchingEnabled, enabled ? 1.0f : 0.0f); };
+    liveMatchingSwitch.setTitle("Match live input");
 
     this->settings.addListener(this);
 
@@ -76,6 +81,8 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
     addAndMakeVisible(metricLabel);
     addAndMakeVisible(metricSelector);
     addAndMakeVisible(minimumSliceEditor);
+    addAndMakeVisible(grainSizeEditor);
+    addAndMakeVisible(grainHopEditor);
     addAndMakeVisible(coefficientEditor);
     addAndMakeVisible(neighbourEditor);
     addAndMakeVisible(minimumDistanceEditor);
@@ -99,11 +106,11 @@ void ParameterPanel::resized()
 
     const std::array<ArsNovaUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
 
-    const std::array<ArsNovaUI::LabeledEditor*, 11> editors { &thresholdEditor, &minimumSliceEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor,
+    const std::array<ArsNovaUI::LabeledEditor*, 13> editors { &thresholdEditor, &minimumSliceEditor, &grainSizeEditor, &grainHopEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor,
                                                               &gateThresholdEditor, &pitchWeightEditor, &candidateCountEditor, &repetitionPenaltyEditor,
                                                               &fadeEditor, &lengthEditor };
 
-    const std::array<std::vector<juce::Component*>, 3> sectionRows { std::vector<juce::Component*> { &slicingModeSelector, &thresholdEditor, &metricSelector, &minimumSliceEditor,
+    const std::array<std::vector<juce::Component*>, 3> sectionRows { std::vector<juce::Component*> { &slicingModeSelector, &thresholdEditor, &metricSelector, &minimumSliceEditor, &grainSizeEditor, &grainHopEditor,
                                                                                                        &coefficientEditor, &neighbourEditor, &minimumDistanceEditor },
                                                                      std::vector<juce::Component*> { &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor,
                                                                                                        &candidateCountEditor, &repetitionPenaltyEditor },
@@ -171,16 +178,18 @@ void ParameterPanel::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWh
 
 void ParameterPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
-    if (property == StateIdentifiers::OnsetMetric) {
-        metricSelector.setSelectedItem(static_cast<int>(tree[property]) + 1);
+    if (property != Parameters::valueProperty || ! tree.hasType(Parameters::parameterType)) {
+        return;
     }
 
-    if (property == StateIdentifiers::SlicingMode) {
-        slicingModeSelector.setSelectedItem(static_cast<int>(tree[property]) + 1);
+    const juce::Identifier id = tree[Parameters::idProperty].toString();
+
+    if (id == StateIdentifiers::OnsetMetric || id == StateIdentifiers::SlicingMode) {
+        showChoice(id);
     }
 
-    if (property == StateIdentifiers::LiveMatchingEnabled) {
-        liveMatchingSwitch.isOn = static_cast<bool>(tree[property]);
+    if (id == StateIdentifiers::LiveMatchingEnabled) {
+        liveMatchingSwitch.isOn = parameterValue(id) > 0.5f;
 
         liveMatchingSwitch.repaint();
     }
@@ -188,59 +197,81 @@ void ParameterPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce:
 
 void ParameterPanel::formatEditors()
 {
-    std::unique_ptr<ArsNovaUI::NumberFormat> fadeFormat   = std::make_unique<ArsNovaUI::NumberFormat>(1.0, 100.0);
-    std::unique_ptr<ArsNovaUI::NumberFormat> lengthFormat = std::make_unique<ArsNovaUI::NumberFormat>(0.0, 10000.0);
-    std::unique_ptr<ArsNovaUI::NumberFormat> gateFormat   = std::make_unique<ArsNovaUI::NumberFormat>(-80.0, 0.0, 1);
+    const std::array<std::pair<ArsNovaUI::LabeledEditor*, const juce::Identifier*>, 13> bindings { {
+        { &thresholdEditor, &StateIdentifiers::OnsetThreshold },
+        { &minimumSliceEditor, &StateIdentifiers::MinimumSliceFrames },
+        { &grainSizeEditor, &StateIdentifiers::GrainSizeMilliseconds },
+        { &grainHopEditor, &StateIdentifiers::GrainHopMilliseconds },
+        { &coefficientEditor, &StateIdentifiers::CoefficientCount },
+        { &neighbourEditor, &StateIdentifiers::NeighbourCount },
+        { &minimumDistanceEditor, &StateIdentifiers::MinimumDistance },
+        { &gateThresholdEditor, &StateIdentifiers::InputGateThreshold },
+        { &pitchWeightEditor, &StateIdentifiers::PitchWeight },
+        { &candidateCountEditor, &StateIdentifiers::CandidateCount },
+        { &repetitionPenaltyEditor, &StateIdentifiers::RepetitionPenalty },
+        { &fadeEditor, &StateIdentifiers::FadeMilliseconds },
+        { &lengthEditor, &StateIdentifiers::LengthMilliseconds },
+    } };
 
-    fadeFormat->suffix   = " ms";
-    lengthFormat->suffix = " ms";
-    gateFormat->suffix   = " dB";
+    for (const auto& [editor, id] : bindings) {
+        const Parameters::Spec& spec = Parameters::find(*id);
 
-    thresholdEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 10.0, 2));
-    minimumSliceEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(1.0, 999.0));
-    coefficientEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(2.0, TargetAnalyser::maximumCoefficients));
-    neighbourEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(2.0, 99.0));
-    minimumDistanceEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, 2));
+        std::unique_ptr<ArsNovaUI::NumberFormat> format = std::make_unique<ArsNovaUI::NumberFormat>(spec.lowest, spec.highest, spec.decimalPlaces);
 
-    gateThresholdEditor.editor.setFormat(std::move(gateFormat));
-    pitchWeightEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, 2));
-    candidateCountEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(1.0, 8.0));
-    repetitionPenaltyEditor.editor.setFormat(std::make_unique<ArsNovaUI::NumberFormat>(0.0, 1.0, 2));
+        format->suffix = spec.suffix;
 
-    fadeEditor.editor.setFormat(std::move(fadeFormat));
-    lengthEditor.editor.setFormat(std::move(lengthFormat));
+        editor->editor.setFormat(std::move(format));
+        editor->editor.bindEditor(Parameters::parameterTree(settings, *id), Parameters::valueProperty);
+        editor->setTitle(spec.name);
+    }
 
-    thresholdEditor.editor.bindEditor(settings, StateIdentifiers::OnsetThreshold);
-    minimumSliceEditor.editor.bindEditor(settings, StateIdentifiers::MinimumSliceFrames);
-    coefficientEditor.editor.bindEditor(settings, StateIdentifiers::CoefficientCount);
-    neighbourEditor.editor.bindEditor(settings, StateIdentifiers::NeighbourCount);
-    minimumDistanceEditor.editor.bindEditor(settings, StateIdentifiers::MinimumDistance);
-
-    gateThresholdEditor.editor.bindEditor(settings, StateIdentifiers::InputGateThreshold);
-    pitchWeightEditor.editor.bindEditor(settings, StateIdentifiers::PitchWeight);
-    candidateCountEditor.editor.bindEditor(settings, StateIdentifiers::CandidateCount);
-    repetitionPenaltyEditor.editor.bindEditor(settings, StateIdentifiers::RepetitionPenalty);
-
-    fadeEditor.editor.bindEditor(settings, StateIdentifiers::FadeMilliseconds);
-    lengthEditor.editor.bindEditor(settings, StateIdentifiers::LengthMilliseconds);
+    grainSizeEditor.editor.setTooltip("How long each slice is in Granular mode");
+    grainHopEditor.editor.setTooltip("How far apart slices start in Granular mode");
 }
 
 void ParameterPanel::fillSelectors()
 {
-    const juce::StringArray metricNames { "Energy", "High frequency content", "Spectral flux", "Modified Kullback-Leibler", "Itakura-Saito", "Cosine",
-                                          "Phase deviation", "Weighted phase deviation", "Complex deviation", "Rectified complex deviation" };
+    const juce::StringArray modeNames   = Parameters::choicesFor(StateIdentifiers::SlicingMode);
+    const juce::StringArray metricNames = Parameters::choicesFor(StateIdentifiers::OnsetMetric);
 
-    slicingModeSelector.addItem(1, "Onset");
-    slicingModeSelector.addItem(2, "Granular");
-    slicingModeSelector.setSelectedItem(static_cast<int>(settings[StateIdentifiers::SlicingMode]) + 1);
-    slicingModeSelector.onItemSelected = [this](int itemId) { this->settings.setProperty(StateIdentifiers::SlicingMode, itemId - 1, &this->undoManager); };
+    for (int modeIndex = 0; modeIndex < modeNames.size(); ++modeIndex) {
+        slicingModeSelector.addItem(modeIndex + 1, modeNames[modeIndex]);
+    }
 
     for (int metricIndex = 0; metricIndex < metricNames.size(); ++metricIndex) {
         metricSelector.addItem(metricIndex + 1, metricNames[metricIndex]);
     }
 
-    metricSelector.setSelectedItem(static_cast<int>(settings[StateIdentifiers::OnsetMetric]) + 1);
+    slicingModeSelector.setTitle("Slicing mode");
+    metricSelector.setTitle("Onset metric");
     metricSelector.setTooltip("How onsets are detected");
-    metricSelector.onItemSelected = [this](int itemId) { this->settings.setProperty(StateIdentifiers::OnsetMetric, itemId - 1, &this->undoManager); };
 
+    slicingModeSelector.onItemSelected = [this](int itemId) { writeParameter(StateIdentifiers::SlicingMode, static_cast<float>(itemId - 1)); };
+    metricSelector.onItemSelected      = [this](int itemId) { writeParameter(StateIdentifiers::OnsetMetric, static_cast<float>(itemId - 1)); };
+
+    showChoice(StateIdentifiers::SlicingMode);
+    showChoice(StateIdentifiers::OnsetMetric);
+}
+
+void ParameterPanel::showChoice(const juce::Identifier& id)
+{
+    ArsNovaUI::ItemSelector& selector = id == StateIdentifiers::SlicingMode ? slicingModeSelector : metricSelector;
+
+    selector.setSelectedItem(juce::roundToInt(parameterValue(id)) + 1);
+}
+
+void ParameterPanel::writeParameter(const juce::Identifier& id, float value)
+{
+    juce::ValueTree parameter = Parameters::parameterTree(settings, id);
+
+    if (parameter.isValid()) {
+        parameter.setProperty(Parameters::valueProperty, value, &undoManager);
+    }
+}
+
+float ParameterPanel::parameterValue(const juce::Identifier& id) const
+{
+    const juce::ValueTree parameter = Parameters::parameterTree(settings, id);
+
+    return parameter.isValid() ? static_cast<float>(parameter[Parameters::valueProperty]) : Parameters::find(id).defaultValue;
 }

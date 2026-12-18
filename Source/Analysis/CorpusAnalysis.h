@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Analysis/CorpusIndex.h"
 #include "Analysis/MapLayout.h"
 #include "Analysis/SliceAnalysis.h"
 
@@ -11,21 +12,23 @@
 
 /*
     The analysis of a corpus (a sample, or a folder of samples searched through its subfolders) and
-    the Result it produces. A Result holds the audio files, each file's samples as mono at
+    the Result it produces. A Result holds the audio files it read, each file's samples as mono at
     sampleRate, and the slices cut from them; each Slice names its file, its span and sound
-    (SliceAnalysis::Slice) and its map position, 0 to 1 on each axis. It also holds the index live
-    matching searches: every slice's MFCCs standardised with mfccMean and mfccStdDev (in
-    standardizedMfccs, one row per slice), its pitch as a MIDI note (pitchNotes, 0 when it has
-    none), and a kdTree over the standardised MFCCs. error is empty unless something failed.
+    (SliceAnalysis::Slice) and its map position, 0 to 1 on each axis. skippedFiles lists the files
+    in the folder that could not be read and were left out. index is the CorpusIndex live matching
+    searches. error is empty unless something failed.
 
-    analyse cuts every file with slicing, places the slices with layout, then calls buildIndex;
-    fewer than 7 slices is an error. load rebuilds a Result from a saved JSON analysis: it reads the
-    audio again, from the saved path or else the one relative to the analysis file, refuses a file
-    whose length changed, keeps the saved map positions and calls buildIndex. save writes one and
-    returns an error message, empty on success. describe gives a one-line status and summarise
-    lists every slice. When shouldStop answers true, the analysis ends with stoppedError.
+    analyse checks the settings, finds the audio files (findAudioFiles: hidden files such as macOS
+    "._" files left out, symbolic links followed but never round a loop), cuts every readable file
+    with slicing, places the slices with layout, then calls buildIndex; fewer than
+    minimumSliceCount slices is an error. load reads a saved analysis file and fromJson rebuilds a
+    Result from its JSON: it reads the audio again, from the saved path or else the one relative
+    to baseFolder, refuses a file whose length changed, keeps the saved map positions and calls
+    buildIndex. toJson and save write one. validate checks every rule a Result must keep before
+    the audio thread may read it, and both analyse and fromJson end with it. When shouldStop
+    answers true, the analysis ends with stoppedError.
 
-    CorpusLoader runs analyse and load on its worker thread and publishes the Result through
+    CorpusLoader runs analyse and fromJson on its worker thread and publishes the Result through
     CorpusPublisher, after which nothing changes it. KitCatProbe runs analyse from the command line.
 */
 
@@ -34,26 +37,19 @@ class CorpusAnalysis
 public:
     struct Result;
 
-    Result analyse (const juce::File& fileOrFolder) const;
-    Result load    (const juce::File& analysisFile) const;
+    [[nodiscard]] Result analyse  (const juce::File& fileOrFolder) const;
+    [[nodiscard]] Result load     (const juce::File& analysisFile) const;
+    [[nodiscard]] Result fromJson (const juce::var& json, const juce::File& baseFolder) const;
 
     void buildIndex (Result& result) const;
 
-    static juce::Array<juce::File> findAudioFiles (const juce::File& fileOrFolder);
+    [[nodiscard]] juce::Array<juce::File> findAudioFiles (const juce::File& fileOrFolder) const;
 
-    static juce::String describe  (const Result& result);
-    static juce::String summarise (const Result& result);
-    static juce::String save      (const Result& result, const juce::File& analysisFile);
+    [[nodiscard]] juce::String settingsError () const;
 
-    struct KDTreeNode
-    {
-        int sliceIndex = -1;
-        int leftChild  = -1;
-        int rightChild = -1;
-        int splitDim   = 0;
-
-        double splitValue = 0.0;
-    };
+    [[nodiscard]] static juce::String validate (const Result& result);
+    [[nodiscard]] static juce::var    toJson   (const Result& result, const juce::File& baseFolder);
+    [[nodiscard]] static juce::String save     (const Result& result, const juce::File& analysisFile);
 
     struct Slice
     {
@@ -70,20 +66,17 @@ public:
 
         juce::File source;
 
-        double sampleRate = 0.0;
+        double sampleRate = SliceAnalysis::sampleRate;
 
         std::uint64_t generation = 0;
 
         juce::Array<juce::File> files;
+        juce::Array<juce::File> skippedFiles;
 
         std::vector<std::vector<float>> fileSamples;
         std::vector<Slice>              slices;
-        std::vector<KDTreeNode>         kdTree;
 
-        std::vector<double>             mfccMean;
-        std::vector<double>             mfccStdDev;
-        std::vector<double>             pitchNotes;
-        std::vector<double>             standardizedMfccs;
+        CorpusIndex index;
     };
 
     SliceAnalysis slicing;
@@ -95,6 +88,8 @@ public:
     static constexpr int minimumSliceCount   = 7;
     static constexpr int analysisFileVersion = 1;
 
+    static constexpr juce::int64 maximumAnalysisFileSize = 256 * 1024 * 1024;
+
     static constexpr const char* audioFilePattern    = "*.wav;*.aif;*.aiff;*.flac;*.mp3";
     static constexpr const char* analysisFilePattern = "*.json";
 
@@ -102,9 +97,10 @@ public:
 
 private:
     void layOutMap  (Result& result) const;
-    void readSlices (const juce::Array<juce::var>& slices, const juce::String& analysisFileName, Result& result) const;
+    void readFiles  (const juce::Array<juce::var>& files, const juce::File& baseFolder, Result& result) const;
+    void readSlices (const juce::Array<juce::var>& slices, Result& result) const;
 
-    int buildSubTree (Result& result, std::vector<size_t>& order, size_t start, size_t end, size_t depth) const;
+    [[nodiscard]] static juce::String sliceError (const Result& result);
 
     static constexpr const char* versionKey         = "version";
     static constexpr const char* sampleRateKey      = "sampleRate";
@@ -124,5 +120,5 @@ private:
     static constexpr const char* pitchConfidenceKey = "pitchConfidence";
     static constexpr const char* mfccKey            = "mfcc";
 
-    static constexpr double minimumDeviation = 1e-6;
+    static constexpr const char* damagedError = "The analysis is damaged";
 };

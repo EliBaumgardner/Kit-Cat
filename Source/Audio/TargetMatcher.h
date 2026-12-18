@@ -4,24 +4,28 @@
 #include "Audio/TargetAnalyser.h"
 
 #include <array>
+#include <cstdint>
 
 /*
     The chooser of the corpus slice that answers a window of live input. match takes the window's
     TargetFeatures and a corpus, finds the candidateCount slices closest to it, picks one of them
     at random with closer ones more likely, and returns its index, its map position and the
-    input's level. It remembers the last 8 slices it chose.
+    input's level. It remembers the last 8 slices it chose, and forgets them when the corpus's
+    generation changes, so slices of a new corpus are never held back by an old one's.
 
     Closeness is the distance between the window's MFCCs and each slice's, both standardised with
-    the corpus's mfccMean and mfccStdDev, leaving out the first coefficient, which mostly follows
-    loudness. When the window and the slice both have a pitch read with confidence above
+    the corpus's CorpusIndex, leaving out the first coefficient, which mostly follows loudness.
+    When the window and the slice both have a pitch read with confidence above
     SliceAnalysis::voicedConfidence, pitchWeight (0 to 1) moves the distance from timbre toward
     the difference in octaves. A slice among the last 8 has its distance multiplied by
-    1 + 4 x repetitionPenalty. The search walks the corpus's kdTree with fixed arrays, so it never
-    allocates. reset forgets the recent slices and restarts the random sequence.
+    1 + 4 x repetitionPenalty. CorpusIndex::search walks the KD-tree with fixed arrays, so match
+    never allocates. reset forgets the recent slices and restarts the random sequence.
 
     KitCatAudioProcessor::processBlock calls match on the audio thread for each hop above the input
-    gate, and prepareToPlay calls reset. A sliceIndex of -1 means the corpus has no index, or more
-    MFCCs than TargetAnalyser::maximumCoefficients, which a saved analysis edited by hand can have.
+    gate, and prepareToPlay calls reset. A sliceIndex of -1 means the corpus has no index, was
+    made at a rate other than SliceAnalysis::sampleRate, or has more MFCCs than
+    TargetAnalyser::maximumCoefficients; CorpusAnalysis::validate refuses such a corpus, so this
+    is a second guard.
 */
 
 class TargetMatcher
@@ -38,31 +42,24 @@ public:
 
     TargetMatcher();
 
-    MatchResult match (const TargetAnalyser::TargetFeatures& features, const CorpusAnalysis::Result& corpus,
-                       double pitchWeight, int candidateCount, double repetitionPenalty);
+    [[nodiscard]] MatchResult match (const TargetAnalyser::TargetFeatures& features, const CorpusAnalysis::Result& corpus, double pitchWeight, int candidateCount,
+                                     double repetitionPenalty) noexcept;
 
-    void reset ();
+    void reset () noexcept;
 
     static constexpr int maximumCandidates = 16;
     static constexpr int recentHistorySize = 8;
-    static constexpr int stackCapacity     = 64;
 
 private:
-    struct Candidate
-    {
-        double distance = 0.0;
+    using Candidates = std::array<CorpusIndex::Candidate, maximumCandidates>;
 
-        int sliceIndex = -1;
-    };
-
-    double calculateDistance (int sliceIndex, const CorpusAnalysis::Result& corpus, const std::array<double, TargetAnalyser::maximumCoefficients>& targetMfccs,
-                             double targetNote, double targetConfidence, int coefficientCount, double pitchWeight, double repetitionPenalty) const;
-
-    int selectCandidate (const std::array<Candidate, maximumCandidates>& candidates, size_t count);
+    [[nodiscard]] int selectCandidate (const Candidates& candidates, size_t count) noexcept;
 
     std::array<int, recentHistorySize> recentSlices {};
 
     size_t recentIndex = 0;
+
+    std::uint64_t matchedGeneration = 0;
 
     std::uint32_t randomState = randomSeed;
 
