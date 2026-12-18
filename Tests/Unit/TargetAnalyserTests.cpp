@@ -2,7 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include "Audio/TargetAnalyser.h"
+#include "Processor/Playback/TargetAnalyser.h"
 
 #include <flucoma/algorithms/public/YINFFT.hpp>
 

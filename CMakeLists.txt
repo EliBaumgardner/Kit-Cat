@@ -70,26 +70,26 @@ target_compile_definitions(KitCat PUBLIC
 )
 
 target_sources(KitCat PRIVATE
-        Source/Analysis/SliceAnalysis.cpp
-        Source/Analysis/FrameAnalyser.cpp
-        Source/Analysis/LowPassFilter.cpp
-        Source/Analysis/CorpusAnalysis.cpp
-        Source/Analysis/CorpusIndex.cpp
-        Source/Analysis/MapLayout.cpp
-        Source/Audio/CorpusPublisher.cpp
-        Source/Audio/LiveInput.cpp
-        Source/Audio/SlicePlayer.cpp
-        Source/Audio/TargetAnalyser.cpp
-        Source/Audio/TargetMatcher.cpp
-        Source/State/StateIdentifiers.cpp
-        Source/State/Parameters.cpp
-        Source/State/NoteMappings.cpp
-        Source/Processor/CorpusLoader.cpp
+        Source/Processor/Corpus/Analysis/SliceAnalysis.cpp
+        Source/Processor/Corpus/Analysis/FrameAnalyser.cpp
+        Source/Processor/Corpus/Analysis/LowPassFilter.cpp
+        Source/Processor/Corpus/Analysis/CorpusAnalysis.cpp
+        Source/Processor/Corpus/Analysis/CorpusIndex.cpp
+        Source/Processor/Corpus/Analysis/MapLayout.cpp
+        Source/Processor/Corpus/CorpusPublisher.cpp
+        Source/Processor/Corpus/CorpusLoader.cpp
+        Source/Processor/Document/StateIdentifiers.cpp
+        Source/Processor/Document/Parameters.cpp
+        Source/Processor/Document/NoteMappings.cpp
+        Source/Processor/Playback/LiveInput.cpp
+        Source/Processor/Playback/SlicePlayer.cpp
+        Source/Processor/Playback/TargetAnalyser.cpp
+        Source/Processor/Playback/TargetMatcher.cpp
         Source/Processor/PluginProcessor.cpp
-        Source/Map/CorpusMap.cpp
-        Source/UI/CorpusBar.cpp
-        Source/UI/KeyboardBar.cpp
-        Source/UI/ParameterPanel.cpp
+        Source/Editor/CorpusMap.cpp
+        Source/Editor/CorpusBar.cpp
+        Source/Editor/KeyboardBar.cpp
+        Source/Editor/ParameterPanel.cpp
         Source/Editor/MappingSession.cpp
         Source/Editor/PluginEditor.cpp
 )
@@ -120,12 +120,12 @@ target_compile_options(KitCatProbe PRIVATE ${KITCAT_WARNINGS})
 
 target_sources(KitCatProbe PRIVATE
         Source/Probe/ProbeMain.cpp
-        Source/Analysis/SliceAnalysis.cpp
-        Source/Analysis/FrameAnalyser.cpp
-        Source/Analysis/LowPassFilter.cpp
-        Source/Analysis/CorpusAnalysis.cpp
-        Source/Analysis/CorpusIndex.cpp
-        Source/Analysis/MapLayout.cpp
+        Source/Processor/Corpus/Analysis/SliceAnalysis.cpp
+        Source/Processor/Corpus/Analysis/FrameAnalyser.cpp
+        Source/Processor/Corpus/Analysis/LowPassFilter.cpp
+        Source/Processor/Corpus/Analysis/CorpusAnalysis.cpp
+        Source/Processor/Corpus/Analysis/CorpusIndex.cpp
+        Source/Processor/Corpus/Analysis/MapLayout.cpp
 )
 
 # -Werror goes on Kit-Cat's own files only. The ArsNovaUI and JUCE sources compiled into the same
@@ -173,7 +173,7 @@ add_executable(KitCat_Tests
         Tests/Integration/CorpusFileTests.cpp
         Tests/Integration/CorpusLoaderTests.cpp
         Tests/Integration/StateTests.cpp
-        Tests/Integration/EditorGestureTests.cpp
+        Tests/Integration/EditorWiringTests.cpp
 )
 
 target_compile_features(KitCat_Tests PRIVATE cxx_std_20)

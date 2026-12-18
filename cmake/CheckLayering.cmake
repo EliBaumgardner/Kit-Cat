@@ -1,63 +1,56 @@
-# Fails when a source folder includes one it may not, and proves the folders form no cycle.
+# Fails when a source folder includes one ranked at or above it, or when a folder under Source is
+# missing from the ranks.
 #
-# The folders, lowest first, and what each may include besides itself:
-#   Analysis   nothing: FluCoMa and juce_core only
-#   Audio      Analysis
-#   State      Analysis, Audio (Parameters takes its ranges and defaults from them)
-#   Processor  Analysis, Audio, State
-#   Map        Analysis
-#   UI         Analysis, State (ParameterPanel edits the parameters)
-#   Editor     everything above
-#   Probe      Analysis
+# The ranks follow the two roots and the processor's layers, highest first:
+#   Editor                     the editor and everything it shows; builds on the processor
+#   Probe                      the KitCatProbe command line; runs the analysis alone
+#   Processor                  the processor root, which owns every layer below
+#   Processor/Corpus           builds a corpus off the audio thread and publishes it to it
+#   Processor/Document         the saved state: parameters, identifiers, note mappings
+#   Processor/Playback         the audio thread: live input, analysis, matching, slice playback
+#   Processor/Channels         the lock-free channels from the audio thread to the editor
+#   Processor/Corpus/Analysis  slicing, descriptors, the map layout and the matching index
 #
-# Every folder may include only folders earlier in this order, which the first loop checks, so
-# no chain of includes between folders can come back to where it started. A folder under Source
-# that is not in the order fails the check, so a new one cannot slip past it.
+# A file may include its own folder or any folder ranked below it, never one at or above it,
+# so no chain of includes between folders can come back to where it started.
 #
 # Run as: cmake -DSOURCE_DIR=<repo>/Source -P CheckLayering.cmake
 
-set(order Analysis Audio State Processor Map UI Editor Probe)
-
-set(allowed_Analysis "")
-set(allowed_Audio Analysis)
-set(allowed_State Analysis Audio)
-set(allowed_Processor Analysis Audio State)
-set(allowed_Map Analysis)
-set(allowed_UI Analysis State)
-set(allowed_Editor Analysis Audio State Processor Map UI)
-set(allowed_Probe Analysis)
+set(ranks
+    Editor
+    Probe
+    Processor
+    Processor/Corpus
+    Processor/Document
+    Processor/Playback
+    Processor/Channels
+    Processor/Corpus/Analysis
+)
 
 set(violations "")
-set(earlier "")
 
-foreach(folder IN LISTS order)
-    foreach(dependency IN LISTS allowed_${folder})
-        if(NOT dependency IN_LIST earlier)
-            list(APPEND violations "${folder} is allowed ${dependency}, which is not below it")
-        endif()
-    endforeach()
+file(GLOB_RECURSE entries LIST_DIRECTORIES true RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/*")
 
-    list(APPEND earlier ${folder})
-endforeach()
-
-file(GLOB folders LIST_DIRECTORIES true RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/*")
-
-foreach(folder IN LISTS folders)
-    if(IS_DIRECTORY "${SOURCE_DIR}/${folder}" AND NOT folder IN_LIST order)
-        list(APPEND violations "Source/${folder} is not in the layering order")
+foreach(entry IN LISTS entries)
+    if(IS_DIRECTORY "${SOURCE_DIR}/${entry}" AND NOT entry IN_LIST ranks)
+        list(APPEND violations "Source/${entry} is not in the ranks")
     endif()
 endforeach()
 
-foreach(folder IN LISTS order)
+foreach(folder IN LISTS ranks)
+    list(FIND ranks "${folder}" folderRank)
+
     file(GLOB sources "${SOURCE_DIR}/${folder}/*.h" "${SOURCE_DIR}/${folder}/*.cpp")
 
     foreach(source IN LISTS sources)
-        file(STRINGS "${source}" includes REGEX "^#include \"[A-Za-z]+/")
+        file(STRINGS "${source}" includes REGEX "^#include \"[A-Za-z/]+/[A-Za-z]+\\.h\"")
 
         foreach(line IN LISTS includes)
-            string(REGEX REPLACE "^#include \"([A-Za-z]+)/.*$" "\\1" included "${line}")
+            string(REGEX REPLACE "^#include \"([A-Za-z/]+)/[A-Za-z]+\\.h\".*$" "\\1" included "${line}")
 
-            if(NOT included STREQUAL folder AND NOT included IN_LIST allowed_${folder})
+            list(FIND ranks "${included}" includedRank)
+
+            if(NOT included STREQUAL folder AND NOT includedRank GREATER folderRank)
                 list(APPEND violations "${source}: ${line}")
             endif()
         endforeach()

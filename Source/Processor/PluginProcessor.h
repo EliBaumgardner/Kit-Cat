@@ -1,14 +1,14 @@
 #pragma once
 
-#include "Audio/AudioUIBridge.h"
-#include "Audio/CorpusPublisher.h"
-#include "Audio/LiveInput.h"
-#include "Audio/SlicePlayer.h"
-#include "Audio/TargetAnalyser.h"
-#include "Audio/TargetMatcher.h"
-#include "Processor/CorpusLoader.h"
-#include "State/NoteMappings.h"
-#include "State/StateIdentifiers.h"
+#include "Processor/Channels/AudioUIBridge.h"
+#include "Processor/Corpus/CorpusPublisher.h"
+#include "Processor/Playback/LiveInput.h"
+#include "Processor/Playback/SlicePlayer.h"
+#include "Processor/Playback/TargetAnalyser.h"
+#include "Processor/Playback/TargetMatcher.h"
+#include "Processor/Corpus/CorpusLoader.h"
+#include "Processor/Document/NoteMappings.h"
+#include "Processor/Document/StateIdentifiers.h"
 
 #include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
 

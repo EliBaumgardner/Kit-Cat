@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Analysis/CorpusAnalysis.h"
+#include "Processor/Corpus/Analysis/CorpusAnalysis.h"
 #include "Support/TestAudioFiles.h"
 
 namespace

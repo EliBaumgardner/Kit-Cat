@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Audio/CommandFifo.h"
+#include "Processor/Channels/CommandFifo.h"
 
 #include <thread>
 

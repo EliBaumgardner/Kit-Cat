@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Audio/CorpusPublisher.h"
-#include "Audio/SlicePlayer.h"
+#include "Processor/Corpus/CorpusPublisher.h"
+#include "Processor/Playback/SlicePlayer.h"
 #include "Support/TestCorpus.h"
 
 #include <functional>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "State/NoteMappings.h"
-#include "UI/KeyboardBar.h"
+#include "Processor/Document/NoteMappings.h"
+#include "Editor/KeyboardBar.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

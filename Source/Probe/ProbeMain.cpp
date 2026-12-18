@@ -1,4 +1,4 @@
-#include "Analysis/CorpusAnalysis.h"
+#include "Processor/Corpus/Analysis/CorpusAnalysis.h"
 
 #include <iostream>
 

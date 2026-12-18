@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Editor/MappingSession.h"
-#include "State/StateIdentifiers.h"
+#include "Processor/Document/StateIdentifiers.h"
 
 namespace
 {

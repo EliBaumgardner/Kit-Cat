@@ -1,5 +1,5 @@
 #include "Processor/PluginProcessor.h"
-#include "State/Parameters.h"
+#include "Processor/Document/Parameters.h"
 
 #include <cmath>
 

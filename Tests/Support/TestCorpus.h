@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Analysis/CorpusAnalysis.h"
+#include "Processor/Corpus/Analysis/CorpusAnalysis.h"
 
 /*
     Synthetic corpora for tests. makeTestCorpus makes sliceCount slices with random MFCCs and

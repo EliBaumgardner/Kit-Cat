@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "State/Parameters.h"
+#include "Processor/Document/Parameters.h"
 #include "Support/TestProcessor.h"
 
 namespace

@@ -1,15 +1,15 @@
 #pragma once
 
-#include "Audio/AudioUIBridge.h"
-#include "Audio/CorpusPublisher.h"
-#include "Audio/SlicePlayer.h"
-#include "Map/CorpusMap.h"
+#include "Processor/Channels/AudioUIBridge.h"
+#include "Processor/Corpus/CorpusPublisher.h"
+#include "Processor/Playback/SlicePlayer.h"
+#include "Editor/CorpusMap.h"
 #include "Editor/MappingSession.h"
-#include "Processor/CorpusLoader.h"
-#include "State/NoteMappings.h"
-#include "UI/ParameterPanel.h"
-#include "UI/CorpusBar.h"
-#include "UI/KeyboardBar.h"
+#include "Processor/Corpus/CorpusLoader.h"
+#include "Processor/Document/NoteMappings.h"
+#include "Editor/ParameterPanel.h"
+#include "Editor/CorpusBar.h"
+#include "Editor/KeyboardBar.h"
 
 #include <ArsNovaUI/PopupWindow.h>
 #include <ArsNovaUI/ScaledView.h>

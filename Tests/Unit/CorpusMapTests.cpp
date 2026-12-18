@@ -1,4 +1,4 @@
-#include "Map/CorpusMap.h"
+#include "Editor/CorpusMap.h"
 
 #include "Support/TestCorpus.h"
 
@@ -10,9 +10,8 @@
 /*
     The map's own keyboard and screen-reader control, through its keyPressed and its accessibility
     handler. Which component JUCE sends a key to is JUCE's business; these check what the map does
-    with one. The slices sit where makeSpreadTestCorpus puts them. JUCE gives a component an
-    accessibility handler only once it is in a window, so the accessibility test adds the map to
-    the desktop without showing it.
+    with one. The slices sit where makeSpreadTestCorpus puts them. The accessibility test takes the
+    handler from the map's own createAccessibilityHandler, so the map never goes on the desktop.
 */
 
 namespace
@@ -175,11 +174,7 @@ TEST_CASE("A screen reader reads the focused slice and can press it", "[map][acc
 {
     MapWithCorpus fixture;
 
-    fixture.map.addToDesktop(0);
-
-    const juce::ScopeGuard removeFromDesktop { [&fixture] { fixture.map.removeFromDesktop(); } };
-
-    juce::AccessibilityHandler* handler = fixture.map.getAccessibilityHandler();
+    const std::unique_ptr<juce::AccessibilityHandler> handler = fixture.map.createAccessibilityHandler();
 
     REQUIRE(handler != nullptr);
     REQUIRE(handler->getValueInterface() != nullptr);

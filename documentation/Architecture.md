@@ -25,16 +25,16 @@ References run from the editor into the processor and never back. The editor tak
 
 | Layer | Members | Folder | Thread |
 |---|---|---|---|
-| 1. Settings | `parameters`, `settings`, `colourPresets`, `undoManager`, `noteMappings` | `Source/Processor/`, `Source/State/` | message; the parameters' raw values and `noteMappings.sliceFor` are also read on audio |
-| 2. Corpus | `corpusLoader`, `corpusPublisher` | `Source/Processor/`, `Source/Analysis/`, `Source/Audio/` | analysed on a worker, published on message, read on audio |
-| 3. Live engine | `liveInput`, `targetAnalyser`, `targetMatcher`, `slicePlayer` | `Source/Audio/` | audio |
-| 4. Output channels | `audioUIBridge`, the `AudioBuffer` | `Source/Audio/` | written on audio, read elsewhere |
+| 1. Settings | `parameters`, `settings`, `colourPresets`, `undoManager`, `noteMappings` | `Source/Processor/Document/` | message; the parameters' raw values and `noteMappings.sliceFor` are also read on audio |
+| 2. Corpus | `corpusLoader`, `corpusPublisher` | `Source/Processor/Corpus/`, with the analysis in `Source/Processor/Corpus/Analysis/` | analysed on a worker, published on message, read on audio |
+| 3. Live engine | `liveInput`, `targetAnalyser`, `targetMatcher`, `slicePlayer` | `Source/Processor/Playback/` | audio |
+| 4. Output channels | `audioUIBridge`, the `AudioBuffer` | `Source/Processor/Channels/` | written on audio, read elsewhere |
 
 ### 2.1 Settings
 
 The settings are the state that is saved with a project.
 
-- **`parameters`** is a `juce::AudioProcessorValueTreeState` built from `Parameters::createLayout`. `Parameters` (`Source/State/Parameters`) is the one table of the sixteen numeric, choice and on-off settings: for each its `StateIdentifiers` key (also the parameter ID), the name a host shows, its range, default, decimal places and suffix, and whether a host may automate it. The analysis settings are not automatable, because they take effect only at the next analysis; the live matching and playback settings are.
+- **`parameters`** is a `juce::AudioProcessorValueTreeState` built from `Parameters::createLayout`. `Parameters` (`Source/Processor/Document/Parameters`) is the one table of the sixteen numeric, choice and on-off settings: for each its `StateIdentifiers` key (also the parameter ID), the name a host shows, its range, default, decimal places and suffix, and whether a host may automate it. The analysis settings are not automatable, because they take effect only at the next analysis; the live matching and playback settings are.
 - **`settings`** is `parameters.state`, a `ValueTree` of type `KitCatState`. Each parameter's value is the `value` property of its `PARAM` child (found by `getChildWithProperty` on `Parameters::idProperty`), which `ParameterPanel` edits through `undoManager`; the value tree state passes the change to the parameter and tells the host. The tree's own properties are `CorpusPath`, `MidiMappings` and `MidiLearn`, which are not parameters.
 - **`colourPresets`** holds the theme presets of ArsNovaUI's settings menu.
 - **`noteMappings`** (`NoteMappings`) is the table of which slice each of the 128 MIDI notes plays. `map`, `unmapNote`, `unmapSlice` and `clear` write the `MidiMappings` property of `settings` through `undoManager`, as text of `note:slice` pairs in ascending note order, for example `60:4,64:9`. Its listener on `settings` parses that text into 128 private atomics, read through `sliceFor`, and then calls `onChanged`. A pair whose note is outside 0 to 127, or whose slice is not a plain number from 0 to `maximumSlice`, is skipped. An edit, an undo, a redo and a restored state all reach the table through that one listener. A mapping names a slice by its index in the corpus that was loaded when it was made, so loading another corpus leaves the table as it was. `isLearnEnabled` and `setLearnEnabled` read and write `MidiLearn`, whether a played note maps to the selected slice.
@@ -86,10 +86,10 @@ One block, in order:
 
 | Member | Folder | Job |
 |---|---|---|
-| `corpusBar` (`CorpusBar`) | `Source/UI/` | Load, Analyse again, Save, Load analysis, Settings, and the loader's status text |
-| `parameterPanel` (`ParameterPanel`) | `Source/UI/` | every parameter, in three sections, with a `PanelResizer` for its width |
-| `corpusMap` (`CorpusMap`) | `Source/Map/` | the map: one dot per slice, the live puck and the flashes, mouse and keyboard playback and the selected slice |
-| `keyboardBar` (`KeyboardBar`) | `Source/UI/` | the octave buttons and range, a status line, Learn, Unmap and Clear all, and the keys, which show mapped, selected and pressed notes |
+| `corpusBar` (`CorpusBar`) | `Source/Editor/` | Load, Analyse again, Save, Load analysis, Settings, and the loader's status text |
+| `parameterPanel` (`ParameterPanel`) | `Source/Editor/` | every parameter, in three sections, with a `PanelResizer` for its width |
+| `corpusMap` (`CorpusMap`) | `Source/Editor/` | the map: one dot per slice, the live puck and the flashes, mouse and keyboard playback and the selected slice |
+| `keyboardBar` (`KeyboardBar`) | `Source/Editor/` | the octave buttons and range, a status line, Learn, Unmap and Clear all, and the keys, which show mapped, selected and pressed notes |
 | `mappingSession` (`MappingSession`) | `Source/Editor/` | the rules that turn clicks on the map and the keys and received notes into edits of `noteMappings` |
 | `lookAndFeel`, `interfaceSettings`, `workspace`, `scaledView`, `settingsLauncher`, `fileChooser` | ArsNovaUI, JUCE | theme, the per-computer interface settings, interface zoom, the settings pop-up, file dialogs |
 
@@ -101,7 +101,7 @@ The map is a component that holds the published corpus by `shared_ptr`, so the c
 
 ### 3.2 Bars and panels
 
-`CorpusBar` and `ParameterPanel` derive from ArsNovaUI's `Bar` and are built from its generic components (`ButtonPane`, `ItemSelector`, `LabeledEditor`, `CaptionLabel`). `CorpusBar` holds only callbacks (`onLoad`, `onAnalyse`, `onSaveAnalysis`, `onLoadAnalysis`, `onSettings`), which the editor assigns. `ParameterPanel` edits the parameters, which is why `UI` may include `State`: each value editor is bound to its parameter's `PARAM` child, with the range, decimals and suffix from `Parameters`, and the selectors and the live matching switch write that child's `value` and listen to it, so every control follows an undo, an automation move or a restored state.
+`CorpusBar` and `ParameterPanel` derive from ArsNovaUI's `Bar` and are built from its generic components (`ButtonPane`, `ItemSelector`, `LabeledEditor`, `CaptionLabel`). `CorpusBar` holds only callbacks (`onLoad`, `onAnalyse`, `onSaveAnalysis`, `onLoadAnalysis`, `onSettings`), which the editor assigns. `ParameterPanel` edits the parameters, which is why the editor includes `Processor/Document`: each value editor is bound to its parameter's `PARAM` child, with the range, decimals and suffix from `Parameters`, and the selectors and the live matching switch write that child's `value` and listen to it, so every control follows an undo, an automation move or a restored state.
 
 `KeyboardBar` is a `Bar` too. It holds the keys (ArsNovaUI's `PianoKeyboard`), a status line, an octave pane, a range label and the Learn, Unmap and Clear all buttons. Its only logic is its own: the octave buttons shift the keys by a whole octave, and each is disabled when a whole octave more does not fit in MIDI's 0 to 127. A press on a key calls `onKeyPressed(note, KeyGesture::Pressed)`; each key a drag reaches afterwards calls it with `KeyGesture::Dragged`. It tells the two apart with a mouse listener on the keys, which relies on JUCE calling a component's own mouse handler before its listeners: the keyboard reports the pressed key before the listener marks the press as begun. The editor draws the selection through `showSelection`, and mappings, pressed keys and status straight into its public children: `pianoKeyboard`, `statusLabel`, `learnButton` and `unmapButton`.
 
@@ -165,18 +165,20 @@ These figures are measured by `LiveMatchingTests.cpp`, which feeds a tone into `
 
 ## 7. Folders and dependency direction
 
-| Folder | Layer | Includes from |
-|---|---|---|
-| `Source/Analysis/` | `SliceAnalysis`, `LowPassFilter`, `MapLayout`, `CorpusIndex`, `CorpusAnalysis` | nothing (JUCE and FluCoMa only) |
-| `Source/Audio/` | the live engine, the publisher and the bridge | `Analysis` |
-| `Source/State/` | `StateIdentifiers`, `Parameters`, `NoteMappings`: the saved state's keys, the parameter table and the note table | `Analysis`, `Audio` |
-| `Source/Processor/` | `KitCatAudioProcessor` and `CorpusLoader` | `Analysis`, `Audio`, `State` |
-| `Source/Map/` | `CorpusMap` | `Analysis` |
-| `Source/UI/` | `CorpusBar`, `KeyboardBar`, `ParameterPanel` | `Analysis`, `State` |
-| `Source/Editor/` | `KitCatAudioProcessorEditor` and `MappingSession` | every folder above |
-| `Source/Probe/` | `KitCatProbe`, a command-line run of the analysis | `Analysis` |
+The folders follow the two roots of section 1 and the processor's layers of section 2. Everything the processor owns sits under `Source/Processor/`, the processor itself at its root and each layer in a folder of its own; everything the editor owns sits in `Source/Editor/`.
 
-Each folder includes only folders above it in the table, so no chain of includes between folders can come back to where it started. `cmake/CheckLayering.cmake` holds that order and the folders each may include; it fails when an `#include "<folder>/..."` reaches a folder its own may not include, when the allowed folders themselves would allow a cycle, and when a folder under `Source/` is missing from the order, and ctest runs it as `KitCat_Layering`. `State` includes `Analysis` and `Audio` only for the ranges and defaults `Parameters` takes from them. `KitCatAudioProcessor::createEditor` is defined in `Editor/PluginEditor.cpp`, so the processor never includes the editor. `MappingSession` holds no widgets, so the keyboard bar and the map meet only in the editor. Of the folders, only `Map`, `UI` and `Editor` also include headers from the ArsNovaUI submodule. `KitCatProbe` compiles only `Source/Analysis/` and `ProbeMain.cpp`, so it runs an analysis from the command line with no plugin, editor or audio code.
+| Folder | What it holds | Includes from |
+|---|---|---|
+| `Source/Editor/` | `KitCatAudioProcessorEditor`, `MappingSession`, and the views: `CorpusBar`, `ParameterPanel`, `CorpusMap`, `KeyboardBar` | every folder below |
+| `Source/Probe/` | `KitCatProbe`, a command-line run of the analysis | `Processor/Corpus/Analysis` |
+| `Source/Processor/` | `KitCatAudioProcessor`, which owns every layer below | every `Processor` folder below |
+| `Source/Processor/Corpus/` | layer 2: `CorpusLoader`, which runs an analysis on a worker, and `CorpusPublisher`, which hands the result to the audio thread | `Document`, `Playback`, `Channels`, `Corpus/Analysis` |
+| `Source/Processor/Document/` | layer 1: `StateIdentifiers`, `Parameters`, `NoteMappings`, the saved state | `Playback`, `Corpus/Analysis` |
+| `Source/Processor/Playback/` | layer 3: `LiveInput`, `TargetAnalyser`, `TargetMatcher`, `SlicePlayer`, the audio thread | `Channels`, `Corpus/Analysis` |
+| `Source/Processor/Channels/` | layer 4: `AudioUIBridge` and `CommandFifo`, the lock-free channels out of the audio thread | nothing |
+| `Source/Processor/Corpus/Analysis/` | `SliceAnalysis`, `FrameAnalyser`, `LowPassFilter`, `MapLayout`, `CorpusIndex`, `CorpusAnalysis`: what a corpus is and how it is made | nothing (JUCE and FluCoMa only) |
+
+Each folder includes only folders below it in the table, so no chain of includes between folders can come back to where it started. `cmake/CheckLayering.cmake` holds that ranking; it fails when an `#include "<folder>/..."` reaches a folder ranked at or above the includer's own, and when a folder under `Source/` is missing from the ranks, and ctest runs it as `KitCat_Layering`. The ranks differ from the order of section 2's layers in two places, both for a reason in the code: `Corpus` sits above `Document` because `CorpusLoader` writes `CorpusPath`, and `Document` above `Playback` because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`. `Corpus/Analysis` is a folder of its own because it is a unit by itself: it builds without the rest of the plugin, which `KitCatProbe` relies on, and the audio thread reads only its finished `Result`. `KitCatAudioProcessor::createEditor` is defined in `Editor/PluginEditor.cpp`, so the processor never includes the editor. The editor's six classes all serve one window and share no subsystem large enough for a folder, so they stay together; `MappingSession` holds no widgets, so the keyboard bar and the map meet only in the editor. Only `Editor` includes headers from the ArsNovaUI submodule. `KitCatProbe` compiles only `Source/Processor/Corpus/Analysis/` and `ProbeMain.cpp`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
 The folders are not separate static libraries. The analysis code includes FluCoMa headers that define functions outside a class, and a second library compiling them would break the one-definition rule; the layering check keeps the direction instead.
 
@@ -200,8 +202,8 @@ The tests use [Catch2](https://github.com/catchorg/Catch2) v3 and live in `Tests
 | `PlaybackTests` | When every slot is busy, a new grain takes over a grain and a new slice takes over a slice, leaving the other kind playing. A sound starts at its own sample. A `Play` command replaces the slice before it; `FadeOutAll` fades over the crossfade. A slice length plays past the slice into its file. A grain lasts as long in time at 96 kHz. Overlapping grains stay at the level of one. A new corpus generation silences every slot. A corpus replaced during a block stays alive until the block ends and is freed at the next collection, and one replaced between blocks is freed at once. |
 | `RealtimeTests` | 600 blocks of live matching, MIDI notes with system exclusive messages, mouse playback, parameter changes (including live matching on and off, the crossfade and the slice length) and a corpus swap, run under RealtimeSanitizer. Any allocation, lock or blocking call in `processBlock` aborts the test with a stack trace. Built only with `KITCAT_REALTIME_SANITIZER`. |
 | `CorpusMapTests` | The map wants keyboard focus; the first arrow key focuses the selected slice, or slice 0; each arrow moves to the nearest slice in its direction and stays put when there is none; Return and Space press the focused slice; nothing is pressed with no focus or while the map is frozen; Cmd+Z, letters and Tab are passed on; a new corpus clears the focus; the accessibility value names the focused slice and the press action presses it. |
-| `EditorGestureTests` | Opens the editor in a small always-on-top window and plays the mapping gestures through the window's `ComponentPeer`, so JUCE's own mouse and key dispatch runs: a key then a dot maps; a dot then two keys maps both; dragging across keys with a dot selected maps only the pressed key; dragging onto a mapped key plays it; right-click unmaps, Cmd+Z restores and Cmd+Shift+Z redoes; Unmap starts disabled and unmaps the selected key; Learn toggles learn; a new corpus drops the selected dot; and the map's arrows and Return map the selected key. macOS hits a window only where it is frontmost, so each test is skipped when the window cannot receive clicks (no window server, or another window covering it). |
-| `KitCat_Layering` | No source folder includes one it may not, the allowed includes form no cycle, and every folder is in the order (section 7). |
+| `EditorWiringTests` | Builds the editor as a host does but never puts it on the desktop, so no window opens, and checks that its wiring turns the mapping gestures into edits, selections and sound. A dot or a button is clicked through its own `mouseDown` and `mouseUp`; a key goes in through the keyboard bar's `onKeyPressed` and `onKeyRightClicked`; Cmd+Z goes to the editor's `keyPressed`. A key then a dot maps and plays; a dot then two keys maps both; dragging onto a mapped key plays it without mapping or selecting; right-click unmaps, Cmd+Z restores and Cmd+Shift+Z redoes; Unmap is enabled only with a mapping to remove; Learn toggles learn; a new corpus drops the selected dot; and the map's arrows and Return map the selected key. |
+| `KitCat_Layering` | No source folder includes one ranked at or above it, so the folders form no cycle, and every folder is in the ranks (section 7). |
 
 ```bash
 cmake --build build --target KitCat_Tests
@@ -220,4 +222,4 @@ cmake --build build-rtsan --target KitCat_RealtimeTests && build-rtsan/KitCat_Re
 
 Three more build options exist for checking. `KITCAT_ADDRESS_SANITIZER` builds everything with AddressSanitizer and UndefinedBehaviorSanitizer. `KITCAT_WARNINGS_AS_ERRORS` turns warnings in Kit-Cat's own sources into errors. `KITCAT_FUNCTION_EFFECTS` (upstream clang 20 or later) warns wherever `processBlock` calls a function not marked `[[clang::nonblocking]]`; JUCE marks none of its own, so it is a list to read rather than a gate. Sanitizer builds never install the plugin. CI builds every format with warnings as errors, runs the tests, validates the Audio Unit with `auval`, and runs the RealtimeSanitizer and AddressSanitizer tests in jobs of their own.
 
-`CorpusMapTests` and `EditorGestureTests` check the interface's keyboard navigation and mapping gestures; a test run opens the editor window briefly in the top-left corner of the main screen. Drawing and layout are still checked by eye.
+`CorpusMapTests` and `EditorWiringTests` check the interface's keyboard navigation and mapping gestures without opening a window. Two things are left to a check by hand in a host: which component JUCE sends a click or key to, and the keyboard bar telling a pressed key from one a drag reaches, which rests on JUCE calling a component's own mouse handler before its listeners. Drawing and layout are also checked by eye.

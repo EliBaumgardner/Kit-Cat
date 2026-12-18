@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Analysis/MapLayout.h"
+#include "Processor/Corpus/Analysis/MapLayout.h"
 
 #include <flucoma/algorithms/public/UMAP.hpp>
 
