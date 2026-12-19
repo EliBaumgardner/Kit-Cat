@@ -4,12 +4,13 @@ import KitCat.Interface;
 import std;
 
 /*
-    The bar along the top of the window: a file pane (load a sample or a folder, analyse again), an
-    analysis pane (save and load an analysis), a settings button, and statusLabel in the space
-    between, which shows CorpusLoader's status. The analysis and settings panes together span
-    panelWidth, the parameter panel's width, so they line up above it. It holds no logic of its
-    own: each button calls one of onLoad, onAnalyse, onSaveAnalysis, onLoadAnalysis and
-    onSettings, which KitCatAudioProcessorEditor assigns along with panelWidth.
+    CorpusBar is the bar along the top of the window. Its buttons load a sample or a folder, analyse
+    it again, save and load an analysis and open the settings menu, and statusLabel shows
+    CorpusLoader's status.
+
+    CorpusBar holds no logic. Each button calls a callback that KitCatAudioProcessorEditor assigns:
+    onLoad, onAnalyse, onSaveAnalysis, onLoadAnalysis or onSettings. The editor also sets
+    panelWidth, which lines the right-hand buttons up above ParameterPanel.
 */
 
 export class CorpusBar : public ArsNovaUI::Bar

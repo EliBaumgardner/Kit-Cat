@@ -7,20 +7,14 @@ import std;
 import :TargetAnalyser;
 
 /*
-    The live input on its way to TargetAnalyser, at the corpus rate whatever the host's: push takes
-    one host-rate sample, low-passes it below the corpus's Nyquist frequency when the host rate is
-    higher, resamples it to SliceAnalysis::sampleRate by linear interpolation, and keeps the
-    resampled samples in a ring. Output samples fall every inputStep input samples; nextPosition
-    measures the next one from the previous input sample (0) toward this one (1). It returns true
-    when a hop has completed, every hopSize corpus-rate samples. window then copies the last
-    windowSize samples, oldest first, into a buffer it owns.
+    LiveInput brings the live input to the corpus rate for TargetAnalyser, whatever the host rate
+    is. push takes one host-rate sample, low-passes it when the host rate is higher, resamples it
+    into a ring, and returns true each time a hop of hopSize corpus-rate samples completes. window
+    then copies the last windowSize samples, oldest first.
 
-    prepare sets the host rate and resets; reset fills the ring with silence and clears the filter
-    and the hop count, so no input from before it reaches a window after it. Neither push, window
-    nor reset allocates or locks, so they run on the audio thread.
-
-    KitCatAudioProcessor prepares it in prepareToPlay, resets it when live matching is turned on,
-    and pushes every input sample while live matching is on, analysing each completed hop.
+    KitCatAudioProcessor calls reset when live matching is turned on, so no input from before
+    reaches a window. push, window and reset never allocate or lock, so they run on the audio
+    thread.
 */
 
 export class LiveInput

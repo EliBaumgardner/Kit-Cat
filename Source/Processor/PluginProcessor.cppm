@@ -20,48 +20,26 @@ import :TargetAnalyser;
 import :TargetMatcher;
 
 /*
-    The plugin instance without its editor, owner of everything the sound depends on: the settings,
-    the corpus and its analysis, the table of MIDI note mappings, the live engine and the bridge to
-    the screen. It outlives any editor window. The host creates KitCatPlugin, which derives from it
-    and adds the editor, so the processor builds and links without any editor code; on its own it
-    has no editor (hasEditor is false and createEditor returns nullptr).
+    KitCatAudioProcessor is the Kit-Cat plugin instance without its window. It owns everything the
+    sound depends on, so playback, saving and analysis go on while no editor is open. The host
+    creates KitCatPlugin, which derives from it and adds the editor.
 
-    parameters is the AudioProcessorValueTreeState of every numeric, choice and on-off setting
-    (Parameters), each a host parameter with its range, so a host can show it and automate the
-    live matching and playback ones. Its state, settings, is one ValueTree of type KitCatState: a
-    PARAM child per parameter, plus the CorpusPath, MidiMappings and MidiLearn properties. The
-    audio thread reads parameter values through the atomics getRawParameterValue gives;
-    noteMappings listens to MidiMappings. undoManager holds the edits made in the editor; the host
-    parameters themselves are not undone through it.
+    The saved state is settings, the state tree of the AudioProcessorValueTreeState parameters. Each
+    host parameter is a PARAM child of settings, and CorpusPath, MidiMappings and MidiLearn are
+    properties of the tree. setStateInformation sets the parameters at once from any thread, then
+    restoreProperties copies the properties on the message thread and calls CorpusLoader::restore to
+    reopen the saved corpus.
 
-    getStateInformation saves settings with colourPresets, StateVersion and the published
-    corpus's analysis (AnalysisData). setStateInformation reads a saved state of this version or
-    the first one, in which each setting was a property of the tree: it sets every parameter from
-    the saved value (the value of the parameter's PARAM child, or in the first version the tree's
-    property), brought into its range, or from its default when the state has none or it is not
-    a number, ignores properties it does not know, copies CorpusPath, MidiMappings and
-    MidiLearn (each back to its default when absent), keeps the current colour presets when the
-    state has none, clears the undo history and calls CorpusLoader::restore. The parameters are
-    set at once from any thread; the rest (restoreProperties) runs on the message thread, which the
-    tree, its listeners and the analysis job belong to, posted there when the host restores from
-    another. A change to the mappings, the MIDI learn switch or the corpus tells the
-    host the project has changed (updateHostDisplay).
+    Each call to processBlock handles one audio block, the stretch of audio the host passes in one
+    call. runSamples walks the block in time order, so each MIDI note-on and each completed hop of
+    live input starts its sound at its own sample. A note-on that noteMappings maps starts its slice
+    in SlicePlayer. With live matching on, LiveInput, TargetAnalyser and TargetMatcher turn the
+    input into grains. The output holds only what SlicePlayer plays, and AudioUIBridge tells the
+    editor what was played.
 
-    processBlock reads the parameters once into BlockSettings (readBlockSettings) and goes through
-    the block in time order (runSamples): each input sample is read before the player renders over
-    it, and each event and hop starts its sound at its own sample. At each MIDI event's sample, a
-    note-on whose note noteMappings maps starts that slice at the note's velocity and sends a
-    flash; every note-on and note-off also goes to AudioUIBridge as a note event, and a note-off
-    stops nothing; handleMidiEvent reads the raw bytes, since building a juce::MidiMessage
-    allocates for messages over 8 bytes. With live matching on, each input sample, mixed to mono,
-    goes into LiveInput, and at each completed hop TargetAnalyser reads the last window; above the
-    input gate TargetMatcher picks a slice, which starts as a grain at that sample, with a gain
-    following the input's level and scaled down by how many grains overlap, and AudioUIBridge gets
-    a flash and a puck. Turning live matching on empties LiveInput, so no input from before reaches
-    a window; turning it off sends one inactive puck (switchLiveMatching). SlicePlayer replaces the
-    input with the slices and grains. The block holds CorpusPublisher::BlockScope for its whole
-    length and is declared nonblocking: it never allocates, locks or waits. getTailLengthSeconds is
-    the longest the published corpus can sound after the input stops.
+    processBlock is declared nonblocking: it never allocates, locks or waits. It holds a
+    CorpusPublisher::BlockScope for the whole block, so the corpus it reads stays alive until the
+    block ends.
 */
 
 export class KitCatAudioProcessor : public juce::AudioProcessor, private juce::ValueTree::Listener
@@ -101,7 +79,7 @@ public:
     juce::ValueTree settings;
     juce::ValueTree colourPresets { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
 
-    CorpusPublisher corpusPublisher;
+     CorpusPublisher corpusPublisher;
 
     SlicePlayer slicePlayer;
 

@@ -7,30 +7,18 @@ import std;
 import :TargetAnalyser;
 
 /*
-    The chooser of the corpus slice that answers a window of live input. match takes the window's
-    TargetFeatures, a corpus and the Settings of the block (pitchWeight, candidateCount and
-    repetitionPenalty), finds the candidateCount slices closest to it, picks one of them
-    at random with closer ones more likely, and returns its index, its map position and the
-    input's level. It remembers the last 8 slices it chose, and forgets them when the corpus's
-    generation changes, so slices of a new corpus are never held back by an old one's.
+    TargetMatcher chooses the corpus slice that answers a window of live input. match finds the
+    candidateCount slices closest to the window's TargetFeatures through CorpusIndex::search, then
+    picks one of them at random, closer ones more likely.
 
-    Closeness is the distance between the window's MFCCs and each slice's, both standardised with
-    the corpus's CorpusIndex, leaving out the first coefficient, which mostly follows loudness.
-    When the window and the slice both have a pitch read with confidence above
-    SliceAnalysis::voicedConfidence, pitchWeight (0 to 1) moves the distance from timbre toward
-    the difference in octaves. A slice among the last 8 has its distance multiplied by
-    1 + 4 x repetitionPenalty. SliceDistance computes that distance for one slice; it is never
-    below the timbre share times the timbre distance, which is the bound CorpusIndex::search
-    prunes with. The search walks the KD-tree with fixed arrays, so match never allocates.
-    selectCandidate weights each candidate by the inverse of its distance and draws one with a
-    linear congruential step. reset forgets the recent slices and restarts the random sequence.
+    SliceDistance is the distance: MFCC distance, moved toward the pitch difference in octaves by
+    pitchWeight when both sides have a pitch. A slice among the last few chosen has its distance
+    raised by repetitionPenalty, so live matching does not keep repeating one slice. The recent
+    slices are forgotten when the corpus generation changes.
 
-    KitCatAudioProcessor::processBlock calls match on the audio thread for each hop above the input
-    gate, and prepareToPlay calls reset. A sliceIndex of -1 means the corpus has no index, was
-    made at a rate other than SliceAnalysis::sampleRate, or has more MFCCs than
-    TargetAnalyser::maximumCoefficients (canMatch, which also forgets the recent slices when the
-    generation changes); CorpusAnalysis::validate refuses such a corpus, so this is a second
-    guard.
+    match runs on the audio thread for each hop above the input gate and never allocates. A
+    sliceIndex of -1 means the corpus cannot be matched (canMatch): it has no index, another rate,
+    or more coefficients than TargetAnalyser::maximumCoefficients.
 */
 
 export class TargetMatcher

@@ -6,24 +6,18 @@ import std;
 import :StateIdentifiers;
 
 /*
-    The table of which corpus slice each of the 128 MIDI notes plays. sliceFor gives a note's
-    slice: the index of its slice in the corpus, or unmapped when the note plays nothing or is not
-    a MIDI note (0 to 127). The table is saved in the settings ValueTree as the text of its
-    MidiMappings property, one note:slice pair for each mapped note ("60:4,64:9"), and kept a
-    second time in 128 atomics, because the audio thread can read neither the tree nor a string.
+    NoteMappings is the table of which corpus slice each of the 128 MIDI notes plays. It is saved as
+    the MidiMappings property of the settings tree, as note:slice pairs ("60:4,64:9"), and copied
+    into 128 atomics because the audio thread can read neither a tree nor a string. processBlock
+    reads a note's slice through sliceFor, which gives unmapped for none.
 
-    map, unmapNote, unmapSlice and clear each write the changed table to that property through the
-    UndoManager, and none of them stores into the atomics. Whenever the property changes, by one
-    of those calls, an undo, a redo or a restored state, the text is read back and onChanged is
-    called. Reading skips a pair whose note is not 0 to 127, whose slice is not a whole number
-    from 0 to maximumSlice, or that has no colon. firstNoteFor gives the lowest note that plays a
-    slice. isLearnEnabled and setLearnEnabled read and write MidiLearn: whether a MIDI note-on
-    maps to the selected slice. It is on unless a state turned it off, and is not undoable.
+    map, unmapNote, unmapSlice and clear write the property through the UndoManager. Only the
+    listener on that property updates the atomics and calls onChanged, so an edit, an undo, a redo
+    and a restored state all arrive the same way.
 
-    KitCatAudioProcessor owns it and calls sliceFor in processBlock, on the audio thread, for each
-    MIDI note-on; everything else runs on the message thread. MappingSession makes the edits, and
-    the editor assigns onChanged while its window is open. A mapping holds only a slice's index,
-    so after another corpus is loaded a note plays whichever slice has that index there.
+    A mapping names a slice by its index, so after another corpus loads, a note plays whichever
+    slice has that index there. isLearnEnabled and setLearnEnabled read and write MidiLearn: whether
+    a MIDI note-on maps to the selected slice.
 */
 
 export class NoteMappings : private juce::ValueTree::Listener

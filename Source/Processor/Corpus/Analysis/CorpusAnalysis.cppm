@@ -12,30 +12,20 @@ import :MapLayout;
 import :SliceAnalysis;
 
 /*
-    The analysis of a corpus (a sample, or a folder of samples searched through its subfolders) and
-    the Result it produces. A Result holds the audio files it read, each file's samples as mono at
-    sampleRate, and the slices cut from them; each Slice names its file, its span and sound
-    (SliceAnalysis::Slice) and its map position, 0 to 1 on each axis. skippedFiles lists the files
-    in the folder that could not be read and were left out. index is the CorpusIndex live matching
-    searches. error is empty unless something failed.
+    CorpusAnalysis turns a sample, or a folder of samples, into a corpus. Its Result holds each
+    file's audio at the corpus rate, the slices cut from it with their map positions, and the
+    CorpusIndex live matching searches. CorpusLoader runs it on a worker thread, and the audio
+    thread reads a Result only after CorpusPublisher has published it.
 
-    analyse checks the settings, finds the audio files (findAudioFiles: hidden files such as macOS
-    "._" files left out, symbolic links followed but never round a loop), cuts every readable file
-    with slicing (sliceFiles, which leaves an unreadable file out and names it in skippedFiles
-    rather than failing the whole folder), places the slices with layout (layOutMap, over the
-    standardised mean MFCCs), then calls finish; no readable file or fewer than minimumSliceCount
-    slices is an error (countError). load reads a saved analysis file and fromJson rebuilds a
-    Result from its JSON: it refuses another format version or corpus rate before it can size any
-    buffer (headerError), reads the audio again (readFiles), from the saved path or else the one
-    relative to baseFolder, refuses a file whose length changed before any samples are allocated,
-    keeps the saved map positions (readSlices and readSlice, whose every field sliceError checks
-    before the index reads it) and calls finish. toJson (filesToJson, slicesToJson) and save write
-    one. finish builds the index and runs validate, which checks every rule a Result must keep
-    before the audio thread may read it (sliceError, and isDamaged for each slice). When shouldStop
-    answers true, the analysis ends with stoppedError.
+    analyse cuts every readable file with slicing, places the slices with layout, then calls finish,
+    which builds the index and checks the Result (validate). A file that cannot be read is left out
+    and named in skippedFiles rather than failing the folder. Fewer than minimumSliceCount slices is
+    an error, because UMAP needs at least 7 points.
 
-    CorpusLoader runs analyse and fromJson on its worker thread and publishes the Result through
-    CorpusPublisher, after which nothing changes it. KitCatProbe runs analyse from the command line.
+    save writes a Result as JSON and load reads one back. Loading reads each file's audio again,
+    from the saved path or else from the path relative to the analysis file, refuses a file whose
+    length has changed, and keeps the saved map. shouldStop is passed to every step, so a superseded
+    analysis ends early with stoppedError.
 */
 
 export class CorpusAnalysis

@@ -6,30 +6,19 @@ import std;
 import :SliceAnalysis;
 
 /*
-    The search index over a corpus's slices that live matching walks: each slice's mean MFCCs
-    standardised with the corpus's mean and standard deviation (coefficientMean,
-    coefficientDeviation, standardisedMfccs, coefficientCount values to a slice), each slice's
-    pitch as a MIDI note (pitchNotes, 0 when it has none), and a KD-tree (nodes) over the
-    standardised MFCCs that splits on coefficients 1 and up, leaving out coefficient 0, which
-    mostly follows loudness. Only build writes them; an index with no nodes is empty.
+    CorpusIndex is the index live matching searches for the slices that sound most like the input.
+    It holds each slice's mean MFCCs standardised across the corpus (standardisedMfccs), each
+    slice's pitch as a MIDI note (pitchNotes), and a KD-tree (nodes) over coefficients 1 and up.
+    Coefficient 0 mostly follows loudness, so the tree leaves it out.
 
-    build fills it from the slices' sounds, all of which must have the same number of
-    coefficients, in three phases (measureMeans, measureDeviations, standardiseSlices) before the
-    tree; an index with fewer than two coefficients is empty. A coefficient that barely varies
-    across the corpus is left unscaled rather than blown up. Each tree node is the median along
-    its depth's coefficient, and each half becomes a subtree.
+    CorpusAnalysis::finish builds the index once. On the audio thread, standardise maps a live
+    frame's MFCCs into the same space, and search finds the nearest slices into a CandidateList
+    without allocating.
 
-    standardise maps a live frame's MFCCs into the same space. search finds the wanted nearest
-    slices under a distance the caller gives, which must be at least planeScale times the squared
-    standardised MFCC distance over coefficients 1 and up: under that rule a branch whose
-    splitting plane is farther than the worst slice kept so far cannot hold a nearer one, so the
-    search skips it and stays exact. It visits the side of each plane the target is on first, so
-    the far side is pruned more often. It keeps its slices in a CandidateList, whose offer keeps a
-    slice while the list has room or the slice beats the worst kept. It uses fixed arrays and
-    allocates nothing, so it runs on the audio thread. standardise, search and offer are
-    templates, defined in the CorpusIndexSearch partition.
-
-    CorpusAnalysis fills one in every Result, and TargetMatcher searches it.
+    search takes its distance from the caller and stays exact while that distance is never below
+    planeScale times the squared standardised MFCC distance. Under that rule a branch whose
+    splitting plane is farther than the worst slice kept cannot hold a nearer one, so search skips
+    it. standardise and search are templates, defined in CorpusIndexSearch.
 */
 
 export class CorpusIndex

@@ -4,23 +4,15 @@ import KitCat.Interface;
 import std;
 
 /*
-    The bar along the bottom of the map: a row of controls above an ArsNovaUI::PianoKeyboard
-    showing the keys. The row holds two octave buttons that shift the keys down or up by 12 notes,
-    each disabled when a whole octave more does not fit in MIDI's 0 to 127, with the lowest and
-    highest note shown beside them, the status text in the space between, and on the right the
-    MIDI learn switch, Unmap and Clear all.
+    KeyboardBar is the bar along the bottom of the map where the user maps MIDI notes to slices. It
+    holds an ArsNovaUI::PianoKeyboard, two octave buttons, a status line and the Learn, Unmap and
+    Clear all buttons.
 
-    It holds no mapping logic. A press on a key calls onKeyPressed as KeyGesture::Pressed; a key
-    that a drag across the keyboard reaches afterwards calls it as KeyGesture::Dragged. JUCE calls
-    a component's own mouse handler before its listeners, so the keyboard reports the pressed key
-    before the bar's PressTracker marks the press as begun, and every key reported while it lasts
-    was reached by dragging. Right-clicking a key calls onKeyRightClicked; Unmap, Clear all and
-    the learn switch call onUnmapClicked, onClearAllClicked and onLearnClicked.
-
-    KitCatAudioProcessorEditor assigns the callbacks and draws each mapping change straight into
-    the keyboard, the status label and the learn and Unmap buttons, which are public for that;
-    showSelection selects a key or, given -1, none. Its timer shows a key as pressed for each MIDI
-    note-on and releases it for each note-off.
+    KeyboardBar holds no mapping logic. A key press calls onKeyPressed with KeyGesture::Pressed, and
+    each key a drag reaches afterwards calls it with KeyGesture::Dragged. PressTracker tells the two
+    apart, which relies on JUCE calling the keyboard's own mouse handler before its listeners.
+    KitCatAudioProcessorEditor passes each callback to MappingSession and draws the result into the
+    public pianoKeyboard, statusLabel, learnButton and unmapButton.
 */
 
 export class KeyboardBar : public ArsNovaUI::Bar

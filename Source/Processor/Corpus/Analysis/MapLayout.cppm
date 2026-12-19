@@ -11,39 +11,21 @@ import KitCat.Libraries;
 import std;
 
 /*
-    The settings and steps that place points on a 2D map so that points with similar descriptors
-    land near each other. train takes one row of descriptors per point and returns one row of two
-    coordinates per point, in no fixed range; CorpusAnalysis scales them to 0 to 1.
+    MapLayout places points on a 2D map so that points with similar descriptors land near each
+    other. CorpusAnalysis calls train with each slice's standardised MFCCs and scales the returned
+    positions to 0 to 1.
 
-    The method is UMAP, ported from FluCoMa's UMAP::train so that it can stop part-way. It links
-    each point to its neighbourCount nearest points, weighting each link by how near they are,
-    makes a starting layout from those links, and then over iterationCount rounds pulls linked
-    points together and pushes randomly chosen points apart, in steps that shrink from
-    learningRate toward zero. minimumDistance sets how tightly close points may pack. seed fixes
-    the random choices; when it is empty, each run differs. settingsError names the first setting
-    outside its range (fewer than minimumNeighbourCount neighbours leaves findSigma nothing to
-    read); CorpusAnalysis refuses to run with one.
+    The method is UMAP, and train is a port of FluCoMa's UMAP::train made so that a layout can stop
+    part-way. FluCoMa's version runs to the end once started, and the layout takes most of an
+    analysis's time. train asks shouldStop for every point of the neighbour graph and on every
+    round, and returns an empty matrix when it answers true.
 
-    train runs UMAP's phases in FluCoMa's order, so the random choices are drawn in the same
-    sequence. buildGraph links each point to its nearest neighbours (linkNeighbours, leaving out
-    the first hit, which is the point itself; a point is its own nearest neighbour, so at most
-    size - 1 others can be linked to it), weights each link by exp(-(d - nearest) / sigma), so
-    every point's nearest link weighs 1, and symmetrises the graph as a fuzzy union,
-    w + w' - w * w'. findSigma runs, for each point, searchSigma's binary search for the bandwidth
-    at which its neighbours' summed membership, measured from its nearest neighbour, equals
-    log2(neighbours), as UMAP's smooth_knn_dist does. fitCurve fits a and b of the curve
-    1 / (1 + a d^2b) to the target attraction for minimumDistance. normalizeEmbedding scales the
-    spectral layout so its largest coordinate is 10, adds a little noise to separate equal points,
-    and stretches each axis to 0 to 10, as FluCoMa does before the first epoch. sampleEdges turns
-    each edge of the graph into a (head, tail) pair, sampled in proportion to its weight.
-    optimizeLayout is stochastic gradient descent over the edges: moveEdge pulls each due edge's
-    two points together, then pushAway pushes the head away from a few random points. Gradients
-    are clipped to gradientBound, and the step size (Descent's alpha) falls linearly from
-    learningRate to 0 over the epochs.
-
-    CorpusAnalysis holds one as layout and runs it on CorpusLoader's worker thread. train asks
-    shouldStop for every point while linking and on every round, and returns an empty matrix when
-    it answers true. MapLayoutTests checks it against FluCoMa's UMAP::train with the same seed.
+    neighbourCount, minimumDistance, iterationCount, learningRate and seed are UMAP's settings, and
+    settingsError names the first one outside its range. train runs UMAP's phases in FluCoMa's
+    order, so the random choices come in the same sequence and MapLayoutTests can check it against
+    UMAP::train with the same seed. MapLayout never includes FluCoMa's UMAP.hpp or
+    DistanceFuncs.hpp: DistanceFuncs.hpp defines a function that is not inline, and MapLayoutTests
+    already includes it.
 */
 
 export class MapLayout

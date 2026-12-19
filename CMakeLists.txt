@@ -342,6 +342,10 @@ catch_discover_tests(KitCat_Tests DISCOVERY_MODE PRE_TEST)
 find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
 add_test(NAME KitCat_Layering COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckLayers.py" --check)
 
+# Every header and module interface has one overview block and no other comment (documentation/HeaderOverviews.md).
+add_test(NAME KitCat_HeaderOverviews COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckHeaderOverviews.py")
+add_test(NAME KitCat_HeaderOverviewFixtures COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestHeaderOverviews.py")
+
 if(KITCAT_REALTIME_SANITIZER)
     add_executable(KitCat_RealtimeTests
             Tests/Support/JuceTestMain.cpp

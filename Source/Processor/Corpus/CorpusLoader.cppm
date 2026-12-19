@@ -13,34 +13,20 @@ import :CorpusPublisher;
 import :SlicePlayer;
 
 /*
-    The starter of corpus analysis jobs, with the status the interface shows: statusText and
-    state (Idle or Analysing). Jobs run on analysisPool, a single worker thread, so one runs at a
-    time.
+    CorpusLoader runs corpus analysis jobs on a worker thread and publishes each finished corpus for
+    playback. statusText and state (Idle or Analysing) are what the editor shows, and each change to
+    them sends a change message. KitCatAudioProcessor owns it, so a restored project is analysed
+    with no editor open.
 
-    analyse analyses a file or folder, loadAnalysis reads a saved analysis file, and restore
-    reopens the analysis a project was saved with, falling back to analysing its CorpusPath when
-    the saved analysis cannot be read (its audio moved or changed). The slices, and so the
-    mappings, may then differ, and the status says so. saveAnalysis writes the published corpus to
-    a file straight away. Starting a job reads the analysis settings from the host parameters into
-    a CorpusAnalysis (readSettings, with a fixed map seed, so the same corpus and settings always
-    give the same map), fades out the slices SlicePlayer is playing, and stops the job in progress.
-    A job that throws ends with its message as the error (runJob), so no exception escapes into
-    JUCE's pool, which would swallow it and leave the state at Analysing. A finished job's Result
-    comes back to the message thread, where it is dropped if a newer job has started since;
-    otherwise it sets the status (finishJob) and, without an error, is published (publishCorpus)
-    through CorpusPublisher, its source is stored as CorpusPath (only then, so a failed analysis
-    never changes the project's corpus), and its JSON is kept for savedAnalysis, which the
-    processor writes into the saved state. Every status change sends a change message; a publish
-    also calls onPublished.
+    analyse analyses a file or folder, loadAnalysis reads a saved analysis, and restore reopens the
+    analysis a project was saved with. When the saved analysis no longer matches its audio, restore
+    analyses CorpusPath again and the status warns that mapped notes may play other slices. Each job
+    goes through startJob, which fades playback out and stops the job in progress.
 
-    While CorpusPublisher holds a replaced corpus a block was still reading, a timer asks it to
-    free the corpus once the block has ended. longestSliceSeconds is the longest slice of the
-    published corpus, for the processor's tail length.
-
-    The editor calls it from the corpus bar and listens for its change messages, and
-    KitCatAudioProcessor::setStateInformation calls restore. A job that finishes after it is
-    destroyed does nothing. Everything but savedAnalysis and longestSliceSeconds runs on the
-    message thread.
+    A finished Result returns to the message thread (finishJob), where it is dropped if a newer job
+    has started. Otherwise publishCorpus hands it to CorpusPublisher, writes its source to
+    CorpusPath and keeps its JSON for savedAnalysis. A failed job leaves the last corpus and
+    CorpusPath alone.
 */
 
 export class CorpusLoader : public juce::ChangeBroadcaster, private juce::Timer

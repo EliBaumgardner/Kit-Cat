@@ -15,15 +15,12 @@ import std;
 import :SliceAnalysis;
 
 /*
-    The FluCoMa steps SliceAnalysis runs over each frame of a file, set up once from its settings:
-    STFT, magnitude, MelBands and DCT for the frame's MFCCs, YINFFT for its pitch and confidence,
-    and, in SlicingMode::Onset, OnsetSegmentation for whether an onset falls on it. analyse takes
-    one window of windowSize samples and appends what it finds to a SliceAnalysis::Frames: the
-    frame's coefficientCount MFCCs, its pitch and confidence, and the frame's first sample when it
-    holds an onset.
+    FrameAnalyser runs FluCoMa's steps over one frame of a file for SliceAnalysis: MFCCs through
+    STFT, MelBands and DCT, pitch through YINFFT, and in SlicingMode::Onset, onsets through
+    OnsetSegmentation. analyse appends what it finds to a SliceAnalysis::Frames.
 
-    SliceAnalysis::analyseFrames makes one per file, on CorpusLoader's worker thread. It allocates,
-    so it never runs on the audio thread; TargetAnalyser is the live counterpart.
+    SliceAnalysis::analyseFrames sets one up for each file on the worker thread. FrameAnalyser
+    allocates, so it never runs on the audio thread; TargetAnalyser is the live counterpart.
 */
 
 export class FrameAnalyser

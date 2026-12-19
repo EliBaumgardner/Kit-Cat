@@ -12,26 +12,19 @@ import :MappingSession;
 import :ParameterPanel;
 
 /*
-    The plugin's window: the corpus bar along the top, the map with the keyboard bar along its
-    bottom, and the parameter panel on the right, whose width the user drags. It exists only while
-    the window is open, and reaches the processor through references to the parts it uses, taken
-    in its constructor.
+    KitCatAudioProcessorEditor is the plugin's window: CorpusBar along the top, CorpusMap with
+    KeyboardBar beneath it, and ParameterPanel on the right. It exists only while the window is open
+    and reaches the processor through references taken in its constructor.
 
-    It connects the components to the processor. The corpus bar's buttons open file choosers and
-    call CorpusLoader, or open ArsNovaUI's SettingsMenu; a slice picked on the map is pushed to
-    SlicePlayer as Play. It owns a MappingSession, the rules of mapping notes to slices, and passes
-    it the map's onSliceSelected, the keyboard's key presses and right-clicks, the keyboard bar's
-    buttons and each MIDI note-on; apply shows what each call returns (the status text, the
-    selected key and slice, Unmap enabled or not) and plays or flashes the slice it names.
-    showMappings, which is NoteMappings::onChanged while the window is open, marks the mapped keys
-    in their slices' colours. As a change listener on CorpusLoader it shows the status text, hands
-    CorpusMap the published corpus, freezes the map while an analysis runs and tells the session
-    how many slices the new corpus has. Its 60 Hz timer drains AudioUIBridge's flashes and pucks
-    into CorpusMap and fades the flashes, and sends each MIDI note event to the keyboard's pressed
-    keys. Cmd+Z and Cmd+Shift+Z undo and redo.
+    The editor connects the views to the processor. The corpus bar's file buttons call CorpusLoader,
+    and a slice picked on the map goes to SlicePlayer as a Play command. Gestures on the map and the
+    keyboard bar go to MappingSession, and apply shows each Result. showMappings, set as
+    NoteMappings::onChanged, redraws the mapped keys after every edit, undo or restored state.
 
-    Interface zoom and theme colour are saved in interfaceSettings, a file on this computer rather
-    than in the project, and ScaledView scales the whole workspace by the zoom.
+    As a change listener on CorpusLoader, the editor hands CorpusMap each published corpus and
+    freezes the map while an analysis runs. Its 60 Hz timer drains AudioUIBridge into the map and
+    the keyboard. Interface zoom and theme colour are saved per computer in interfaceSettings, not
+    in the project.
 */
 
 

@@ -7,11 +7,10 @@ import :CorpusIndex;
 import :SliceAnalysis;
 
 /*
-    The definitions of CorpusIndex's templates, standardise, search and CandidateList::offer,
-    which are declared and described in the CorpusIndex partition. They are templates over the
-    size of the caller's fixed arrays and, for search, over the distance it is given, so each
-    caller instantiates them from these bodies, which KitCat.Analysis exports with the rest of
-    the module. TargetMatcher is the one caller.
+    CorpusIndexSearch defines CorpusIndex's templates standardise, search and CandidateList::offer,
+    which the CorpusIndex partition declares and describes. They are templates over the sizes of the
+    caller's arrays and, for search, the distance, so TargetMatcher, their one caller, instantiates
+    them from these bodies.
 */
 
 template <std::size_t Dimensions>

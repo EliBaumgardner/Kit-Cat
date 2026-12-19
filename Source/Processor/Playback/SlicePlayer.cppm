@@ -7,39 +7,22 @@ import std;
 import :CommandFifo;
 
 /*
-    The player of corpus audio: 24 slots, each playing one slice's span of a corpus file into the
-    output, either as a slice (from the map or a mapped MIDI note) or as a grain the live engine
-    chose. A slice fades in and out over the block's fade time; a grain is shaped by a Hann window
-    over its whole length, counted in host samples; each is played at the gain it was given. Every
-    slot reads its file at the corpus's sample rate converted to the host's, and writes the same
-    mono signal to each output channel. Both play to the slice's end, unless the block's length
-    is above zero, which sets the length from its start.
+    SlicePlayer plays corpus audio into the output on the audio thread. It has 24 slots, each
+    playing one slice's span of a corpus file. A slot plays either a slice, started from the map, a
+    key or a mapped MIDI note, or a grain, started by live matching (SlotKind).
 
-    prepare sets the host sample rate, empties the slots and fills the window table. The message
-    thread pushes a Command onto commands, whose push returns false when its commandCapacity is
-    full: Play fades out the slices playing and starts a new one, and FadeOutAll only fades them
-    out; grains are never faded by a command.
+    A slice fades in and out over the crossfade. A grain is shaped by a Hann window over its whole
+    length. Where the windows of overlapping grains add up to more than 1, the grains are divided by
+    that sum, so dense grains sound at the level of one.
 
-    On the audio thread a block runs beginBlock, any number of start calls in time order, then
-    endBlock. beginBlock empties every slot when the corpus's generation differs from the one the
-    slots were started under, so no slot reads a corpus that has gone, takes the fade and length
-    for the block, and applies the queued commands at its first sample. start renders every
-    playing slot up to its sample, then starts a slice or a grain there, so a sound started late
-    in a block never changes what earlier sounds played before it. It takes a free slot or else
-    one of its own kind while any is playing, so live grains never cut off a slice a MIDI note
-    started: for a grain the one playing longest, for a slice the one with the lowest fade gain.
-    A slot taken over while it sounds moves to a release slot and fades out over
-    takeoverFadeSeconds instead of stopping at once. A slice index outside the corpus is ignored.
-    endBlock renders the rest of the block. The output buffer holds only the player's sound: each
-    stretch is cleared just before it is rendered. A fade never lasts less than one sample.
-    Wherever the Hann windows of the grains sounding add up to more than 1, every grain is divided
-    by their sum, so overlapping grains sound at the level of one grain and a lone grain, at an
-    onset, at its own.
+    Each block runs beginBlock, any number of start calls in time order, then endBlock. start
+    renders the block up to its sample before starting the sound, so each sound begins at its own
+    sample. When no slot is free, start takes over a slot of its own kind, so grains never cut off a
+    slice a MIDI note started. The sound it takes over fades out over takeoverFadeSeconds.
 
-    The editor pushes Play from CorpusMap's onSlicePicked and for a key that plays a slice, and
-    CorpusLoader pushes FadeOutAll when a job starts.
-    KitCatAudioProcessor::processBlock runs the block, starting a slice at the note's velocity for
-    each MIDI note-on of a mapped note and a grain for each live match, each at its own sample.
+    The message thread sends Play and FadeOutAll through the commands FIFO. Each command fades out
+    the slices playing, so mouse and key playback sounds one slice at a time. beginBlock empties
+    every slot when the corpus generation changes, so no slot reads a corpus that has been replaced.
 */
 
 export class SlicePlayer

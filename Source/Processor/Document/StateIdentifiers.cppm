@@ -4,17 +4,14 @@ import KitCat.Libraries;
 import std;
 
 /*
-    The keys of the settings ValueTree: KitCatState is its type. The keys from SlicingMode to
-    LengthMilliseconds are the IDs of the host parameters (Parameters), each held in a PARAM child
-    of the tree; the slicing, MFCC and map ones are read by the next analysis
-    (CorpusLoader::readSettings) and the live matching and playback ones by the audio thread.
-    CorpusPath, MidiMappings and MidiLearn are properties of the tree itself: CorpusPath is read by
-    CorpusLoader::analyse, MidiMappings holds which slice each MIDI note plays, as text that
-    NoteMappings writes and listens to, and MidiLearn whether a MIDI note maps to the selected
-    slice. StateVersion and AnalysisData exist only in a saved state: the format's version
-    (stateVersion), and the published corpus's analysis as JSON, so a project reopens the corpus
-    it was saved with. The strings are written into every saved project, so a renamed key is lost
-    from projects saved before.
+    StateIdentifiers names every key of Kit-Cat's saved state, the settings tree of type
+    KitCatState. Each host parameter's ID names a PARAM child of the tree (see Parameters).
+    CorpusPath, MidiMappings and MidiLearn are properties of the tree itself. StateVersion and
+    AnalysisData exist only in a saved state: the format version and the published corpus's analysis
+    as JSON.
+
+    Every saved project contains these strings, so renaming a key loses its value from projects
+    saved before.
 */
 
 export class StateIdentifiers

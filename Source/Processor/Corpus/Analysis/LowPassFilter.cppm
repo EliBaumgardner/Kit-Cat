@@ -4,15 +4,12 @@ import KitCat.Libraries;
 import std;
 
 /*
-    An 8th-order Butterworth low-pass: four biquads (RBJ's cookbook form) whose quality factors
-    place their poles on the Butterworth circle. prepare sets the cutoff for a sample rate and
-    resets the state; processSample runs one sample through each stage in turn, in transposed
-    direct form II, and never allocates or locks, so it runs on the audio thread. A cutoff at or
-    above Nyquist leaves the filter passing everything.
+    LowPassFilter is an 8th-order Butterworth low-pass. It removes what lies above the corpus's
+    Nyquist frequency before audio is lowered to the corpus rate, so nothing folds back.
 
-    SliceAnalysis::filterBothWays runs one forward and then backward over a file before lowering
-    its rate, so the filter shifts no onset in time; LiveInput runs one over the live input before
-    lowering it to the corpus rate.
+    SliceAnalysis::filterBothWays runs one forward and then backward over a file, so no onset moves
+    in time. LiveInput runs one over the live input on the audio thread; processSample never
+    allocates or locks.
 */
 
 export class LowPassFilter

@@ -7,28 +7,18 @@ import std;
 import :KeyboardBar;
 
 /*
-    The rules for editing NoteMappings from the keyboard and the map, with the selection they
-    work on: selectedKey (a MIDI note, or -1) and selectedSlice (a slice of the current corpus, or
-    -1). It holds no widgets, so every rule can be tested on its own; each call returns a Result
-    saying what happened (its Outcome, the note and slice concerned, and a slice to play or flash),
-    and describe turns a Result into the status text the keyboard bar shows.
+    MappingSession holds the rules for editing NoteMappings from the keyboard bar, the map and
+    received MIDI notes. It holds no widgets, so every rule can be tested on its own. Each call
+    returns a Result, which KitCatAudioProcessorEditor shows on the keyboard bar and the map, and
+    describe turns into status text.
 
-    A key and a slice become a mapping whichever is chosen first. sliceSelected, for a press on a
-    dot, selects the slice and maps the selected key to it, or with no key selected selects the
-    key that already plays it. A key pressed maps the key to the selected slice and plays it,
-    unless no slice is selected or the key is the selected one; then it plays the slice the key
-    has and selects both, or selects the key when it has none. A key a drag across the keyboard
-    reaches only plays the slice the key has: it never maps or selects. noteReceived, for a MIDI
-    note-on, maps the note to the selected slice when MIDI learn is on and no key is selected, and
-    otherwise selects the note's key and slice; it plays nothing, because processBlock already
-    has. keyRightClicked, unmapSelection and clearAll remove mappings; clearAll also clears both
-    selections. Every edit is one undo step: it begins a new transaction on undoManager first.
+    A key and a slice become a mapping whichever the user chooses first. selectedKey and
+    selectedSlice hold the choice in progress, -1 for none. A key reached by dragging only plays its
+    slice. noteReceived maps a MIDI note only when MIDI learn is on, a slice is selected and no key
+    is. Every edit is one undo step on undoManager.
 
-    corpusChanged takes the new corpus's slice count and clears selectedSlice, whose index meant a
-    slice of the old corpus; a slice outside the count is never selected or mapped.
-
-    KitCatAudioProcessorEditor owns it, calls each function from the component callback it
-    answers, and shows each Result on the keyboard bar and the map. It runs on the message thread.
+    corpusChanged clears selectedSlice, because a slice index names a slice only within the corpus
+    it came from. A slice outside the corpus is never selected or mapped.
 */
 
 export class MappingSession

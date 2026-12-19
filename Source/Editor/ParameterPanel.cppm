@@ -4,23 +4,16 @@ import KitCat.Interface;
 import std;
 
 /*
-    The panel of Kit-Cat's settings, in three sections drawn as panes: Analysis (slicing mode,
-    onset threshold and metric, shortest slice, grain size and hop, MFCC coefficients, map
-    neighbours and minimum distance), Live input matching (on or off, input gate, pitch weight,
-    variation, repetition penalty) and Playback (crossfade and slice length).
+    ParameterPanel is the panel beside the map that edits Kit-Cat's settings, in three sections:
+    Analysis, Live input matching and Playback. Analysis settings take effect at the next analysis,
+    the others at once.
 
-    Every control edits a host parameter. The settings tree is the
-    AudioProcessorValueTreeState's state, where each parameter's value is the "value" property
-    of its PARAM child; each control writes that property through the undo manager, and the
-    value tree state passes the change on to the parameter and the host. The value editors are
-    bound to their children, and the selectors and the switch follow theirs through
-    valueTreePropertyChanged, so every control shows an undo, an automation move and a restored
-    state. Ranges, decimal places and suffixes come from the Parameters table. Analysis settings
-    take effect at the next analysis, the others at once.
+    Each control writes its host parameter's PARAM child in the settings tree through the undo
+    manager. The controls also listen to those children, so each one follows an undo, an automation
+    move and a restored state. Ranges, decimal places and suffixes come from Parameters.
 
-    resizer, on the left edge, reports drags to KitCatAudioProcessorEditor, which keeps the
-    width between minimumWidth and maximumWidth. When the sections are taller than the panel,
-    the mouse wheel or trackpad scrolls them by scrollOffset, kept within contentHeight.
+    resizer, on the left edge, reports drags to KitCatAudioProcessorEditor, which keeps the panel
+    between minimumWidth and maximumWidth.
 */
 
 export class ParameterPanel : public ArsNovaUI::Bar, private juce::ValueTree::Listener

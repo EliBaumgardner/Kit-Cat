@@ -4,16 +4,14 @@ import KitCat.Libraries;
 import std;
 
 /*
-    A queue of Capacity plain structs with one thread writing and one reading, which is how every
-    message crosses between the audio thread and the others. push copies a command in and returns
-    true, or, when the queue is full, drops it, counts it in droppedCount and returns false, so the
-    writer never waits. drain hands every waiting command, oldest first, to the function it is
-    given; takeDroppedCount reads and clears the count of dropped commands, so the reader can say
-    something was lost. juce::AbstractFifo keeps one slot free, so it is made one larger than
-    Capacity, and the queue holds Capacity commands.
+    CommandFifo passes plain structs from one thread to another in the order they were pushed. Each
+    queue has one writer and one reader, and every message between the audio thread and the others
+    crosses through one. SlicePlayer receives its Commands through a CommandFifo, and AudioUIBridge
+    holds one for each kind of message to the editor.
 
-    SlicePlayer queues its Commands in one, and AudioUIBridge holds one per kind of message to the
-    editor.
+    When the queue is full, push drops the command, counts it and returns false, so the writer never
+    waits. takeDroppedCount lets the reader find out that something was lost. The queue holds
+    exactly Capacity commands.
 */
 
 export template <typename Command, int Capacity>

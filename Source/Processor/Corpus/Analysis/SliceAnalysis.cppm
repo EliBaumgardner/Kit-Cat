@@ -4,37 +4,23 @@ import KitCat.Libraries;
 import std;
 
 /*
-    The settings and steps that cut one audio file into slices and describe each slice's sound. A
-    Result holds the file's samples, mixed to mono and resampled to sampleRate, and its Slices. A
-    Slice holds its start and end sample, its MFCCs averaged over the frames it covers, and its
-    pitch in Hz with a confidence from 0 to 1.
+    SliceAnalysis cuts one audio file into slices and describes each slice's sound. A Slice holds
+    its start and end sample, its MFCCs averaged over the frames it covers, and its pitch with a
+    confidence. The public members are the analysis settings, with FluCoMa's defaults, and
+    settingsError names the first one outside its range.
 
-    analyse reads the file (readMonoSamples) and cuts the samples (analyseSamples), which goes
-    through them a frame at a time (windowSize samples every hopSize), taking MFCCs, pitch and, in
-    SlicingMode::Onset, onsets. Onset mode cuts at every onset onsetMetric finds above threshold,
-    at least minimumSliceFrames apart, so the slices cover the whole file. Granular mode cuts
-    grains of grainSizeMilliseconds every grainHopMilliseconds, which overlap when the hop is
-    shorter, and leaves out a last grain the file ends inside. A slice's pitch averages only the
-    frames with confidence above voicedConfidence, weighted by it, and is 0 when there are none.
+    analyse reads the file to mono at sampleRate, the one corpus rate (readMonoSamples). A file at a
+    higher rate is low-passed forward and backward first (filterBothWays), so nothing folds back and
+    no onset moves. A FrameAnalyser then describes every frame on one shared grid (analyseFrames).
 
-    analyseFrames runs a FrameAnalyser over each frame into Frames, and collectSlices finds the
-    slices' spans (findSpans) and averages each span's frames into a Slice (describeSpan, with
-    measurePitch for its confidence-weighted pitch).
+    SlicingMode::Onset cuts at every onset above threshold, at least minimumSliceFrames apart.
+    SlicingMode::Granular cuts grains of grainSizeMilliseconds every grainHopMilliseconds, which
+    overlap when the hop is shorter. A slice's pitch averages only the frames whose confidence is
+    above voicedConfidence (measurePitch).
 
-    readMonoSamples reads the file in blocks of readBlockSize frames (mixToMono), mixes them to
-    mono, and resamples to sampleRate (lowerRate), the one corpus rate, low-passing first, forward
-    and then backward (filterBothWays), when the file's rate is higher, so nothing above the
-    corpus's Nyquist frequency folds back and no onset moves. It refuses a file whose rate is
-    outside minimumSourceRate to maximumSourceRate or that is too long to hold, and, when given an
-    expected length, a file whose resampled length differs (its name followed by changedSuffix),
-    before it allocates the samples (readerError, lengthError).
-
-    settingsError checks every setting against its range and names the first one outside it;
-    analyse refuses to run with one. analyse and readMonoSamples ask shouldStop on every block
-    and frame and return stoppedError when it answers true.
-
-    CorpusAnalysis holds one as slicing, set by CorpusLoader::readSettings, runs it on each file on
-    CorpusLoader's worker thread, and calls readMonoSamples to load a saved analysis.
+    CorpusAnalysis holds one as slicing and runs it on each file on CorpusLoader's worker thread.
+    Loading a saved analysis calls readMonoSamples with the saved length, and a file whose length
+    has changed fails with its name followed by changedSuffix.
 */
 
 export class SliceAnalysis

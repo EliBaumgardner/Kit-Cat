@@ -5,31 +5,20 @@ import KitCat.Interface;
 import std;
 
 /*
-    The map of a corpus: a component that draws every slice of a CorpusAnalysis::Result as a dot at
-    its map position, coloured by where it sits, with the live input's puck and a fading ring
-    around each slice the live engine just played. It holds the corpus by shared_ptr, so the
-    corpus it draws lives as long as it does.
+    CorpusMap draws a corpus as a map the user plays with the mouse or the keyboard. Each slice of a
+    CorpusAnalysis::Result is a dot at its map position, coloured by where it sits (sliceColour).
+    The live input's puck and a fading ring on each slice just played show what live matching is
+    doing. The map holds the corpus by shared_ptr, so the corpus stays alive while the map draws it.
 
-    The dot nearest the mouse, within pickRadius, is drawn larger; pressing or dragging plays it
-    through onSlicePicked, once for each dot passed over. Pressing a dot also calls
-    onSliceSelected; dragging selects nothing. showCorpus sets the corpus and the state, and
-    showSelection the selected slice (-1 for none, or for a slice the corpus lacks), drawn with a
-    ring; selectedSlice, focusedSlice and state are read from outside but written only here.
-    sliceColour gives the colour of a slice's dot. Scrolling pans, Shift+scroll or a pinch zooms
-    around the cursor, and a double-click shows the whole map again. setLivePuck and flashSlice
-    take what the editor drained from AudioUIBridge, and updateFlashes, called each frame, fades
-    the rings and repaints. While the state is Frozen the dots turn grey, a spinner shows and the
-    mouse plays nothing.
+    Pressing or dragging plays the nearest dot through onSlicePicked. Pressing a dot also calls
+    onSliceSelected, but the map never selects by itself: KitCatAudioProcessorEditor shows
+    MappingSession's choice through showSelection. The arrow keys move focusedSlice to the nearest
+    slice in that direction, and Return or Space presses it, which also gives screen readers a press
+    action.
 
-    The map can also be played from the keyboard, and is described to screen readers: the arrow
-    keys move a focus ring to the nearest slice in that direction, and Return or Space plays and
-    selects it, as a press would. Its accessibility handler offers press and reads the focused
-    slice as its value through FocusedSliceValue.
-
-    KitCatAudioProcessorEditor shows the corpus and state when CorpusLoader changes, connects
-    onSlicePicked to SlicePlayer's commands and onSliceSelected to MappingSession::sliceSelected,
-    sets the selected slice from the session, calls flashSlice when a key plays its slice, and asks
-    sliceColour for the colour of each mapped key.
+    Every dot and the puck go through mapToScreen, so panning and zooming keep the dots and the pick
+    radius at their on-screen size. While an analysis runs the state is Frozen: the dots turn grey
+    and the map plays nothing.
 */
 
 export class CorpusMap : public juce::Component

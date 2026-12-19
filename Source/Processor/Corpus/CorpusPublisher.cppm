@@ -9,24 +9,19 @@ import KitCat.Libraries;
 import std;
 
 /*
-    The holder of the corpus the audio thread plays from: the shared_ptr the message thread keeps
-    (published, which only publish writes), and an atomic pointer to the same
-    CorpusAnalysis::Result that the audio thread reads without a lock. Through it a new analysis
-    replaces the corpus while audio plays, and the audio thread never frees one.
+    CorpusPublisher hands each finished corpus to the audio thread, so a new analysis can replace
+    the corpus while audio plays without the audio thread ever freeing one. The message thread keeps
+    published, a shared_ptr, and the audio thread reads the same CorpusAnalysis::Result through an
+    atomic pointer.
 
-    publish, on the message thread, stamps the new corpus with the next generation number, makes it
-    current and lets go of the old one. beginBlock and endBlock each add one to blockEpoch, so the
-    count is odd while a block runs, and beginBlock returns the corpus the block uses to its end;
-    BlockScope calls both around one processBlock. A corpus replaced while the count is even is
-    held by no block and is freed at once. One replaced while it is odd waits in retiredCorpora
-    until collectRetired, called on the message thread, finds the count has moved past it;
-    collectRetired returns whether any is still waiting. Both sides use seq_cst, which rules out a
-    block loading the old pointer after publish read an even count. A BlockScope cannot be copied,
-    since a copy would end a block it never began.
+    processBlock holds a BlockScope, which makes blockEpoch odd while the block runs. publish frees
+    the outgoing corpus at once when the epoch is even, and otherwise parks it in retiredCorpora.
+    collectRetired, on the message thread, frees each parked corpus once the block that could read
+    it has ended. CorpusLoader calls it after each publish and from a timer while a corpus is
+    parked.
 
-    KitCatAudioProcessor owns it. CorpusLoader publishes each finished analysis and calls
-    collectRetired from its timer while one waits, the editor hands published to CorpusMap, and
-    SlicePlayer::beginBlock empties its slots when the generation changes.
+    Each published corpus gets a new generation, which tells SlicePlayer and TargetMatcher to forget
+    the one before.
 */
 
 export class CorpusPublisher
