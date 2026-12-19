@@ -22,6 +22,7 @@ module;
 #include <ArsNovaUI/Canvas/DynamicPort.h>
 #include <ArsNovaUI/Canvas/EditCanvas.h>
 #include <ArsNovaUI/Canvas/FrameClock.h>
+#include <ArsNovaUI/Canvas/GridMultiplier.h>
 #include <ArsNovaUI/Canvas/NodeGestures.h>
 #include <ArsNovaUI/Canvas/NodeManager.h>
 #include <ArsNovaUI/Canvas/PanZoom.h>
@@ -37,7 +38,9 @@ module;
 #include <ArsNovaUI/Menus/ContextMenu.h>
 #include <ArsNovaUI/Menus/Dialog.h>
 #include <ArsNovaUI/Menus/ItemSelector.h>
+#include <ArsNovaUI/Menus/MenuFieldRow.h>
 #include <ArsNovaUI/Menus/SettingsMenu.h>
+#include <ArsNovaUI/OwnedWindows.h>
 #include <ArsNovaUI/PanelResizer.h>
 #include <ArsNovaUI/PianoKeyboard.h>
 #include <ArsNovaUI/PopupWindow.h>
@@ -108,6 +111,7 @@ using ArsNovaUI::FilePage;
 using ArsNovaUI::FrameClock;
 using ArsNovaUI::GlyphPaint;
 using ArsNovaUI::GreekLetterFormat;
+using ArsNovaUI::GridMultiplier;
 using ArsNovaUI::Icon;
 using ArsNovaUI::IconButton;
 using ArsNovaUI::IconColour;
@@ -119,6 +123,7 @@ using ArsNovaUI::ItemSelector;
 using ArsNovaUI::LabelPanel;
 using ArsNovaUI::LabeledEditor;
 using ArsNovaUI::LogConsoleView;
+using ArsNovaUI::MenuFieldRow;
 using ArsNovaUI::NodeGestures;
 using ArsNovaUI::NodeManager;
 using ArsNovaUI::NodeVisual;
@@ -149,6 +154,13 @@ using ArsNovaUI::ValueBinding;
 using ArsNovaUI::ValueEditor;
 using ArsNovaUI::ValueFormat;
 using ArsNovaUI::ValueSlider;
+}
+
+export namespace ArsNovaUI::OwnedWindows
+{
+using ArsNovaUI::OwnedWindows::keepInFront;
+using ArsNovaUI::OwnedWindows::release;
+using ArsNovaUI::OwnedWindows::show;
 }
 
 export namespace juce
