@@ -83,6 +83,9 @@ target_compile_definitions(KitCat PUBLIC
 # layers below it, so the compiler refuses an import against the direction. Source/ is on the
 # include path for Libraries/JuceMacros.h, since macros never cross an import. Clang writes each
 # interface's compiled form (its BMI) reduced to what importers can reach (-fmodules-reduced-bmi).
+# CMake 4.5 and later compile `import std;` with these options and --precompile, a pairing Clang
+# warns about (-Wreduced-bmi-output-overrided) although the BMI it writes is sound; the warning
+# is off so a build with KITCAT_WARNINGS_AS_ERRORS can still build the std module.
 #
 # JUCE and ArsNovaUI are compiled once, into the plugin target, as JUCE requires. The module
 # libraries therefore take JUCE's headers from KitCatJuceHeaders, which carries no JUCE source,
@@ -97,7 +100,7 @@ function(kitcat_module target)
     target_compile_features(${target} PUBLIC cxx_std_23)
     target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/Source)
     set_target_properties(${target} PROPERTIES CXX_SCAN_FOR_MODULES ON POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
-    target_compile_options(${target} PRIVATE ${KITCAT_WARNINGS} $<$<CXX_COMPILER_ID:Clang>:-fmodules-reduced-bmi>)
+    target_compile_options(${target} PRIVATE ${KITCAT_WARNINGS} $<$<CXX_COMPILER_ID:Clang>:-fmodules-reduced-bmi> $<$<CXX_COMPILER_ID:Clang>:-Wno-reduced-bmi-output-overrided>)
     if(KITCAT_WARNINGS_AS_ERRORS)
         target_compile_options(${target} PRIVATE -Werror)
     endif()
