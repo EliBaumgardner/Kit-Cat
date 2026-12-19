@@ -38,10 +38,10 @@ else()
     list(APPEND KITCAT_WARNINGS -Wno-function-effects)
 endif()
 
-add_subdirectory(JUCE)
-add_subdirectory(flucoma-core)
+add_subdirectory(External/JUCE)
+add_subdirectory(External/flucoma-core)
 
-set(ARSNOVAUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/ArsNovaUI" CACHE PATH "Checkout of the ArsNovaUI library")
+set(ARSNOVAUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/ArsNovaUI" CACHE PATH "Checkout of the ArsNovaUI library")
 add_subdirectory(${ARSNOVAUI_PATH} ${CMAKE_CURRENT_BINARY_DIR}/ArsNovaUI)
 
 juce_add_plugin(KitCat
@@ -150,8 +150,8 @@ target_link_libraries(KitCatProbe
             juce::juce_recommended_config_flags
 )
 
-add_subdirectory(Catch2)
-list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/Catch2/extras)
+add_subdirectory(External/Catch2)
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras)
 include(Catch)
 enable_testing()
 
@@ -178,7 +178,7 @@ add_executable(KitCat_Tests
 
 target_compile_features(KitCat_Tests PRIVATE cxx_std_20)
 
-target_include_directories(KitCat_Tests PRIVATE Source Tests JUCE/modules ${ARSNOVAUI_PATH})
+target_include_directories(KitCat_Tests PRIVATE Source Tests External/JUCE/modules ${ARSNOVAUI_PATH})
 
 target_link_libraries(KitCat_Tests PRIVATE KitCat FLUID_DECOMPOSITION Catch2::Catch2)
 
@@ -199,7 +199,7 @@ if(KITCAT_REALTIME_SANITIZER)
 
     target_compile_features(KitCat_RealtimeTests PRIVATE cxx_std_20)
 
-    target_include_directories(KitCat_RealtimeTests PRIVATE Source Tests JUCE/modules ${ARSNOVAUI_PATH})
+    target_include_directories(KitCat_RealtimeTests PRIVATE Source Tests External/JUCE/modules ${ARSNOVAUI_PATH})
 
     target_link_libraries(KitCat_RealtimeTests PRIVATE KitCat FLUID_DECOMPOSITION Catch2::Catch2)
 

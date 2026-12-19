@@ -120,7 +120,7 @@ Every mapping goes through `NoteMappings`, whose `onChanged` calls the editor's 
 
 ### 3.4 ArsNovaUI
 
-The theme (`Theme`, `CustomLookAndFeel`), `ScaledView`, `Bar`, the settings menu and the generic components come from the [ArsNovaUI](https://github.com/EliBaumgardner/ArsNovaUI) submodule, in `namespace ArsNovaUI`. The interface zoom and theme colour are saved in `interfaceSettings`, on this computer rather than in the project.
+The theme (`Theme`, `CustomLookAndFeel`), `ScaledView`, `Bar`, the settings menu and the generic components come from the [ArsNovaUI](https://github.com/EliBaumgardner/ArsNovaUI) submodule in `External/ArsNovaUI`, in `namespace ArsNovaUI`. The interface zoom and theme colour are saved in `interfaceSettings`, on this computer rather than in the project.
 
 ## 4. How the parts talk
 
@@ -165,7 +165,7 @@ These figures are measured by `LiveMatchingTests.cpp`, which feeds a tone into `
 
 ## 7. Folders and dependency direction
 
-The folders follow the two roots of section 1 and the processor's layers of section 2. Everything the processor owns sits under `Source/Processor/`, the processor itself at its root and each layer in a folder of its own; everything the editor owns sits in `Source/Editor/`.
+The folders follow the two roots of section 1 and the processor's layers of section 2. Everything the processor owns sits under `Source/Processor/`, the processor itself at its root and each layer in a folder of its own; everything the editor owns sits in `Source/Editor/`. The libraries Kit-Cat builds on (JUCE, FluCoMa's `flucoma-core`, ArsNovaUI and Catch2) are submodules in `External/`, outside `Source/` and the layering check.
 
 | Folder | What it holds | Includes from |
 |---|---|---|
