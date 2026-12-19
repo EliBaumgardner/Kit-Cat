@@ -1,15 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
-
-#include "Processor/Playback/TargetAnalyser.h"
-
+#include <flucoma/algorithms/public/STFT.hpp>
 #include <flucoma/algorithms/public/YINFFT.hpp>
 
-#include <juce_core/juce_core.h>
-
-#include <cmath>
-#include <vector>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.Libraries;
+import std;
 
 TEST_CASE("the live analyser reads a sine's level and its equal-tempered note", "[analyser]")
 {
@@ -30,7 +28,7 @@ TEST_CASE("the live analyser reads a sine's level and its equal-tempered note", 
     analyser.prepare({ sampleRate, windowSize, 256, 40, 13 });
 
     for (int sample = 0; sample < windowSize; ++sample) {
-        window[static_cast<size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));
+        window[static_cast<std::size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));
     }
 
     features = analyser.processFrame(window.data(), windowSize);
@@ -98,8 +96,8 @@ TEST_CASE("the live analyser's pitch step agrees with FluCoMa's YINFFT on the sa
                 value += 0.4 / harmonic * std::sin(2.0 * juce::MathConstants<double>::pi * fundamental * harmonic * sample / sampleRate);
             }
 
-            window[static_cast<size_t>(sample)] = static_cast<float>(value);
-            frame(sample)                       = static_cast<double>(window[static_cast<size_t>(sample)]);
+            window[static_cast<std::size_t>(sample)] = static_cast<float>(value);
+            frame(sample)                       = static_cast<double>(window[static_cast<std::size_t>(sample)]);
         }
 
         features = analyser.processFrame(window.data(), windowSize);
@@ -145,7 +143,7 @@ TEST_CASE("the live analyser's first 13 MFCCs are the same whether it computes 1
     manyAnalyser.prepare({ sampleRate, windowSize, hopSize, bandCount, manyCoefficients });
 
     for (int sample = 0; sample < windowSize; ++sample) {
-        window[static_cast<size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));
+        window[static_cast<std::size_t>(sample)] = static_cast<float>(amplitude * std::sin(2.0 * juce::MathConstants<double>::pi * frequency * sample / sampleRate));
     }
 
     few  = fewAnalyser.processFrame(window.data(), windowSize);
@@ -154,7 +152,7 @@ TEST_CASE("the live analyser's first 13 MFCCs are the same whether it computes 1
     CHECK(many.coefficientCount == manyCoefficients);
     CHECK(many.mfccs[manyCoefficients - 1] != 0.0);
 
-    for (size_t coefficient = 0; coefficient < fewCoefficients; ++coefficient) {
+    for (std::size_t coefficient = 0; coefficient < fewCoefficients; ++coefficient) {
         CHECK_THAT(many.mfccs[coefficient], Catch::Matchers::WithinAbs(few.mfccs[coefficient], tolerance));
     }
 }

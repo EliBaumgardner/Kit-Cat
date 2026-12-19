@@ -1,11 +1,11 @@
-#include "Processor/Corpus/Analysis/SliceAnalysis.h"
+module;
 
-#include "Processor/Corpus/Analysis/FrameAnalyser.h"
-#include "Processor/Corpus/Analysis/LowPassFilter.h"
+#include <flucoma/data/TensorTypes.hpp>
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
+module KitCat.Analysis;
+
+import KitCat.Libraries;
+import std;
 
 SliceAnalysis::Result SliceAnalysis::analyse(const juce::File& file, const std::function<bool()>& shouldStop) const
 {
@@ -147,9 +147,9 @@ SliceAnalysis::Frames SliceAnalysis::analyseFrames(const std::vector<float>& sam
     std::fill(padded.begin(), padded.end(), 0.0);
     std::copy(samples.begin(), samples.end(), padded.begin() + windowSize / 2);
 
-    frames.mfccs.reserve(static_cast<size_t>(frameCount * coefficientCount));
-    frames.pitches.reserve(static_cast<size_t>(frameCount));
-    frames.confidences.reserve(static_cast<size_t>(frameCount));
+    frames.mfccs.reserve(static_cast<std::size_t>(frameCount * coefficientCount));
+    frames.pitches.reserve(static_cast<std::size_t>(frameCount));
+    frames.confidences.reserve(static_cast<std::size_t>(frameCount));
 
     for (fluid::index frameIndex = 0; frameIndex < frameCount && ! shouldStop(); ++frameIndex) {
         fluid::RealVectorView window = padded(fluid::Slice(frameIndex * hopSize, windowSize));
@@ -198,15 +198,15 @@ SliceAnalysis::Slice SliceAnalysis::describeSpan(const Frames& frames, juce::Ran
     const juce::int64 firstFrame = std::min(span.getStart() / hopSize, frameTotal - 1);
     const juce::int64 endFrame   = std::clamp(span.getEnd() / hopSize, firstFrame + 1, frameTotal);
 
-    const size_t mfccWidth  = static_cast<size_t>(coefficientCount);
-    const double frameCount = static_cast<double>(endFrame - firstFrame);
+    const std::size_t mfccWidth  = static_cast<std::size_t>(coefficientCount);
+    const double      frameCount = static_cast<double>(endFrame - firstFrame);
 
     Slice slice { span.getStart(), span.getEnd(), 0.0, 0.0, std::vector<double>(mfccWidth, 0.0) };
 
     for (juce::int64 frame = firstFrame; frame < endFrame; ++frame) {
-        const size_t frameIndex = static_cast<size_t>(frame);
+        const std::size_t frameIndex = static_cast<std::size_t>(frame);
 
-        for (size_t coefficient = 0; coefficient < mfccWidth; ++coefficient) {
+        for (std::size_t coefficient = 0; coefficient < mfccWidth; ++coefficient) {
             slice.meanMfcc[coefficient] += frames.mfccs[frameIndex * mfccWidth + coefficient];
         }
     }
@@ -224,7 +224,7 @@ std::vector<float> SliceAnalysis::mixToMono(juce::AudioFormatReader& reader, juc
 {
     const int channelCount = static_cast<int>(reader.numChannels);
 
-    std::vector<float> mono(static_cast<size_t>(sourceLength), 0.0f);
+    std::vector<float> mono(static_cast<std::size_t>(sourceLength), 0.0f);
 
     juce::AudioBuffer<float> block(channelCount, readBlockSize);
 
@@ -282,8 +282,8 @@ void SliceAnalysis::measurePitch(const Frames& frames, juce::Range<juce::int64> 
     double voicedWeight  = 0.0;
 
     for (juce::int64 frame = frameRange.getStart(); frame < frameRange.getEnd(); ++frame) {
-        const double pitch      = frames.pitches[static_cast<size_t>(frame)];
-        const double confidence = frames.confidences[static_cast<size_t>(frame)];
+        const double pitch      = frames.pitches[static_cast<std::size_t>(frame)];
+        const double confidence = frames.confidences[static_cast<std::size_t>(frame)];
 
         confidenceSum += confidence;
 
@@ -312,7 +312,7 @@ void SliceAnalysis::lowerRate(std::vector<float>& mono, double sourceRate, Resul
     }
 
     result.lengthInSamples = static_cast<int>(std::ceil(static_cast<double>(sourceLength) / speedRatio));
-    result.samples.assign(static_cast<size_t>(result.lengthInSamples), 0.0f);
+    result.samples.assign(static_cast<std::size_t>(result.lengthInSamples), 0.0f);
 
     interpolator.process(speedRatio, mono.data(), result.samples.data(), result.lengthInSamples, sourceLength, 0);
 }

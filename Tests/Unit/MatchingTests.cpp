@@ -1,12 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include "Processor/Playback/TargetMatcher.h"
-#include "Support/TestCorpus.h"
-
-#include <cmath>
-#include <limits>
-#include <set>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 namespace
 {
@@ -20,7 +19,7 @@ TargetAnalyser::TargetFeatures randomFeatures(juce::Random& random, int coeffici
     features.pitchConfidence  = 0.9;
 
     for (int coefficient = 0; coefficient < coefficientCount; ++coefficient) {
-        features.mfccs[static_cast<size_t>(coefficient)] = 40.0 * random.nextDouble() - 20.0;
+        features.mfccs[static_cast<std::size_t>(coefficient)] = 40.0 * random.nextDouble() - 20.0;
     }
 
     return features;
@@ -47,24 +46,24 @@ TEST_CASE("the KD-tree search returns the slice an exhaustive search over the sa
 
         const TargetAnalyser::TargetFeatures features = randomFeatures(random, coeffCount, targetPitch);
 
-        std::vector<double> targetStd(static_cast<size_t>(coeffCount), 0.0);
+        std::vector<double> targetStd(static_cast<std::size_t>(coeffCount), 0.0);
 
         double bestDistance = std::numeric_limits<double>::max();
 
         int bestSlice = -1;
 
-        for (size_t coeff = 0; coeff < static_cast<size_t>(coeffCount); ++coeff) {
-            targetStd[coeff] = (features.mfccs[coeff] - index.coefficientMean[static_cast<size_t>(coeff)]) / index.coefficientDeviation[static_cast<size_t>(coeff)];
+        for (std::size_t coeff = 0; coeff < static_cast<std::size_t>(coeffCount); ++coeff) {
+            targetStd[coeff] = (features.mfccs[coeff] - index.coefficientMean[static_cast<std::size_t>(coeff)]) / index.coefficientDeviation[static_cast<std::size_t>(coeff)];
         }
 
-        for (size_t slice = 0; slice < corpus.slices.size(); ++slice) {
+        for (std::size_t slice = 0; slice < corpus.slices.size(); ++slice) {
             const SliceAnalysis::Slice& sound = corpus.slices[slice].sound;
 
             double timbre   = 0.0;
             double distance = 0.0;
 
-            for (size_t coeff = 1; coeff < static_cast<size_t>(coeffCount); ++coeff) {
-                const double diff = targetStd[coeff] - (sound.meanMfcc[coeff] - index.coefficientMean[static_cast<size_t>(coeff)]) / index.coefficientDeviation[static_cast<size_t>(coeff)];
+            for (std::size_t coeff = 1; coeff < static_cast<std::size_t>(coeffCount); ++coeff) {
+                const double diff = targetStd[coeff] - (sound.meanMfcc[coeff] - index.coefficientMean[static_cast<std::size_t>(coeff)]) / index.coefficientDeviation[static_cast<std::size_t>(coeff)];
 
                 timbre += diff * diff;
             }

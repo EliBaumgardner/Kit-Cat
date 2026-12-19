@@ -1,14 +1,20 @@
-#include "Processor/Corpus/Analysis/MapLayout.h"
+module;
 
+#include "Libraries/JuceMacros.h"
+#include <Eigen/Core>
+#include <Eigen/SparseCore>
 #include <flucoma/algorithms/public/KDTree.hpp>
 #include <flucoma/algorithms/util/AlgorithmUtils.hpp>
 #include <flucoma/algorithms/util/SpectralEmbedding.hpp>
-
+#include <flucoma/data/FluidDataSet.hpp>
+#include <flucoma/data/TensorTypes.hpp>
 #include <unsupported/Eigen/NonLinearOptimization>
 #include <unsupported/Eigen/NumericalDiff>
 
-#include <algorithm>
-#include <cmath>
+module KitCat.Analysis;
+
+import KitCat.Libraries;
+import std;
 
 fluid::RealMatrix MapLayout::train(const DataSet& descriptors, const std::function<bool()>& shouldStop) const
 {
@@ -119,7 +125,7 @@ Eigen::SparseMatrix<double> MapLayout::linkNeighbours(const DataSet& descriptors
         auto [nearestDistances, nearestIds] = tree.kNearest(data.row(point), neighbours + 1);
 
         for (fluid::index neighbour = 0; neighbour < neighbours; ++neighbour) {
-            const size_t position = static_cast<size_t>(neighbour + 1);
+            const std::size_t position = static_cast<std::size_t>(neighbour + 1);
 
             const fluid::index other = std::stoi(*nearestIds[position]);
 

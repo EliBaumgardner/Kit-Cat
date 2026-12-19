@@ -1,7 +1,12 @@
-#include "Processor/PluginProcessor.h"
-#include "Processor/Document/Parameters.h"
+module;
 
-#include <cmath>
+#include <juce_events/juce_events.h>
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 KitCatAudioProcessor::KitCatAudioProcessor()
     : AudioProcessor(BusesProperties()
@@ -155,7 +160,7 @@ bool KitCatAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) co
 
 bool KitCatAudioProcessor::hasEditor() const
 {
-    return true;
+    return false;
 }
 
 bool KitCatAudioProcessor::acceptsMidi() const
@@ -171,6 +176,11 @@ bool KitCatAudioProcessor::producesMidi() const
 bool KitCatAudioProcessor::isMidiEffect() const
 {
     return false;
+}
+
+juce::AudioProcessorEditor* KitCatAudioProcessor::createEditor()
+{
+    return nullptr;
 }
 
 const juce::String KitCatAudioProcessor::getName() const
@@ -413,9 +423,4 @@ float KitCatAudioProcessor::readSavedNumber(const juce::var& saved, float fallba
     }
 
     return static_cast<float>(number);
-}
-
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new KitCatAudioProcessor();
 }

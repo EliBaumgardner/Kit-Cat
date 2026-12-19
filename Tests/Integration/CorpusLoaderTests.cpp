@@ -1,7 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Support/TestAudioFiles.h"
-#include "Support/TestProcessor.h"
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 /*
     CorpusLoader on a processor, waiting on the message loop for each job. writeTone writes a
@@ -133,7 +136,7 @@ TEST_CASE("a restored project reopens its saved analysis with the same map", "[l
 
     REQUIRE(reopened.slices.size() == original.slices.size());
 
-    for (size_t slice = 0; slice < original.slices.size(); ++slice) {
+    for (std::size_t slice = 0; slice < original.slices.size(); ++slice) {
         CHECK(reopened.slices[slice].position == original.slices[slice].position);
     }
 }

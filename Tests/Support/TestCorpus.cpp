@@ -1,7 +1,8 @@
-#include "Support/TestCorpus.h"
+module KitCat.TestSupport;
 
-#include <array>
-#include <cmath>
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 CorpusAnalysis::Result makeTestCorpus(int sliceCount, juce::int64 seed)
 {
@@ -15,12 +16,12 @@ CorpusAnalysis::Result makeTestCorpus(int sliceCount, juce::int64 seed)
 
     CorpusAnalysis::Result corpus;
 
-    std::vector<float> samples(static_cast<size_t>(sliceCount * sliceLength));
+    std::vector<float> samples(static_cast<std::size_t>(sliceCount * sliceLength));
 
     corpus.sampleRate = sampleRate;
     corpus.files.add(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("KitCatTestCorpus.wav"));
 
-    for (size_t sample = 0; sample < samples.size(); ++sample) {
+    for (std::size_t sample = 0; sample < samples.size(); ++sample) {
         samples[sample] = static_cast<float>(0.5 * std::sin(2.0 * juce::MathConstants<double>::pi * 440.0 * static_cast<double>(sample) / sampleRate));
     }
 
@@ -56,7 +57,7 @@ CorpusAnalysis::Result makeSpreadTestCorpus()
 
     CorpusAnalysis::Result corpus = makeTestCorpus(static_cast<int>(positions.size()), 42);
 
-    for (size_t slice = 0; slice < positions.size(); ++slice) {
+    for (std::size_t slice = 0; slice < positions.size(); ++slice) {
         corpus.slices[slice].position = { positions[slice][0], positions[slice][1] };
     }
 

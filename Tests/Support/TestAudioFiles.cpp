@@ -1,6 +1,7 @@
-#include "Support/TestAudioFiles.h"
+module KitCat.TestSupport;
 
-#include <cmath>
+import KitCat.Libraries;
+import std;
 
 TemporaryFolder::TemporaryFolder(const juce::String& name)
     : folder(juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile(name, "", false))
@@ -41,16 +42,16 @@ std::vector<float> makeSine(double frequency, double sampleRate, int length, dou
 {
     const double step = juce::MathConstants<double>::twoPi * frequency / sampleRate;
 
-    std::vector<float> samples(static_cast<size_t>(length));
+    std::vector<float> samples(static_cast<std::size_t>(length));
 
     for (int sample = 0; sample < length; ++sample) {
-        samples[static_cast<size_t>(sample)] = static_cast<float>(amplitude * std::sin(step * sample));
+        samples[static_cast<std::size_t>(sample)] = static_cast<float>(amplitude * std::sin(step * sample));
     }
 
     return samples;
 }
 
-double rms(const std::vector<float>& samples, size_t first)
+double rms(const std::vector<float>& samples, std::size_t first)
 {
     double sum = 0.0;
 
@@ -58,7 +59,7 @@ double rms(const std::vector<float>& samples, size_t first)
         return 0.0;
     }
 
-    for (size_t sample = first; sample < samples.size(); ++sample) {
+    for (std::size_t sample = first; sample < samples.size(); ++sample) {
         sum += static_cast<double>(samples[sample]) * samples[sample];
     }
 

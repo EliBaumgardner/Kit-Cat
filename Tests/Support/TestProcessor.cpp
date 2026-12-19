@@ -1,6 +1,14 @@
-#include "Support/TestProcessor.h"
+module;
 
+#include "Libraries/JuceMacros.h"
 #include <CoreFoundation/CoreFoundation.h>
+
+module KitCat.TestSupport;
+
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.Libraries;
+import std;
 
 void setParameter(KitCatAudioProcessor& processor, const juce::Identifier& id, float value)
 {

@@ -1,13 +1,14 @@
-#include "Processor/Corpus/Analysis/CorpusAnalysis.h"
+module;
 
 #include <flucoma/algorithms/public/Normalization.hpp>
 #include <flucoma/algorithms/public/Standardization.hpp>
 #include <flucoma/data/FluidDataSet.hpp>
 #include <flucoma/data/TensorTypes.hpp>
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
+module KitCat.Analysis;
+
+import KitCat.Libraries;
+import std;
 
 CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) const
 {
@@ -94,7 +95,7 @@ CorpusAnalysis::Result CorpusAnalysis::fromJson(const juce::var& json, const juc
 
 void CorpusAnalysis::finish(Result& result) const
 {
-    const CorpusIndex::SoundAt soundAt = [&result](size_t slice) -> const SliceAnalysis::Slice& { return result.slices[slice].sound; };
+    const CorpusIndex::SoundAt soundAt = [&result](std::size_t slice) -> const SliceAnalysis::Slice& { return result.slices[slice].sound; };
 
     result.index.build(result.slices.size(), soundAt, slicing.minimumFrequency);
 
@@ -243,7 +244,7 @@ void CorpusAnalysis::layOutMap(Result& result) const
     for (fluid::index slice = 0; slice < sliceCount; ++slice) {
         const juce::Point<double> position { positions(slice, 0), positions(slice, 1) };
 
-        result.slices[static_cast<size_t>(slice)].position = position.toFloat();
+        result.slices[static_cast<std::size_t>(slice)].position = position.toFloat();
     }
 }
 
@@ -335,10 +336,10 @@ fluid::RealMatrix CorpusAnalysis::standardisedDescriptors(const Result& result) 
     fluid::algorithm::Standardization standardization;
 
     for (fluid::index slice = 0; slice < sliceCount; ++slice) {
-        const std::vector<double>& meanMfcc = result.slices[static_cast<size_t>(slice)].sound.meanMfcc;
+        const std::vector<double>& meanMfcc = result.slices[static_cast<std::size_t>(slice)].sound.meanMfcc;
 
         for (fluid::index coefficient = 0; coefficient < coefficientCount; ++coefficient) {
-            descriptors(slice, coefficient) = meanMfcc[static_cast<size_t>(coefficient)];
+            descriptors(slice, coefficient) = meanMfcc[static_cast<std::size_t>(coefficient)];
         }
     }
 
@@ -411,8 +412,8 @@ juce::String CorpusAnalysis::headerError(const juce::var& json)
 
 juce::String CorpusAnalysis::sliceError(const Result& result)
 {
-    const size_t fileCount  = static_cast<size_t>(result.files.size());
-    const int    sliceCount = static_cast<int>(result.slices.size());
+    const std::size_t fileCount  = static_cast<std::size_t>(result.files.size());
+    const int         sliceCount = static_cast<int>(result.slices.size());
 
     const juce::String fewest = juce::String(SliceAnalysis::minimumCoefficientCount);
     const juce::String most   = juce::String(SliceAnalysis::maximumCoefficientCount);
@@ -425,9 +426,9 @@ juce::String CorpusAnalysis::sliceError(const Result& result)
         return "Only " + juce::String(sliceCount) + " slices; the map needs at least " + juce::String(minimumSliceCount);
     }
 
-    const size_t coefficients = result.slices.front().sound.meanMfcc.size();
+    const std::size_t coefficients = result.slices.front().sound.meanMfcc.size();
 
-    if (coefficients < static_cast<size_t>(SliceAnalysis::minimumCoefficientCount) || coefficients > static_cast<size_t>(SliceAnalysis::maximumCoefficientCount)) {
+    if (coefficients < static_cast<std::size_t>(SliceAnalysis::minimumCoefficientCount) || coefficients > static_cast<std::size_t>(SliceAnalysis::maximumCoefficientCount)) {
         return "The analysis must have between " + fewest + " and " + most + " MFCCs";
     }
 
@@ -447,7 +448,7 @@ juce::Array<juce::var> CorpusAnalysis::filesToJson(const Result& result, const j
     for (int fileIndex = 0; fileIndex < result.files.size(); ++fileIndex) {
         juce::DynamicObject::Ptr file = new juce::DynamicObject();
 
-        const juce::int64 length = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(fileIndex)].size());
+        const juce::int64 length = static_cast<juce::int64>(result.fileSamples[static_cast<std::size_t>(fileIndex)].size());
 
         file->setProperty(pathKey, result.files[fileIndex].getFullPathName());
         file->setProperty(relativePathKey, result.files[fileIndex].getRelativePathFrom(baseFolder));
@@ -487,20 +488,20 @@ juce::Array<juce::var> CorpusAnalysis::slicesToJson(const Result& result)
     return slices;
 }
 
-bool CorpusAnalysis::isDamaged(const Slice& slice, const Result& result, size_t coefficients)
+bool CorpusAnalysis::isDamaged(const Slice& slice, const Result& result, std::size_t coefficients)
 {
     const auto finite = [](double value) { return std::isfinite(value); };
 
     const SliceAnalysis::Slice& sound = slice.sound;
 
-    const bool inFile = slice.fileIndex >= 0 && static_cast<size_t>(slice.fileIndex) < result.fileSamples.size();
+    const bool inFile = slice.fileIndex >= 0 && static_cast<std::size_t>(slice.fileIndex) < result.fileSamples.size();
     const bool onMap  = slice.position.x >= 0.0f && slice.position.x <= 1.0f && slice.position.y >= 0.0f && slice.position.y <= 1.0f;
 
     if (! inFile || sound.meanMfcc.size() != coefficients || ! onMap) {
         return true;
     }
 
-    const juce::int64 fileLength = static_cast<juce::int64>(result.fileSamples[static_cast<size_t>(slice.fileIndex)].size());
+    const juce::int64 fileLength = static_cast<juce::int64>(result.fileSamples[static_cast<std::size_t>(slice.fileIndex)].size());
 
     if (sound.startSample < 0 || sound.startSample >= sound.endSample || sound.endSample > fileLength) {
         return true;

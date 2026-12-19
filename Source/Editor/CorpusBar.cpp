@@ -1,7 +1,7 @@
-#include "Editor/CorpusBar.h"
+module KitCat.Editor;
 
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-#include <ArsNovaUI/Theme/IconLibrary.h>
+import KitCat.Interface;
+import std;
 
 CorpusBar::CorpusBar()
     : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)

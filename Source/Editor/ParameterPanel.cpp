@@ -1,11 +1,8 @@
-#include "Editor/ParameterPanel.h"
-#include "Processor/Document/Parameters.h"
-#include "Processor/Document/StateIdentifiers.h"
+module KitCat.Editor;
 
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-
-#include <array>
-#include <vector>
+import KitCat.Processor;
+import KitCat.Interface;
+import std;
 
 ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undoManager)
     : ArsNovaUI::Bar         (Orientation::Vertical, ArsNovaUI::Theme::contentInsetRatio),
@@ -267,7 +264,7 @@ int ParameterPanel::placeSections(juce::Rectangle<int> bounds, int rowHeight, in
 
     int top = bounds.getY() - scrollOffset;
 
-    for (size_t section = 0; section < sectionRows.size(); ++section) {
+    for (std::size_t section = 0; section < sectionRows.size(); ++section) {
         const int rowCount = static_cast<int>(sectionRows[section].size()) + 1;
         const int height   = rowCount * rowHeight + (rowCount - 1) * spacing + sectionInset * 2;
 

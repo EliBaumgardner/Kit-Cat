@@ -1,13 +1,9 @@
-#include "Editor/PluginEditor.h"
-#include "Processor/PluginProcessor.h"
+module KitCat.Editor;
 
-#include <ArsNovaUI/Menus/SettingsMenu.h>
-#include <ArsNovaUI/Theme/InterfaceIdentifiers.h>
-
-juce::AudioProcessorEditor* KitCatAudioProcessor::createEditor()
-{
-    return new KitCatAudioProcessorEditor(*this);
-}
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.Interface;
+import std;
 
 KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& processorToUse)
     : AudioProcessorEditor(processorToUse),
@@ -236,7 +232,7 @@ void KitCatAudioProcessorEditor::applyZoom()
     resized();
 
     if (standalone && display != nullptr) {
-        window->setBounds(window->getBounds().constrainedWithin(display->userArea));
+        window->setBounds(window->getBounds().constrainedWithin(display->userBounds.toNearestIntEdges()));
     }
 }
 

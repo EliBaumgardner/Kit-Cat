@@ -1,11 +1,10 @@
-#include "Editor/CorpusMap.h"
-
-#include "Support/TestCorpus.h"
-
 #include <catch2/catch_test_macros.hpp>
 
-#include <memory>
-#include <vector>
+import KitCat.Analysis;
+import KitCat.Editor;
+import KitCat.TestSupport;
+import KitCat.Interface;
+import std;
 
 /*
     The map's own keyboard and screen-reader control, through its keyPressed and its accessibility

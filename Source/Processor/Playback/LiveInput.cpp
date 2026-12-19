@@ -1,6 +1,12 @@
-#include "Processor/Playback/LiveInput.h"
+module;
 
-#include <algorithm>
+#include "Libraries/JuceMacros.h"
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 void LiveInput::prepare(double hostSampleRate) noexcept
 {
@@ -52,7 +58,7 @@ bool LiveInput::push(float sample) noexcept
 const float* LiveInput::window() noexcept
 {
     for (int index = 0; index < windowSize; ++index) {
-        ordered[static_cast<size_t>(index)] = ring[static_cast<size_t>((writeIndex - windowSize + index) & (ringSize - 1))];
+        ordered[static_cast<std::size_t>(index)] = ring[static_cast<std::size_t>((writeIndex - windowSize + index) & (ringSize - 1))];
     }
 
     return ordered.data();
@@ -60,7 +66,7 @@ const float* LiveInput::window() noexcept
 
 bool LiveInput::store(float sample) noexcept
 {
-    ring[static_cast<size_t>(writeIndex)] = sample;
+    ring[static_cast<std::size_t>(writeIndex)] = sample;
 
     writeIndex       = (writeIndex + 1) & (ringSize - 1);
     samplesSinceHop += 1;

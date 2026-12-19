@@ -1,7 +1,12 @@
-#include "Processor/Playback/SlicePlayer.h"
+module;
 
-#include <algorithm>
-#include <cmath>
+#include "Libraries/JuceMacros.h"
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 void SlicePlayer::prepare(double sampleRate)
 {
@@ -19,7 +24,7 @@ void SlicePlayer::prepare(double sampleRate)
     for (int index = 0; index <= hannTableSize; ++index) {
         const double phase = juce::MathConstants<double>::twoPi * index / hannTableSize;
 
-        hannTable[static_cast<size_t>(index)] = static_cast<float>(0.5 * (1.0 - std::cos(phase)));
+        hannTable[static_cast<std::size_t>(index)] = static_cast<float>(0.5 * (1.0 - std::cos(phase)));
     }
 }
 
@@ -70,12 +75,12 @@ void SlicePlayer::start(SlotKind kind, int sliceIndex, float gain, int sampleInB
 
     renderTo(startSample);
 
-    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<size_t>(sliceIndex)];
+    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<std::size_t>(sliceIndex)];
 
-    const double startPosition = static_cast<double>(slice.sound.startSample);
-    const double endPosition   = spanEnd(slice);
-    const double grainLength   = std::max(1.0, (endPosition - startPosition) / speed);
-    const size_t chosen        = chooseSlot(kind);
+    const double      startPosition = static_cast<double>(slice.sound.startSample);
+    const double      endPosition   = spanEnd(slice);
+    const double      grainLength   = std::max(1.0, (endPosition - startPosition) / speed);
+    const std::size_t chosen        = chooseSlot(kind);
 
     if (slots[chosen].state != SlotState::Idle) {
         release(slots[chosen]);
@@ -154,29 +159,29 @@ void SlicePlayer::sumGrainWindows(int length) noexcept
             }
 
             for (int offset = 0; offset < length && slot.elapsedSamples + offset < slot.grainLength; ++offset) {
-                grainScale[static_cast<size_t>(offset)] += windowAt(slot.elapsedSamples + offset, slot.grainLength);
+                grainScale[static_cast<std::size_t>(offset)] += windowAt(slot.elapsedSamples + offset, slot.grainLength);
             }
         }
     }
 
     for (int offset = 0; offset < length; ++offset) {
-        grainScale[static_cast<size_t>(offset)] = 1.0f / std::max(1.0f, grainScale[static_cast<size_t>(offset)]);
+        grainScale[static_cast<std::size_t>(offset)] = 1.0f / std::max(1.0f, grainScale[static_cast<std::size_t>(offset)]);
     }
 }
 
 void SlicePlayer::renderSlot(Slot& slot, int firstSample, int endSample) const noexcept
 {
-    const std::vector<float>& samples = corpus->fileSamples[static_cast<size_t>(slot.fileIndex)];
+    const std::vector<float>& samples = corpus->fileSamples[static_cast<std::size_t>(slot.fileIndex)];
 
-    const size_t lastIndex = samples.size() - 1;
+    const std::size_t lastIndex = samples.size() - 1;
 
     const int channelCount = output->getNumChannels();
 
     float* const* channels = output->getArrayOfWritePointers();
 
     for (int sample = firstSample; sample < endSample && slot.state != SlotState::Idle; ++sample) {
-        const size_t index     = std::min(static_cast<size_t>(slot.position), lastIndex);
-        const size_t nextIndex = std::min(index + 1, lastIndex);
+        const std::size_t index     = std::min(static_cast<std::size_t>(slot.position), lastIndex);
+        const std::size_t nextIndex = std::min(index + 1, lastIndex);
 
         const float fraction     = static_cast<float>(slot.position - static_cast<double>(index));
         const float interpolated = samples[index] + (samples[nextIndex] - samples[index]) * fraction;
@@ -220,11 +225,11 @@ void SlicePlayer::release(const Slot& slot) noexcept
     quietest->fadeStep = std::max(slot.fadeStep, takeoverStep);
 }
 
-size_t SlicePlayer::chooseSlot(SlotKind kind) const noexcept
+std::size_t SlicePlayer::chooseSlot(SlotKind kind) const noexcept
 {
-    size_t chosen = 0;
+    std::size_t chosen = 0;
 
-    for (size_t index = 0; index < slots.size(); ++index) {
+    for (std::size_t index = 0; index < slots.size(); ++index) {
         const Slot& candidate = slots[index];
         const Slot& current   = slots[chosen];
 
@@ -258,8 +263,8 @@ float SlicePlayer::windowAt(double elapsedSamples, double grainLength) const noe
 {
     const double tablePosition = std::clamp(elapsedSamples / grainLength, 0.0, 1.0) * hannTableSize;
 
-    const size_t tableIndex = static_cast<size_t>(tablePosition);
-    const size_t tableNext  = std::min(tableIndex + 1, static_cast<size_t>(hannTableSize));
+    const std::size_t tableIndex = static_cast<std::size_t>(tablePosition);
+    const std::size_t tableNext  = std::min(tableIndex + 1, static_cast<std::size_t>(hannTableSize));
 
     const float tableFraction = static_cast<float>(tablePosition - static_cast<double>(tableIndex));
 
@@ -272,7 +277,7 @@ float SlicePlayer::sampleValue(const Slot& slot, float interpolated, int offset)
 
     if (slot.kind == SlotKind::Grain) {
         const float window = windowAt(slot.elapsedSamples, slot.grainLength);
-        const float scale  = grainScale[static_cast<size_t>(offset)];
+        const float scale  = grainScale[static_cast<std::size_t>(offset)];
 
         return interpolated * window * slot.fadeGain * slot.targetGain * scale;
     }
@@ -285,7 +290,7 @@ float SlicePlayer::sampleValue(const Slot& slot, float interpolated, int offset)
 
 double SlicePlayer::spanEnd(const CorpusAnalysis::Slice& slice) const noexcept
 {
-    const double fileEnd = static_cast<double>(corpus->fileSamples[static_cast<size_t>(slice.fileIndex)].size());
+    const double fileEnd = static_cast<double>(corpus->fileSamples[static_cast<std::size_t>(slice.fileIndex)].size());
 
     const double fixedEnd = static_cast<double>(slice.sound.startSample) + lengthCorpusSamples;
 

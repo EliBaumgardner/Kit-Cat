@@ -1,6 +1,6 @@
-#include "Processor/Corpus/Analysis/CorpusAnalysis.h"
-
-#include <iostream>
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 /*
     KitCatProbe: runs CorpusAnalysis on the file or folder named on the command line and prints

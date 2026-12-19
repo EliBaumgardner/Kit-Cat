@@ -1,10 +1,12 @@
-#include "Processor/Document/Parameters.h"
-#include "Processor/Corpus/Analysis/MapLayout.h"
-#include "Processor/Corpus/Analysis/SliceAnalysis.h"
-#include "Processor/Playback/SlicePlayer.h"
-#include "Processor/Document/StateIdentifiers.h"
+module;
 
-#include <algorithm>
+#include "Libraries/JuceMacros.h"
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 namespace Parameters
 {

@@ -14,8 +14,8 @@ jobs:
         with:
           submodules: true
 
-      - name: Install Ninja
-        run: brew install ninja
+      - name: Install Ninja and upstream clang
+        run: brew install ninja llvm
 
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_WARNINGS_AS_ERRORS=ON
@@ -44,10 +44,7 @@ jobs:
         run: brew install ninja llvm
 
       - name: Configure
-        run: >
-          cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_REALTIME_SANITIZER=ON
-          -DCMAKE_C_COMPILER=$(brew --prefix llvm)/bin/clang
-          -DCMAKE_CXX_COMPILER=$(brew --prefix llvm)/bin/clang++
+        run: cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_REALTIME_SANITIZER=ON
 
       - name: Build
         run: cmake --build build-rtsan --target KitCat_RealtimeTests
@@ -64,8 +61,8 @@ jobs:
         with:
           submodules: true
 
-      - name: Install Ninja
-        run: brew install ninja
+      - name: Install Ninja and upstream clang
+        run: brew install ninja llvm
 
       - name: Configure
         run: cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_ADDRESS_SANITIZER=ON

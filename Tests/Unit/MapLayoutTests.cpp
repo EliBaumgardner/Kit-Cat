@@ -1,10 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
-
-#include "Processor/Corpus/Analysis/MapLayout.h"
-
 #include <flucoma/algorithms/public/UMAP.hpp>
 
-#include <random>
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 MapLayout::DataSet makeDescriptors(fluid::index pointCount, fluid::index dimensionCount)
 {

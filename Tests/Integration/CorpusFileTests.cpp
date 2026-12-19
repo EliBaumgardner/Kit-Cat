@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <limits>
-
-#include "Support/TestAudioFiles.h"
-#include "Support/TestCorpus.h"
+import KitCat.Analysis;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 /*
     Saving an analysis and loading it again. writeCorpusAudio writes the test corpus's one file to

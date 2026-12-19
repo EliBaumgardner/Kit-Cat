@@ -1,18 +1,12 @@
-#include "Editor/CorpusMap.h"
-#include "Editor/KeyboardBar.h"
-#include "Editor/PluginEditor.h"
-#include "Processor/PluginProcessor.h"
-
-#include "Support/TestCorpus.h"
-#include "Support/TestProcessor.h"
-
-#include <ArsNovaUI/Buttons/IconButton.h>
-#include <ArsNovaUI/PianoKeyboard.h>
-
 #include <catch2/catch_test_macros.hpp>
 
-#include <memory>
-#include <vector>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.Editor;
+import KitCat.Plugin;
+import KitCat.TestSupport;
+import KitCat.Interface;
+import std;
 
 /*
     The mapping gestures played on the editor, checking that its wiring turns them into edits of
@@ -83,7 +77,7 @@ namespace
             processor.prepareToPlay(sampleRate, blockSize);
             processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeSpreadTestCorpus()));
 
-            editor.reset(processor.createEditorIfNeeded());
+            editor.reset(processor.createEditorAndMakeActive());
 
             map      = findChild<CorpusMap>(*editor);
             keyboard = findChild<KeyboardBar>(*editor);
@@ -105,7 +99,7 @@ namespace
         juce::Point<float> dot(int slice) const
         {
             const juce::Rectangle<float> area     = map->getLocalBounds().toFloat().reduced(CorpusMap::margin);
-            const juce::Point<float>     position = processor.corpusPublisher.published->slices[static_cast<size_t>(slice)].position;
+            const juce::Point<float>     position = processor.corpusPublisher.published->slices[static_cast<std::size_t>(slice)].position;
 
             return { area.getX() + position.x * area.getWidth(), area.getBottom() - position.y * area.getHeight() };
         }
@@ -138,7 +132,7 @@ namespace
         static constexpr double sampleRate = 44100.0;
         static constexpr int    blockSize  = 512;
 
-        KitCatAudioProcessor processor;
+        KitCatPlugin processor;
 
         std::unique_ptr<juce::AudioProcessorEditor> editor;
 

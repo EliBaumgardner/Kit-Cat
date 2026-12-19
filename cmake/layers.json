@@ -1,0 +1,27 @@
+{
+  "roots": ["Source"],
+  "ranks": [
+    ["Plugin"],
+    ["Editor"],
+    ["Libraries/Interface"],
+    ["Probe"],
+    ["Processor"],
+    ["Processor/Corpus"],
+    ["Processor/Document"],
+    ["Processor/Playback"],
+    ["Processor/Channels"],
+    ["Processor/Corpus/Analysis"],
+    ["Libraries"]
+  ],
+  "external": {
+    "Processor": {
+      "deny": [
+        "juce_gui_basics/",
+        "juce_gui_extra/",
+        "juce_audio_utils/",
+        "juce_audio_plugin_client/",
+        "ArsNovaUI/"
+      ]
+    }
+  }
+}

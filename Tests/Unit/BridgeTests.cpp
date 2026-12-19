@@ -1,8 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Channels/CommandFifo.h"
-
-#include <thread>
+import KitCat.Processor;
+import KitCat.Libraries;
+import std;
 
 struct SequencedCommand
 {

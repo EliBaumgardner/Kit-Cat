@@ -1,6 +1,17 @@
-#include "Processor/Corpus/Analysis/FrameAnalyser.h"
+module;
 
+#include <flucoma/algorithms/public/DCT.hpp>
+#include <flucoma/algorithms/public/MelBands.hpp>
+#include <flucoma/algorithms/public/OnsetSegmentation.hpp>
+#include <flucoma/algorithms/public/STFT.hpp>
+#include <flucoma/algorithms/public/YINFFT.hpp>
 #include <flucoma/data/FluidMemory.hpp>
+#include <flucoma/data/TensorTypes.hpp>
+
+module KitCat.Analysis;
+
+import KitCat.Libraries;
+import std;
 
 FrameAnalyser::FrameAnalyser(const SliceAnalysis& settings)
     : settings    (settings),

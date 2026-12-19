@@ -1,4 +1,7 @@
-#include "Processor/Document/NoteMappings.h"
+module KitCat.Processor;
+
+import KitCat.Libraries;
+import std;
 
 NoteMappings::NoteMappings(juce::ValueTree settings, juce::UndoManager& undoManager)
     : settings   (settings),
@@ -26,7 +29,7 @@ void NoteMappings::map(int noteNumber, int sliceIndex)
         return;
     }
 
-    table[static_cast<size_t>(noteNumber)] = sliceIndex;
+    table[static_cast<std::size_t>(noteNumber)] = sliceIndex;
 
     write(table);
 }
@@ -39,7 +42,7 @@ void NoteMappings::unmapNote(int noteNumber)
         return;
     }
 
-    table[static_cast<size_t>(noteNumber)] = unmapped;
+    table[static_cast<std::size_t>(noteNumber)] = unmapped;
 
     write(table);
 }
@@ -77,13 +80,13 @@ int NoteMappings::sliceFor(int noteNumber) const noexcept
         return unmapped;
     }
 
-    return slices[static_cast<size_t>(noteNumber)].load(std::memory_order_relaxed);
+    return slices[static_cast<std::size_t>(noteNumber)].load(std::memory_order_relaxed);
 }
 
 int NoteMappings::firstNoteFor(int sliceIndex) const
 {
     for (int note = 0; note < noteCount; ++note) {
-        const int slice = slices[static_cast<size_t>(note)].load(std::memory_order_relaxed);
+        const int slice = slices[static_cast<std::size_t>(note)].load(std::memory_order_relaxed);
 
         if (slice == sliceIndex) {
             return note;
@@ -134,12 +137,12 @@ void NoteMappings::valueTreePropertyChanged(juce::ValueTree& tree, const juce::I
                 const int slice = parseSlice(pair.substring(colonPosition + 1));
 
                 if (note >= 0 && note < noteCount && slice >= 0) {
-                    table[static_cast<size_t>(note)] = slice;
+                    table[static_cast<std::size_t>(note)] = slice;
                 }
             }
         }
 
-        for (size_t note = 0; note < table.size(); ++note) {
+        for (std::size_t note = 0; note < table.size(); ++note) {
             slices[note].store(table[note], std::memory_order_relaxed);
         }
 
@@ -154,7 +157,7 @@ void NoteMappings::write(const std::array<int, noteCount>& table)
     juce::StringArray pairs;
 
     for (int note = 0; note < noteCount; ++note) {
-        const int slice = table[static_cast<size_t>(note)];
+        const int slice = table[static_cast<std::size_t>(note)];
 
         if (slice >= 0) {
             const juce::String pair = juce::String(note) + ":" + juce::String(slice);
@@ -172,7 +175,7 @@ std::array<int, NoteMappings::noteCount> NoteMappings::readTable() const
 {
     std::array<int, noteCount> table;
 
-    for (size_t note = 0; note < table.size(); ++note) {
+    for (std::size_t note = 0; note < table.size(); ++note) {
         table[note] = slices[note].load(std::memory_order_relaxed);
     }
 

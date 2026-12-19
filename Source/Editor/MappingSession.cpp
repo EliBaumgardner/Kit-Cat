@@ -1,6 +1,8 @@
-#include "Editor/MappingSession.h"
+module KitCat.Editor;
 
-#include <ArsNovaUI/PianoKeyboard.h>
+import KitCat.Processor;
+import KitCat.Interface;
+import std;
 
 MappingSession::MappingSession(NoteMappings& noteMappings, juce::UndoManager& undoManager)
     : noteMappings(noteMappings),

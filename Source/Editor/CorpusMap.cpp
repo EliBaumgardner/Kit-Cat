@@ -1,10 +1,8 @@
-#include "Editor/CorpusMap.h"
+module KitCat.Editor;
 
-#include <ArsNovaUI/Theme/CustomLookAndFeel.h>
-
-#include <algorithm>
-#include <cmath>
-#include <limits>
+import KitCat.Analysis;
+import KitCat.Interface;
+import std;
 
 CorpusMap::CorpusMap()
 {
@@ -210,7 +208,7 @@ void CorpusMap::flashSlice(int sliceIndex)
         sliceFlashes.assign(corpus->slices.size(), 0.0f);
     }
 
-    sliceFlashes[static_cast<size_t>(sliceIndex)] = 1.0f;
+    sliceFlashes[static_cast<std::size_t>(sliceIndex)] = 1.0f;
 }
 
 void CorpusMap::updateFlashes()
@@ -235,11 +233,11 @@ void CorpusMap::updateFlashes()
 
 juce::Colour CorpusMap::sliceColour(int sliceIndex) const
 {
-    if (corpus == nullptr || sliceIndex < 0 || static_cast<size_t>(sliceIndex) >= corpus->slices.size()) {
+    if (corpus == nullptr || sliceIndex < 0 || static_cast<std::size_t>(sliceIndex) >= corpus->slices.size()) {
         return juce::Colour();
     }
 
-    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<size_t>(sliceIndex)];
+    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<std::size_t>(sliceIndex)];
 
     const juce::Point<float> offsetFromMiddle = slice.position - CorpusAnalysis::mapCentre;
 
@@ -258,7 +256,7 @@ juce::String CorpusMap::describeSlice(int sliceIndex) const
         return "No slice";
     }
 
-    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<size_t>(sliceIndex)];
+    const CorpusAnalysis::Slice& slice = corpus->slices[static_cast<std::size_t>(sliceIndex)];
 
     const juce::String sampleNumber = juce::String(static_cast<juce::int64>(sliceIndex) + 1);
     const juce::String fileName     = corpus->files[slice.fileIndex].getFileName();
@@ -293,7 +291,7 @@ void CorpusMap::paintLivePuck(juce::Graphics& graphics, const juce::AffineTransf
 
 void CorpusMap::paintSlices(juce::Graphics& graphics, const juce::AffineTransform& toScreen)
 {
-    for (size_t sliceIndex = 0; sliceIndex < corpus->slices.size(); ++sliceIndex) {
+    for (std::size_t sliceIndex = 0; sliceIndex < corpus->slices.size(); ++sliceIndex) {
         const CorpusAnalysis::Slice& slice = corpus->slices[sliceIndex];
 
         const int sliceNumber = static_cast<int>(sliceIndex);
@@ -325,7 +323,7 @@ void CorpusMap::paintRings(juce::Graphics& graphics, int sliceIndex, juce::Point
 {
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    const size_t flashIndex = static_cast<size_t>(sliceIndex);
+    const std::size_t flashIndex = static_cast<std::size_t>(sliceIndex);
 
     const float selectionDiameter = diameter + selectionRingOffset;
     const float focusDiameter     = diameter + focusRingOffset;
@@ -418,7 +416,7 @@ int CorpusMap::nearestSlice(juce::Point<float> position) const
         return nearest;
     }
 
-    for (size_t sliceIndex = 0; sliceIndex < corpus->slices.size(); ++sliceIndex) {
+    for (std::size_t sliceIndex = 0; sliceIndex < corpus->slices.size(); ++sliceIndex) {
         const juce::Point<float> centre = corpus->slices[sliceIndex].position.transformedBy(toScreen);
 
         const float distance = position.getDistanceFrom(centre);
@@ -434,13 +432,13 @@ int CorpusMap::nearestSlice(juce::Point<float> position) const
 
 int CorpusMap::sliceAhead(juce::Point<float> direction) const
 {
-    const juce::Point<float> from = corpus->slices[static_cast<size_t>(focusedSlice)].position;
+    const juce::Point<float> from = corpus->slices[static_cast<std::size_t>(focusedSlice)].position;
 
     int   best      = -1;
     float bestScore = std::numeric_limits<float>::max();
 
     for (int index = 0; index < sliceCount(); ++index) {
-        const juce::Point<float> offset = corpus->slices[static_cast<size_t>(index)].position - from;
+        const juce::Point<float> offset = corpus->slices[static_cast<std::size_t>(index)].position - from;
 
         const float ahead = offset.x * direction.x + offset.y * direction.y;
         const float aside = std::abs(offset.x * direction.y - offset.y * direction.x);

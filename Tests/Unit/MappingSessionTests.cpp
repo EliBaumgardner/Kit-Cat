@@ -1,7 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Editor/MappingSession.h"
-#include "Processor/Document/StateIdentifiers.h"
+import KitCat.Processor;
+import KitCat.Editor;
+import KitCat.Interface;
+import std;
 
 namespace
 {

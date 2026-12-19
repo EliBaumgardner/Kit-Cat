@@ -1,4 +1,12 @@
-#include "Processor/Corpus/CorpusPublisher.h"
+module;
+
+#include "Libraries/JuceMacros.h"
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 const CorpusAnalysis::Result* CorpusPublisher::beginBlock() noexcept
 {

@@ -1,6 +1,6 @@
 # Kit-Cat architecture
 
-This is the technical companion to the [README](../README.md). It goes through the program from the top down. First come the two objects everything hangs from, then the layers inside each, then the classes inside each layer. The later sections cover how the parts talk across threads, what comes from FluCoMa, latency, which folders may depend on which, and the tests.
+This is the technical companion to the [README](../README.md). It goes through the program from the top down. First come the two objects everything hangs from, then the layers inside each, then the classes inside each layer. The later sections cover how the parts talk across threads, what comes from FluCoMa, latency, the modules and which folders may depend on which, and the tests.
 
 ## 1. The two roots
 
@@ -8,8 +8,8 @@ Every object in the program is owned, directly or through a chain of members, by
 
 | Root | Created by | Lifetime | Owns |
 |---|---|---|---|
-| `KitCatAudioProcessor` | the host (or the standalone wrapper) | the whole plugin instance | everything the sound depends on: the settings, the note mappings, the corpus and its analysis, the live engine and the output channels |
-| `KitCatAudioProcessorEditor` | `KitCatAudioProcessor::createEditor` | only while the window is open | the views: the corpus bar, the parameter panel, the map and the keyboard bar, the `MappingSession` that turns their gestures into edits of the note mappings, and the window plumbing |
+| `KitCatAudioProcessor` | the host (or the standalone wrapper), as `KitCatPlugin` | the whole plugin instance | everything the sound depends on: the settings, the note mappings, the corpus and its analysis, the live engine and the output channels |
+| `KitCatAudioProcessorEditor` | `KitCatPlugin::createEditor` | only while the window is open | the views: the corpus bar, the parameter panel, the map and the keyboard bar, the `MappingSession` that turns their gestures into edits of the note mappings, and the window plumbing |
 
 <img src="media/architecture-ownership.svg" alt="Ownership tree: the processor owns four layers (settings, corpus, live engine, output channels); the editor owns the views, the window plumbing and references into the processor" width="100%">
 
@@ -51,7 +51,7 @@ The audio thread cannot wait for an analysis, and it cannot read a corpus that i
   0. `settingsError` refuses any setting outside the range the steps accept, before a file is read. `findAudioFiles` walks the folder without following a symlink cycle, skips hidden and `._` files, and keeps each real file once.
   1. `SliceAnalysis` reads each file to mono in blocks, filters it with an 8th-order Butterworth low-pass (`LowPassFilter`, forwards and backwards) when its rate is above 44.1 kHz, resamples it to 44.1 kHz (`lowerRate`), runs a `FrameAnalyser` over every frame (FluCoMa's STFT, mel bands, DCT, YIN and onset detection, set up once per file), and cuts it into slices, at detected onsets or as grains of `grainSizeMilliseconds` every `grainHopMilliseconds`. Each slice keeps its mean MFCCs and a confidence-weighted YIN pitch. A file that cannot be read is left out and listed in `skippedFiles`.
   2. `layOutMap` standardises the MFCCs (`standardisedDescriptors`) and runs `MapLayout::train`, a UMAP layout, to give each slice a 2D position.
-  3. `finish` fills `index`, a `CorpusIndex`: the MFCC means and deviations, the standardised MFCCs, each slice's pitch as a fractional MIDI note, and a KD-tree over coefficients 1 and up, all public members. Its `search`, which fills a `CandidateList`, is the allocation-free *k*-nearest search the matcher uses. `search` and `standardise` are templates over the caller's array sizes and the distance: `CorpusIndex.h` declares them and `CorpusIndexSearch.h` defines them, so only `TargetMatcher.cpp`, which calls them, compiles their bodies.
+  3. `finish` fills `index`, a `CorpusIndex`: the MFCC means and deviations, the standardised MFCCs, each slice's pitch as a fractional MIDI note, and a KD-tree over coefficients 1 and up, all public members. Its `search`, which fills a `CandidateList`, is the allocation-free *k*-nearest search the matcher uses. `search` and `standardise` are templates over the caller's array sizes and the distance: the `CorpusIndex` partition declares them and the `CorpusIndexSearch` partition defines them, and `TargetMatcher.cpp`, their one caller, instantiates them.
   4. `finish` then runs `validate`, which checks the finished result: file and slice counts, slice bounds inside their file's audio, finite values, coefficients from 2 to 40 and positions inside 0 to 1.
 
   `load` reads a saved analysis instead (refusing a file over 256 MB), and `fromJson` checks its version and corpus rate, re-reads each file's audio, refusing one whose length has changed, runs `finish`, and keeps the saved map. `save` and `toJson` write one. `shouldStop` is checked between files, on every analysis frame, on every point of the UMAP neighbour graph and on every UMAP epoch, so closing Kit-Cat or starting a newer job waits only for the step in progress.
@@ -101,7 +101,7 @@ The map is a component that holds the published corpus by `shared_ptr`, so the c
 
 ### 3.2 Bars and panels
 
-`CorpusBar` and `ParameterPanel` derive from ArsNovaUI's `Bar` and are built from its generic components (`ButtonPane`, `ItemSelector`, `LabeledEditor`, `CaptionLabel`). `CorpusBar` holds only callbacks (`onLoad`, `onAnalyse`, `onSaveAnalysis`, `onLoadAnalysis`, `onSettings`), which the editor assigns. `ParameterPanel` edits the parameters, which is why the editor includes `Processor/Document`: each value editor is bound to its parameter's `PARAM` child, with the range, decimals and suffix from `Parameters`, and the selectors and the live matching switch write that child's `value` and listen to it, so every control follows an undo, an automation move or a restored state.
+`CorpusBar` and `ParameterPanel` derive from ArsNovaUI's `Bar` and are built from its generic components (`ButtonPane`, `ItemSelector`, `LabeledEditor`, `CaptionLabel`). `CorpusBar` holds only callbacks (`onLoad`, `onAnalyse`, `onSaveAnalysis`, `onLoadAnalysis`, `onSettings`), which the editor assigns. `ParameterPanel` edits the parameters, which is why the editor imports `Parameters` from `KitCat.Processor`: each value editor is bound to its parameter's `PARAM` child, with the range, decimals and suffix from `Parameters`, and the selectors and the live matching switch write that child's `value` and listen to it, so every control follows an undo, an automation move or a restored state.
 
 `KeyboardBar` is a `Bar` too. It holds the keys (ArsNovaUI's `PianoKeyboard`), a status line, an octave pane, a range label and the Learn, Unmap and Clear all buttons. Its only logic is its own: the octave buttons shift the keys by a whole octave, and each is disabled when a whole octave more does not fit in MIDI's 0 to 127. A press on a key calls `onKeyPressed(note, KeyGesture::Pressed)`; each key a drag reaches afterwards calls it with `KeyGesture::Dragged`. It tells the two apart with a mouse listener on the keys, which relies on JUCE calling a component's own mouse handler before its listeners: the keyboard reports the pressed key before the listener marks the press as begun. The editor draws the selection through `showSelection`, and mappings, pressed keys and status straight into its public children: `pianoKeyboard`, `statusLabel`, `learnButton` and `unmapButton`.
 
@@ -163,28 +163,40 @@ These figures are measured by `LiveMatchingTests.cpp`, which feeds a tone into `
 - **Matching:** the first grain is chosen from a 1024-sample window (23 ms) that still holds mostly what came before the onset. The next three hops see more and more of the new sound.
 - **Envelope:** a grain is Hann-windowed over its whole length, so it reaches full level halfway through. For a 60 ms grain that is 30 ms after it starts, and it is the largest part of the latency you hear.
 
-## 7. Folders and dependency direction
+## 7. Modules, folders and dependency direction
 
-The folders follow the two roots of section 1 and the processor's layers of section 2. Everything the processor owns sits under `Source/Processor/`, the processor itself at its root and each layer in a folder of its own; everything the editor owns sits in `Source/Editor/`. The libraries Kit-Cat builds on (JUCE, FluCoMa's `flucoma-core`, ArsNovaUI and Catch2) are submodules in `External/`, outside `Source/` and the layering check.
+Kit-Cat is built from C++ named modules, in C++23, compiled by Homebrew's LLVM clang (`cmake/LLVMToolchain.cmake`, the default toolchain on macOS), as SequenceTree is. Each layer is one module and one static library. A class is a partition: its interface in `<Class>.cppm` (`export module KitCat.Processor:SlicePlayer;`) and its definitions in `<Class>.cpp`, an implementation unit (`module KitCat.Processor;`). Each module's primary interface, `<Module>.cppm`, re-exports its partitions. Units use `import std;`, and FluCoMa's headers, and the JUCE headers whose macros a unit needs (`Libraries/JuceMacros.h` for `jassert`), go in the unit's global module fragment, since macros never cross an import.
 
-| Folder | What it holds | Includes from |
+| Module | Library | Folder | What it holds | Imports |
+|---|---|---|---|---|
+| `KitCat.Plugin` | `KitCatPlugin` | `Source/Plugin/` | `KitCatPlugin`, the processor with its editor, and `createPluginFilter` | `Editor`, `Processor`, `Interface` |
+| `KitCat.Editor` | `KitCatEditor` | `Source/Editor/` | `KitCatAudioProcessorEditor`, `MappingSession`, and the views: `CorpusBar`, `ParameterPanel`, `CorpusMap`, `KeyboardBar` | `Processor`, `Analysis`, `Interface` |
+| `KitCat.Interface` | `KitCatInterface` | `Source/Libraries/Interface/` | JUCE's interface modules and every ArsNovaUI header | `Libraries` |
+| `KitCat.Processor` | `KitCatProcessor` | `Source/Processor/` | `KitCatAudioProcessor` and its four layers, each a folder of partitions | `Analysis`, `Libraries` |
+| `KitCat.Analysis` | `KitCatAnalysis` | `Source/Processor/Corpus/Analysis/` | `SliceAnalysis`, `FrameAnalyser`, `LowPassFilter`, `MapLayout`, `CorpusIndex`, `CorpusIndexSearch`, `CorpusAnalysis`: what a corpus is and how it is made | `Libraries` |
+| `KitCat.Libraries` | `KitCatLibraries` | `Source/Libraries/` | JUCE's core, event, data, graphics and audio modules, and ArsNovaUI's `InterfaceIdentifiers` | nothing |
+
+`KitCat.Libraries` and `KitCat.Interface` are written by `cmake/GenerateLibraryModules.py`, which reads the JUCE and ArsNovaUI headers with libclang and exports their names; it is run again after moving either submodule, with a build tree's `compile_commands.json` (`python3 cmake/GenerateLibraryModules.py --build-dir cmake-build-debug`). A partition imports one of them instead of including JUCE, so JUCE's headers are parsed once. JUCE and ArsNovaUI are compiled once, into the plugin target `KitCat`; the module libraries see JUCE's headers through `KitCatJuceHeaders` and compile with the plugin target's definitions, and `KitCatProbe` and the tests compile JUCE themselves with those same definitions.
+
+A library links only the libraries below it, so the compiler refuses an import against the direction. `KitCatAudioProcessor` never names the editor: on its own it has none, and `KitCatPlugin`, which the host creates, derives from it and adds `createEditor`. `KitCatProbe` links `KitCatAnalysis` and no other Kit-Cat library, so it runs an analysis from the command line with no plugin, editor or audio code.
+
+Inside `KitCat.Processor` the folders keep the processor's layers:
+
+| Folder | What it holds | Imports from |
 |---|---|---|
-| `Source/Editor/` | `KitCatAudioProcessorEditor`, `MappingSession`, and the views: `CorpusBar`, `ParameterPanel`, `CorpusMap`, `KeyboardBar` | every folder below |
-| `Source/Probe/` | `KitCatProbe`, a command-line run of the analysis | `Processor/Corpus/Analysis` |
 | `Source/Processor/` | `KitCatAudioProcessor`, which owns every layer below | every `Processor` folder below |
 | `Source/Processor/Corpus/` | layer 2: `CorpusLoader`, which runs an analysis on a worker, and `CorpusPublisher`, which hands the result to the audio thread | `Document`, `Playback`, `Channels`, `Corpus/Analysis` |
 | `Source/Processor/Document/` | layer 1: `StateIdentifiers`, `Parameters`, `NoteMappings`, the saved state | `Playback`, `Corpus/Analysis` |
 | `Source/Processor/Playback/` | layer 3: `LiveInput`, `TargetAnalyser`, `TargetMatcher`, `SlicePlayer`, the audio thread | `Channels`, `Corpus/Analysis` |
 | `Source/Processor/Channels/` | layer 4: `AudioUIBridge` and `CommandFifo`, the lock-free channels out of the audio thread | nothing |
-| `Source/Processor/Corpus/Analysis/` | `SliceAnalysis`, `FrameAnalyser`, `LowPassFilter`, `MapLayout`, `CorpusIndex`, `CorpusAnalysis`: what a corpus is and how it is made | nothing (JUCE and FluCoMa only) |
 
-Each folder includes only folders below it in the table, so no chain of includes between folders can come back to where it started. `cmake/CheckLayering.cmake` holds that ranking; it fails when an `#include "<folder>/..."` reaches a folder ranked at or above the includer's own, and when a folder under `Source/` is missing from the ranks, and ctest runs it as `KitCat_Layering`. The ranks differ from the order of section 2's layers in two places, both for a reason in the code: `Corpus` sits above `Document` because `CorpusLoader` writes `CorpusPath`, and `Document` above `Playback` because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`. `Corpus/Analysis` is a folder of its own because it is a unit by itself: it builds without the rest of the plugin, which `KitCatProbe` relies on, and the audio thread reads only its finished `Result`. `KitCatAudioProcessor::createEditor` is defined in `Editor/PluginEditor.cpp`, so the processor never includes the editor. The editor's six classes all serve one window and share no subsystem large enough for a folder, so they stay together; `MappingSession` holds no widgets, so the keyboard bar and the map meet only in the editor. Only `Editor` includes headers from the ArsNovaUI submodule. `KitCatProbe` compiles only `Source/Processor/Corpus/Analysis/` and `ProbeMain.cpp`, so it runs an analysis from the command line with no plugin, editor or audio code.
+`cmake/layers.json` ranks every folder under `Source/`, highest first: `Plugin`, `Editor`, `Libraries/Interface`, `Probe`, `Processor`, `Processor/Corpus`, `Processor/Document`, `Processor/Playback`, `Processor/Channels`, `Processor/Corpus/Analysis`, `Libraries`. `cmake/CheckLayers.py` (from SequenceTree) reads every unit's includes, partition imports (`import :SlicePlayer;`) and module imports, and fails when a folder depends on one ranked at or above it, when the folders form a cycle, when a folder is missing from the ranks, or when a `Processor` folder includes JUCE's interface modules or ArsNovaUI; ctest runs it as `KitCat_Layering`. The ranks differ from the order of section 2's layers in two places, both for a reason in the code: `Corpus` sits above `Document` because `CorpusLoader` writes `CorpusPath`, and `Document` above `Playback` because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`. The editor's six classes all serve one window and share no subsystem large enough for a folder, so they stay together; `MappingSession` holds no widgets, so the keyboard bar and the map meet only in the editor.
 
-The folders are not separate static libraries. The analysis code includes FluCoMa headers that define functions outside a class, and a second library compiling them would break the one-definition rule; the layering check keeps the direction instead.
+The libraries Kit-Cat builds on (JUCE, FluCoMa's `flucoma-core`, ArsNovaUI and Catch2) are submodules in `External/`, outside `Source/` and the layering check. FluCoMa's `DistanceFuncs.hpp` defines a function outside a class without `inline`, so it may be included in one unit of a program only: `MapLayout` never includes it, and `MapLayoutTests`, through `UMAP.hpp`, is that unit.
 
 ## 8. Tests
 
-The tests use [Catch2](https://github.com/catchorg/Catch2) v3 and live in `Tests/`. Unit tests, each checking one class on its own, are in `Tests/Unit/`. Integration tests, which run several parts together through files, the message loop or `processBlock`, are in `Tests/Integration/`. Shared setup is in `Tests/Support/`: `JuceTestMain.cpp`, the main function; `TestCorpus`, which builds a synthetic corpus so matching and playback can be tested without running the full analysis; `TestAudioFiles`, a temporary folder, a WAV writer, a sine and a level meter; and `TestProcessor`, which sets parameters the way a host does and runs the message loop until a condition holds.
+The tests use [Catch2](https://github.com/catchorg/Catch2) v3 and live in `Tests/`. Unit tests, each checking one class on its own, are in `Tests/Unit/`. Integration tests, which run several parts together through files, the message loop or `processBlock`, are in `Tests/Integration/`. Shared setup is in `Tests/Support/`: `JuceTestMain.cpp`, the main function; `TestCorpus`, which builds a synthetic corpus so matching and playback can be tested without running the full analysis; `TestAudioFiles`, a temporary folder, a WAV writer, a sine and a level meter; and `TestProcessor`, which sets parameters the way a host does and runs the message loop until a condition holds. `TestCorpus`, `TestAudioFiles` and `TestProcessor` are the partitions of the `KitCat.TestSupport` module, which the tests import with the modules they test.
 
 | Test | What it checks |
 |---|---|
@@ -203,23 +215,20 @@ The tests use [Catch2](https://github.com/catchorg/Catch2) v3 and live in `Tests
 | `RealtimeTests` | 600 blocks of live matching, MIDI notes with system exclusive messages, mouse playback, parameter changes (including live matching on and off, the crossfade and the slice length) and a corpus swap, run under RealtimeSanitizer. Any allocation, lock or blocking call in `processBlock` aborts the test with a stack trace. Built only with `KITCAT_REALTIME_SANITIZER`. |
 | `CorpusMapTests` | The map wants keyboard focus; the first arrow key focuses the selected slice, or slice 0; each arrow moves to the nearest slice in its direction and stays put when there is none; Return and Space press the focused slice; nothing is pressed with no focus or while the map is frozen; Cmd+Z, letters and Tab are passed on; a new corpus clears the focus; the accessibility value names the focused slice and the press action presses it. |
 | `EditorWiringTests` | Builds the editor as a host does but never puts it on the desktop, so no window opens, and checks that its wiring turns the mapping gestures into edits, selections and sound. A dot or a button is clicked through its own `mouseDown` and `mouseUp`; a key goes in through the keyboard bar's `onKeyPressed` and `onKeyRightClicked`; Cmd+Z goes to the editor's `keyPressed`. A key then a dot maps and plays; a dot then two keys maps both; dragging onto a mapped key plays it without mapping or selecting; right-click unmaps, Cmd+Z restores and Cmd+Shift+Z redoes; Unmap is enabled only with a mapping to remove; Learn toggles learn; a new corpus drops the selected dot; and the map's arrows and Return map the selected key. |
-| `KitCat_Layering` | No source folder includes one ranked at or above it, so the folders form no cycle, and every folder is in the ranks (section 7). |
+| `KitCat_Layering` | No source folder imports or includes one ranked at or above it, the folders form no cycle, every folder is in the ranks, and no `Processor` folder includes JUCE's interface modules or ArsNovaUI (section 7). |
 
 ```bash
 cmake --build build --target KitCat_Tests
 ctest --test-dir build --output-on-failure
 ```
 
-The RealtimeSanitizer build needs upstream clang 20 or later, because Apple clang doesn't ship it. Use Homebrew's `llvm` in its own build directory:
+The RealtimeSanitizer test is built in its own build directory, with the same Homebrew `llvm` every build uses:
 
 ```bash
-cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang \
-  -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++ \
-  -DKITCAT_REALTIME_SANITIZER=ON
+cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_REALTIME_SANITIZER=ON
 cmake --build build-rtsan --target KitCat_RealtimeTests && build-rtsan/KitCat_RealtimeTests
 ```
 
-Three more build options exist for checking. `KITCAT_ADDRESS_SANITIZER` builds everything with AddressSanitizer and UndefinedBehaviorSanitizer. `KITCAT_WARNINGS_AS_ERRORS` turns warnings in Kit-Cat's own sources into errors. `KITCAT_FUNCTION_EFFECTS` (upstream clang 20 or later) warns wherever `processBlock` calls a function not marked `[[clang::nonblocking]]`; JUCE marks none of its own, so it is a list to read rather than a gate. Sanitizer builds never install the plugin. CI builds every format with warnings as errors, runs the tests, validates the Audio Unit with `auval`, and runs the RealtimeSanitizer and AddressSanitizer tests in jobs of their own.
+Three more build options exist for checking. `KITCAT_ADDRESS_SANITIZER` builds everything with AddressSanitizer and UndefinedBehaviorSanitizer. `KITCAT_WARNINGS_AS_ERRORS` turns warnings in Kit-Cat's own sources into errors. `KITCAT_FUNCTION_EFFECTS` warns wherever `processBlock` calls a function not marked `[[clang::nonblocking]]`; JUCE marks none of its own, so it is a list to read rather than a gate. Sanitizer builds never install the plugin. CI builds every format with warnings as errors, runs the tests, validates the Audio Unit with `auval`, and runs the RealtimeSanitizer and AddressSanitizer tests in jobs of their own.
 
 `CorpusMapTests` and `EditorWiringTests` check the interface's keyboard navigation and mapping gestures without opening a window. Two things are left to a check by hand in a host: which component JUCE sends a click or key to, and the keyboard bar telling a pressed key from one a drag reaches, which rests on JUCE calling a component's own mouse handler before its listeners. Drawing and layout are also checked by eye.

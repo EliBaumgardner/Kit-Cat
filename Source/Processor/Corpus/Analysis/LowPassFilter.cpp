@@ -1,8 +1,7 @@
-#include "Processor/Corpus/Analysis/LowPassFilter.h"
+module KitCat.Analysis;
 
-#include <juce_core/juce_core.h>
-
-#include <cmath>
+import KitCat.Libraries;
+import std;
 
 void LowPassFilter::prepare(double sampleRate, double cutoffHz) noexcept
 {
@@ -16,7 +15,7 @@ void LowPassFilter::prepare(double sampleRate, double cutoffHz) noexcept
     const double angle  = 2.0 * juce::MathConstants<double>::pi * cutoffHz / sampleRate;
     const double cosine = std::cos(angle);
 
-    for (size_t stage = 0; stage < stages.size(); ++stage) {
+    for (std::size_t stage = 0; stage < stages.size(); ++stage) {
         const double poleAngle = juce::MathConstants<double>::pi * static_cast<double>(2 * stage + 1) / (4.0 * static_cast<double>(stages.size()));
         const double quality   = 1.0 / (2.0 * std::cos(poleAngle));
         const double alpha     = std::sin(angle) / (2.0 * quality);

@@ -3,7 +3,7 @@
 <text x="40" y="50" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="16" font-weight="700" fill="#111" text-anchor="start">KitCatAudioProcessor</text>
 <text x="40" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#555" text-anchor="start">Source/Processor · created by the host, lives as long as the plugin instance, works with no window open</text>
 <rect x="40" y="84" width="720" height="104" rx="10" fill="#eaf1fb" stroke="#4a78c2" stroke-width="1.4"/>
-<text x="56" y="104" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#4a78c2" text-anchor="start">1  Settings: the saved state, edited on the message thread · Source/State</text>
+<text x="56" y="104" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#4a78c2" text-anchor="start">1  Settings: the saved state, edited on the message thread · Source/Processor/Document</text>
 <rect x="56" y="116" width="250" height="58" rx="8" fill="#ffffff" stroke="#4a78c2" stroke-width="1.4"/>
 <text x="68" y="136" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">settings</text>
 <text x="68" y="152" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">APVTS state · parameters, path, mappings</text>
@@ -17,7 +17,7 @@
 <text x="56" y="224" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#8a5cc7" text-anchor="start">2  Corpus: analysed on a worker thread, published to the audio thread</text>
 <rect x="56" y="236" width="340" height="166" rx="8" fill="#ffffff" stroke="#8a5cc7" stroke-width="1.4"/>
 <text x="68" y="256" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">CorpusLoader corpusLoader</text>
-<text x="68" y="272" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Processor · starts one analysis job at a time</text>
+<text x="68" y="272" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Processor/Corpus · one analysis job at a time</text>
 <rect x="68" y="282" width="316" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
 <text x="78" y="298" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">ThreadPool analysisPool (1 thread)</text>
 <rect x="68" y="310" width="316" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
@@ -28,7 +28,7 @@
 <text x="78" y="382" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">  MapLayout layout</text>
 <rect x="410" y="236" width="334" height="166" rx="8" fill="#ffffff" stroke="#8a5cc7" stroke-width="1.4"/>
 <text x="422" y="256" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">CorpusPublisher corpusPublisher</text>
-<text x="422" y="272" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Audio · the corpus the audio thread reads</text>
+<text x="422" y="272" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Processor/Corpus · read by the audio thread</text>
 <rect x="422" y="282" width="310" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
 <text x="432" y="298" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">shared_ptr published</text>
 <rect x="422" y="310" width="310" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
@@ -38,7 +38,7 @@
 <rect x="422" y="366" width="310" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
 <text x="432" y="382" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">vector retiredCorpora</text>
 <rect x="40" y="432" width="720" height="270" rx="10" fill="#fbf0ea" stroke="#c7783a" stroke-width="1.4"/>
-<text x="56" y="452" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#c7783a" text-anchor="start">3  Live engine: runs inside processBlock, never allocates · Source/Audio</text>
+<text x="56" y="452" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#c7783a" text-anchor="start">3  Live engine: runs inside processBlock, never allocates · Source/Processor/Playback</text>
 <rect x="56" y="464" width="220" height="86" rx="8" fill="#ffffff" stroke="#c7783a" stroke-width="1.4"/>
 <text x="68" y="484" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">TargetAnalyser</text>
 <text x="68" y="500" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">targetAnalyser · level, MFCCs,</text>
@@ -71,7 +71,7 @@
 <text x="56" y="738" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#3f9a6b" text-anchor="start">4  Output channels: written on the audio thread, read elsewhere</text>
 <rect x="56" y="750" width="340" height="108" rx="8" fill="#ffffff" stroke="#3f9a6b" stroke-width="1.4"/>
 <text x="68" y="770" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">AudioUIBridge audioUIBridge</text>
-<text x="68" y="786" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Audio · lock-free, drops when full</text>
+<text x="68" y="786" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Processor/Channels · lock-free, drops when full</text>
 <rect x="68" y="796" width="316" height="24" rx="5" fill="#e9f5ee" stroke="#3f9a6b" stroke-width="1.1"/>
 <text x="78" y="812" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">CommandFifo&lt;LivePuck&gt; pucks</text>
 <rect x="68" y="824" width="316" height="24" rx="5" fill="#e9f5ee" stroke="#3f9a6b" stroke-width="1.1"/>
@@ -82,9 +82,9 @@
 <text x="422" y="800" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">and the grains are mixed in</text>
 <rect x="800" y="20" width="460" height="864" rx="12" fill="#fafafa" stroke="#333333" stroke-width="1.6"/>
 <text x="820" y="50" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="16" font-weight="700" fill="#111" text-anchor="start">KitCatAudioProcessorEditor</text>
-<text x="820" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#555" text-anchor="start">Source/Editor · made by createEditor, lives while the window is open</text>
+<text x="820" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#555" text-anchor="start">Source/Editor · made by KitCatPlugin, lives while the window is open</text>
 <rect x="820" y="84" width="420" height="302" rx="10" fill="#eaf1fb" stroke="#4a78c2" stroke-width="1.4"/>
-<text x="836" y="104" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#4a78c2" text-anchor="start">Views · Source/UI, Source/Map</text>
+<text x="836" y="104" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#4a78c2" text-anchor="start">Views · Source/Editor</text>
 <rect x="836" y="116" width="388" height="72" rx="8" fill="#ffffff" stroke="#4a78c2" stroke-width="1.4"/>
 <text x="848" y="136" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">CorpusBar corpusBar</text>
 <text x="848" y="152" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Load, Analyse again, Save, Load analysis,</text>

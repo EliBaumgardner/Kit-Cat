@@ -1,7 +1,12 @@
-#include "Processor/Corpus/CorpusLoader.h"
-#include "Processor/Document/StateIdentifiers.h"
+module;
 
-#include <limits>
+#include <juce_events/juce_events.h>
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 CorpusLoader::CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTreeState& parameters, CorpusPublisher& corpusPublisher, SlicePlayer& slicePlayer)
     : settings       (settings),

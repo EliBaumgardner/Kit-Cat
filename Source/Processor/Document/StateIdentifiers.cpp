@@ -1,4 +1,7 @@
-#include "Processor/Document/StateIdentifiers.h"
+module KitCat.Processor;
+
+import KitCat.Libraries;
+import std;
 
 const juce::Identifier StateIdentifiers::KitCatState { "KitCatState" };
 const juce::Identifier StateIdentifiers::CorpusPath { "CorpusPath" };

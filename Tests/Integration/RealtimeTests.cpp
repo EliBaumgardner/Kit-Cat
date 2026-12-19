@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/PluginProcessor.h"
-#include "Support/TestCorpus.h"
-#include "Support/TestProcessor.h"
-
-#include <cmath>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 TEST_CASE("processBlock stays realtime-safe while matching live input, playing MIDI, browsing, retuning and republishing", "[realtime]")
 {

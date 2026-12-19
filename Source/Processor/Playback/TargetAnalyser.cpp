@@ -1,9 +1,18 @@
-#include "Processor/Playback/TargetAnalyser.h"
-#include "Processor/Corpus/Analysis/SliceAnalysis.h"
+module;
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
+#include "Libraries/JuceMacros.h"
+#include <flucoma/algorithms/public/DCT.hpp>
+#include <flucoma/algorithms/public/MelBands.hpp>
+#include <flucoma/algorithms/public/STFT.hpp>
+#include <flucoma/algorithms/util/FFT.hpp>
+#include <flucoma/data/FluidMemory.hpp>
+#include <flucoma/data/TensorTypes.hpp>
+
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 TargetAnalyser::TargetAnalyser()
     : inputBuffer (defaultWindowSize),
@@ -71,7 +80,7 @@ TargetAnalyser::TargetFeatures TargetAnalyser::processFrame(const float* windowS
     dct.processFrame(mels, coefficients);
 
     for (int coeff = 0; coeff < coefficientCount && coeff < maximumCoefficients; ++coeff) {
-        features.mfccs[static_cast<size_t>(coeff)] = coefficients(coeff);
+        features.mfccs[static_cast<std::size_t>(coeff)] = coefficients(coeff);
     }
 
     detectPitch(features);

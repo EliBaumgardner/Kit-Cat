@@ -1,9 +1,12 @@
-#include "Processor/Playback/TargetMatcher.h"
+module;
 
-#include "Processor/Corpus/Analysis/CorpusIndexSearch.h"
+#include "Libraries/JuceMacros.h"
 
-#include <algorithm>
-#include <cmath>
+module KitCat.Processor;
+
+import KitCat.Analysis;
+import KitCat.Libraries;
+import std;
 
 TargetMatcher::TargetMatcher()
 {
@@ -12,8 +15,8 @@ TargetMatcher::TargetMatcher()
 
 TargetMatcher::MatchResult TargetMatcher::match(const TargetAnalyser::TargetFeatures& features, const CorpusAnalysis::Result& corpus, const Settings& settings) noexcept
 {
-    const size_t featureCount = static_cast<size_t>(std::max(features.coefficientCount, 0));
-    const size_t coefficients = std::min(featureCount, corpus.index.coefficientCount);
+    const std::size_t featureCount = static_cast<std::size_t>(std::max(features.coefficientCount, 0));
+    const std::size_t coefficients = std::min(featureCount, corpus.index.coefficientCount);
 
     const bool   targetVoiced = features.pitchConfidence > SliceAnalysis::voicedConfidence && features.pitchNote > 0.0;
     const double pitchShare   = std::clamp(settings.pitchWeight, 0.0, 1.0);
@@ -26,7 +29,7 @@ TargetMatcher::MatchResult TargetMatcher::match(const TargetAnalyser::TargetFeat
     MatchResult result;
     Candidates  candidates;
 
-    candidates.wanted = static_cast<size_t>(wanted);
+    candidates.wanted = static_cast<std::size_t>(wanted);
 
     double timbreShare = 1.0;
 
@@ -63,7 +66,7 @@ bool TargetMatcher::canMatch(const CorpusAnalysis::Result& corpus) noexcept
 {
     const CorpusIndex& index = corpus.index;
 
-    const bool tooManyCoefficients = index.coefficientCount > static_cast<size_t>(TargetAnalyser::maximumCoefficients);
+    const bool tooManyCoefficients = index.coefficientCount > static_cast<std::size_t>(TargetAnalyser::maximumCoefficients);
 
     if (corpus.generation != matchedGeneration) {
         recentSlices.fill(-1);
@@ -76,7 +79,7 @@ bool TargetMatcher::canMatch(const CorpusAnalysis::Result& corpus) noexcept
 
 int TargetMatcher::selectCandidate(const Candidates& candidates) noexcept
 {
-    const size_t count = candidates.count;
+    const std::size_t count = candidates.count;
 
     std::array<double, maximumCandidates> weights {};
 
@@ -90,7 +93,7 @@ int TargetMatcher::selectCandidate(const Candidates& candidates) noexcept
         return candidates.entries[0].sliceIndex;
     }
 
-    for (size_t index = 0; index < count; ++index) {
+    for (std::size_t index = 0; index < count; ++index) {
         weights[index]  = 1.0 / (candidates.entries[index].distance + weightFloor);
         totalWeight    += weights[index];
     }
@@ -98,7 +101,7 @@ int TargetMatcher::selectCandidate(const Candidates& candidates) noexcept
     randomState = randomState * randomMultiplier + randomIncrement;
     draw        = static_cast<double>(randomState & randomMask) / static_cast<double>(randomRange) * totalWeight;
 
-    for (size_t index = 0; index < count; ++index) {
+    for (std::size_t index = 0; index < count; ++index) {
         accumulated += weights[index];
 
         if (accumulated >= draw) {
@@ -114,7 +117,7 @@ TargetMatcher::MatchResult TargetMatcher::recordMatch(const Candidates& candidat
     MatchResult result;
 
     result.sliceIndex  = selectCandidate(candidates);
-    result.mapPosition = corpus.slices[static_cast<size_t>(result.sliceIndex)].position;
+    result.mapPosition = corpus.slices[static_cast<std::size_t>(result.sliceIndex)].position;
     result.rms         = rms;
 
     recentSlices[recentIndex] = result.sliceIndex;
@@ -127,8 +130,8 @@ double TargetMatcher::SliceDistance::operator()(int sliceIndex) const noexcept
 {
     const CorpusIndex& index = corpus.index;
 
-    const size_t slice     = static_cast<size_t>(sliceIndex);
-    const double sliceNote = index.pitchNotes[slice];
+    const std::size_t slice     = static_cast<std::size_t>(sliceIndex);
+    const double      sliceNote = index.pitchNotes[slice];
 
     const bool sliceVoiced = corpus.slices[slice].sound.pitchConfidence > SliceAnalysis::voicedConfidence && sliceNote > 0.0;
     const bool recent      = std::find(recentSlices.begin(), recentSlices.end(), sliceIndex) != recentSlices.end();
@@ -136,7 +139,7 @@ double TargetMatcher::SliceDistance::operator()(int sliceIndex) const noexcept
     double timbre   = 0.0;
     double distance = 0.0;
 
-    for (size_t coefficient = 1; coefficient < coefficients; ++coefficient) {
+    for (std::size_t coefficient = 1; coefficient < coefficients; ++coefficient) {
         const double offset = target[coefficient] - index.standardisedMfccs[slice * index.coefficientCount + coefficient];
 
         timbre += offset * offset;

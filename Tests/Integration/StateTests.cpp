@@ -1,7 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Document/Parameters.h"
-#include "Support/TestProcessor.h"
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 namespace
 {

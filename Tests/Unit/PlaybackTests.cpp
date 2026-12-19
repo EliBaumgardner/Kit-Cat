@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Corpus/CorpusPublisher.h"
-#include "Processor/Playback/SlicePlayer.h"
-#include "Support/TestCorpus.h"
-
-#include <functional>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 /*
     SlicePlayer and CorpusPublisher on their own, without a processor. renderBlocks renders
@@ -44,7 +44,7 @@ std::vector<float> renderBlocks(SlicePlayer& player, const CorpusAnalysis::Resul
 
 int lastSoundingSample(const std::vector<float>& samples)
 {
-    for (size_t sample = samples.size(); sample > 0; --sample) {
+    for (std::size_t sample = samples.size(); sample > 0; --sample) {
         if (std::abs(samples[sample - 1]) > 1e-6f) {
             return static_cast<int>(sample - 1);
         }
@@ -53,11 +53,11 @@ int lastSoundingSample(const std::vector<float>& samples)
     return -1;
 }
 
-float peak(const std::vector<float>& samples, size_t first, size_t end)
+float peak(const std::vector<float>& samples, std::size_t first, std::size_t end)
 {
     float largest = 0.0f;
 
-    for (size_t sample = first; sample < end && sample < samples.size(); ++sample) {
+    for (std::size_t sample = first; sample < end && sample < samples.size(); ++sample) {
         largest = std::max(largest, std::abs(samples[sample]));
     }
 
@@ -172,8 +172,8 @@ TEST_CASE("FadeOutAll fades the playing slice over the crossfade, not at once", 
 
     const std::vector<float> rendered = renderBlocks(player, corpus, 2, nullptr, fadeSeconds);
 
-    CHECK(peak(rendered, 0, static_cast<size_t>(fadeSamples / 2)) > 0.0f);
-    CHECK(peak(rendered, static_cast<size_t>(fadeSamples + 1), rendered.size()) == 0.0f);
+    CHECK(peak(rendered, 0, static_cast<std::size_t>(fadeSamples / 2)) > 0.0f);
+    CHECK(peak(rendered, static_cast<std::size_t>(fadeSamples + 1), rendered.size()) == 0.0f);
     CHECK(player.playingCount(SlicePlayer::SlotKind::Slice) == 0);
 }
 

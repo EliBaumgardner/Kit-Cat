@@ -1,11 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include "Processor/PluginProcessor.h"
-#include "Support/TestCorpus.h"
-#include "Support/TestProcessor.h"
-
-#include <cmath>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 /*
     Live matching through processBlock: a tone after silence, and how long after its onset the
@@ -25,7 +25,7 @@ struct DrumLoopFolder
 
 static std::vector<float> makeDrumLoop(double sampleRate, int hitCount, int hitSpacing)
 {
-    std::vector<float> samples(static_cast<size_t>(hitCount * hitSpacing), 0.0f);
+    std::vector<float> samples(static_cast<std::size_t>(hitCount * hitSpacing), 0.0f);
 
     juce::Random random(29);
 
@@ -58,7 +58,7 @@ static std::vector<float> makeDrumLoop(double sampleRate, int hitCount, int hitS
 
             previousNoise = noise;
 
-            samples[static_cast<size_t>(hit * hitSpacing + sample)] = 0.8f * value;
+            samples[static_cast<std::size_t>(hit * hitSpacing + sample)] = 0.8f * value;
         }
     }
 
@@ -112,14 +112,14 @@ TEST_CASE("a drum loop analysed as a corpus answers the same drums with grains",
 
     INFO(corpus.error);
     REQUIRE(corpus.error.isEmpty());
-    REQUIRE(corpus.slices.size() >= static_cast<size_t>(CorpusAnalysis::minimumSliceCount));
+    REQUIRE(corpus.slices.size() >= static_cast<std::size_t>(CorpusAnalysis::minimumSliceCount));
     REQUIRE(! corpus.index.nodes.empty());
 
     processor.prepareToPlay(sampleRate, blockSize);
     processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(std::move(corpus)));
     setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
-    for (size_t start = 0; start + blockSize <= drums.size(); start += blockSize) {
+    for (std::size_t start = 0; start + blockSize <= drums.size(); start += blockSize) {
         buffer.copyFrom(0, 0, drums.data() + start, blockSize);
         buffer.copyFrom(1, 0, drums.data() + start, blockSize);
 

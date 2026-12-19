@@ -1,9 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
+#include <juce_graphics/juce_graphics.h>
 
-#include "Processor/PluginProcessor.h"
-#include "Support/TestCorpus.h"
-
-#include <ArsNovaUI/PianoKeyboard.h>
+import KitCat.Analysis;
+import KitCat.Processor;
+import KitCat.TestSupport;
+import KitCat.Interface;
+import std;
 
 static int mappedNoteCount(const NoteMappings& noteMappings)
 {

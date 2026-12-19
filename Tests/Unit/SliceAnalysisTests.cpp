@@ -1,7 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "Processor/Corpus/Analysis/CorpusAnalysis.h"
-#include "Support/TestAudioFiles.h"
+import KitCat.Analysis;
+import KitCat.TestSupport;
+import KitCat.Libraries;
+import std;
 
 namespace
 {
@@ -57,7 +59,7 @@ TEST_CASE("granular slicing cuts a second of audio into grains of the set size a
         CHECK(slice.startSample >= 0);
         CHECK(slice.endSample <= result.lengthInSamples);
         CHECK(slice.endSample > slice.startSample);
-        CHECK(slice.meanMfcc.size() == static_cast<size_t>(slicing.coefficientCount));
+        CHECK(slice.meanMfcc.size() == static_cast<std::size_t>(slicing.coefficientCount));
         CHECK(slice.pitch > 400.0);
         CHECK(slice.pitch < 480.0);
     }
@@ -69,21 +71,21 @@ TEST_CASE("onset slicing finds a slice at each burst of a burst train", "[slicin
     constexpr int burstCount   = 8;
     constexpr int burstLength  = 2000;
 
-    std::vector<float> samples(static_cast<size_t>(burstSpacing * burstCount), 0.0f);
+    std::vector<float> samples(static_cast<std::size_t>(burstSpacing * burstCount), 0.0f);
 
     juce::Random random(3);
 
     for (int burst = 0; burst < burstCount; ++burst) {
         for (int sample = 0; sample < burstLength; ++sample) {
-            samples[static_cast<size_t>(burst * burstSpacing + sample)] = (random.nextFloat() * 2.0f - 1.0f) * std::exp(-sample / 400.0f);
+            samples[static_cast<std::size_t>(burst * burstSpacing + sample)] = (random.nextFloat() * 2.0f - 1.0f) * std::exp(-sample / 400.0f);
         }
     }
 
     const SliceAnalysis::Result result = SliceAnalysis().analyseSamples(std::move(samples), neverStop);
 
     REQUIRE(result.error.isEmpty());
-    CHECK(result.slices.size() >= static_cast<size_t>(burstCount - 1));
-    CHECK(result.slices.size() <= static_cast<size_t>(burstCount + 1));
+    CHECK(result.slices.size() >= static_cast<std::size_t>(burstCount - 1));
+    CHECK(result.slices.size() <= static_cast<std::size_t>(burstCount + 1));
 }
 
 TEST_CASE("an analysis asked to stop returns the stopped error", "[slicing]")

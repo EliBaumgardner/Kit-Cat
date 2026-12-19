@@ -2,7 +2,7 @@
 
 Kit-Cat is a real-time audio mosaicing instrument: it rebuilds a live input out of short pieces of your own samples. You give it a folder of sounds and play or sing into it, and it plays the piece of those sounds that most resembles the input's timbre and pitch. A voice fed into a corpus of drum hits comes out as drum hits that rise and fall with the voice. Nothing of the input itself is heard.
 
-It runs as a standalone app, an AU and a VST3, written in C++20 with [JUCE](https://juce.com/) and [FluCoMa](https://www.flucoma.org/).
+It runs as a standalone app, an AU and a VST3, written in C++23 modules with [JUCE](https://juce.com/) and [FluCoMa](https://www.flucoma.org/).
 
 ## How it works
 
@@ -71,9 +71,10 @@ A project also saves its analysis, so reopening it gives back the same map and t
 
 ## Building
 
-Requires macOS, CMake 3.28 or later, and Ninja. FluCoMa's dependencies download on the first configure.
+Requires macOS, CMake 3.28 or later, Ninja, and Homebrew's LLVM, since Kit-Cat is built from C++ modules, which Apple's compiler does not build. FluCoMa's dependencies download on the first configure.
 
 ```bash
+brew install llvm ninja
 git clone https://github.com/EliBaumgardner/Kit-Cat.git
 cd Kit-Cat
 git submodule update --init
