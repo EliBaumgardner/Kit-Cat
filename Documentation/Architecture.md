@@ -133,7 +133,7 @@ Kit-Cat is built from C++23 named modules with Homebrew's LLVM clang. Each modul
 
 `KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
-Inside the modules, `cmake/layers.json` ranks every folder, and `cmake/CheckLayers.py` (ctest's `KitCat_Layering`) fails when a unit includes or imports a folder ranked at or above its own. Two ranks differ from the order of section 2: `Corpus` sits above `Document` because `CorpusLoader` writes `CorpusPath`, and `Document` above `Playback` because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
+Inside the modules, `CMake/layers.json` ranks every folder, and `CMake/CheckLayers.py` (ctest's `KitCat_Layering`) fails when a unit includes or imports a folder ranked at or above its own. Two ranks differ from the order of section 2: `Corpus` sits above `Document` because `CorpusLoader` writes `CorpusPath`, and `Document` above `Playback` because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
 
 ## 8. Tests
 
@@ -157,8 +157,8 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 | `CorpusMapTests` | arrow-key focus, Return and Space, a frozen map, accessibility |
 | `EditorWiringTests` | the editor's wiring from gestures to edits, selections and sound, with no window opened |
 | `RealtimeTests` | 600 blocks of every audio-thread path under RealtimeSanitizer; built only with `KITCAT_REALTIME_SANITIZER` |
-| `KitCat_Layering` | the folder ranks in `cmake/layers.json` |
-| `KitCat_HeaderOverviews` | one overview block in every header, in the form `documentation/HeaderOverviews.md` sets |
+| `KitCat_Layering` | the folder ranks in `CMake/layers.json` |
+| `KitCat_HeaderOverviews` | one overview block in every header, in the form `Documentation/HeaderOverviews.md` sets |
 
 ```bash
 cmake --build cmake-build-debug --target KitCat_Tests

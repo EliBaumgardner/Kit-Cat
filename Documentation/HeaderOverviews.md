@@ -2,7 +2,7 @@
 
 Write for a developer who knows C++ and the basics of audio but is new to Kit-Cat. After reading the block, the developer should understand the header's purpose, how the relevant parts of the program work together and where to look next.
 
-This is SequenceTree's standard (`SequenceTree/documentation/HeaderOverviews.md`), with Kit-Cat's paths and examples.
+This is SequenceTree's standard (`SequenceTree/Documentation/HeaderOverviews.md`), with Kit-Cat's paths and examples.
 
 ## When and where
 
@@ -88,8 +88,8 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 From the repository root, the first command checks every header and module interface under `Source/` and `Tests/`; the second checks one. ctest runs the first as `KitCat_HeaderOverviews`, and `KitCat_HeaderOverviewFixtures` tests the checker itself.
 
 ```bash
-python3 cmake/CheckHeaderOverviews.py
-python3 cmake/CheckHeaderOverviews.py Source/Processor/Corpus/CorpusPublisher.cppm
+python3 CMake/CheckHeaderOverviews.py
+python3 CMake/CheckHeaderOverviews.py Source/Processor/Corpus/CorpusPublisher.cppm
 ```
 
 You can also pass a directory or a `.cpp` file; the checker selects the module interface beside it. The check is structural: one block, in the right place, with the right delimiters and indent. It cannot tell whether the prose is clear or accurate. For that, give a reader the overview alone and ask the questions above.

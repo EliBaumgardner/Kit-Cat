@@ -15,7 +15,8 @@ import :SlicePlayer;
 /*
     CorpusLoader runs corpus analysis jobs on a worker thread and publishes each finished corpus for
     playback. statusText and state (Idle or Analysing) are what the editor shows, and each change to
-    them sends a change message. KitCatAudioProcessor owns it, so a restored project is analysed
+    them sends a change message. A finished job's statusText is empty unless it has something to
+    report: an error, the files left out, or a notice. KitCatAudioProcessor owns it, so a restored project is analysed
     with no editor open.
 
     analyse analyses a file or folder, and restore reopens the analysis a project or patch was saved

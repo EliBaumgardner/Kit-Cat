@@ -240,20 +240,11 @@ juce::String CorpusLoader::describe(const JobOutcome& outcome)
 {
     const CorpusAnalysis::Result& result = outcome.result;
 
-    const int sliceCount = static_cast<int>(result.slices.size());
-
-    juce::String text;
-    juce::String fileWord = " files";
+    juce::StringArray sentences;
 
     if (result.error.isNotEmpty()) {
         return result.error;
     }
-
-    if (result.files.size() == 1) {
-        fileWord = " file";
-    }
-
-    text << sliceCount << " slices from " << result.files.size() << fileWord;
 
     if (! result.skippedFiles.isEmpty()) {
         juce::StringArray names;
@@ -262,12 +253,12 @@ juce::String CorpusLoader::describe(const JobOutcome& outcome)
             names.add(file.getFileName());
         }
 
-        text << "; left out " << result.skippedFiles.size() << " that could not be read: " << names.joinIntoString(", ");
+        sentences.add("Left out " + juce::String(result.skippedFiles.size()) + " that could not be read: " + names.joinIntoString(", ") + ".");
     }
 
     if (outcome.notice.isNotEmpty()) {
-        text << ". " << outcome.notice;
+        sentences.add(outcome.notice);
     }
 
-    return text;
+    return sentences.joinIntoString(" ");
 }

@@ -39,6 +39,9 @@ void CorpusBar::resized()
     filePane.setBounds(bounds.removeFromLeft(paneWidth));
     bounds.removeFromLeft(contentSpacing);
 
+    patchControls.setBounds(bounds.removeFromLeft(patchWidth));
+    bounds.removeFromLeft(contentSpacing);
+
     juce::Rectangle<int> settingsSlot = bounds.withRight(getWidth() - ArsNovaUI::Theme::windowGutter);
 
     settingsSlot = settingsSlot.withLeft(settingsSlot.getRight() - settingsWidth);
@@ -49,13 +52,9 @@ void CorpusBar::resized()
 
     settingsPane.setBounds(settingsSlot);
 
-    const int patchRight = settingsSlot.getX() - contentSpacing;
+    statusLabel.setBounds(bounds.withRight(settingsSlot.getX() - contentSpacing));
 
-    patchControls.setBounds(bounds.withRight(patchRight).withLeft(patchRight - patchWidth));
-
-    statusLabel.setBounds(bounds.withRight(patchControls.getX() - contentSpacing));
-
-    dividerPositions = { filePane.getRight() + contentSpacing / 2, patchControls.getX() - contentSpacing / 2, settingsPane.getX() - contentSpacing / 2 };
+    dividerPositions = { filePane.getRight() + contentSpacing / 2, patchControls.getRight() + contentSpacing / 2, settingsPane.getX() - contentSpacing / 2 };
 
     repaint();
 }

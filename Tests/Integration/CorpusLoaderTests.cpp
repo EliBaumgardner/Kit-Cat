@@ -57,6 +57,7 @@ TEST_CASE("an analysed folder is published, its path recorded and its analysis k
     CHECK(processor.settings[StateIdentifiers::CorpusPath].toString() == temporary.folder.getFullPathName());
     CHECK(processor.corpusLoader.savedAnalysis().isNotEmpty());
     CHECK(processor.corpusLoader.longestSliceSeconds.load() > 0.0);
+    CHECK(processor.corpusLoader.statusText.isEmpty());
 }
 
 TEST_CASE("a failed analysis keeps the last corpus and its path", "[loader]")

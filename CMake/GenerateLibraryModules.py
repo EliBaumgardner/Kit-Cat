@@ -90,7 +90,7 @@ LIBRARIES = {
             "ArsNovaUI's InterfaceIdentifiers, which names the colour presets the processor saves. A "
             "partition imports this module instead of including the headers, so JUCE is parsed once "
             "for the whole program.",
-            "cmake/GenerateLibraryModules.py writes this file from the headers. Run it again after "
+            "CMake/GenerateLibraryModules.py writes this file from the headers. Run it again after "
             "moving JUCE or ArsNovaUI rather than editing the names here.",
         ],
     },
@@ -104,8 +104,8 @@ LIBRARIES = {
         "overview": [
             "KitCat.Interface exports the names of JUCE's interface modules (gui_basics and gui_extra) "
             "and of every ArsNovaUI header, and re-exports KitCat.Libraries. The editor and the plugin "
-            "import it; the processor's rank in cmake/layers.json keeps it out of the processor.",
-            "cmake/GenerateLibraryModules.py writes this file from the headers. Run it again after "
+            "import it; the processor's rank in CMake/layers.json keeps it out of the processor.",
+            "CMake/GenerateLibraryModules.py writes this file from the headers. Run it again after "
             "moving JUCE or ArsNovaUI rather than editing the names here.",
         ],
     },

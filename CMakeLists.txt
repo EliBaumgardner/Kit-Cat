@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/LLVMToolchain.cmake)
+    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/CMake/LLVMToolchain.cmake)
 endif()
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
@@ -142,7 +142,7 @@ if(CMAKE_VERSION VERSION_LESS 4.5)
 endif()
 
 # KitCat.Libraries and KitCat.Interface: JUCE and ArsNovaUI as two modules, written by
-# cmake/GenerateLibraryModules.py. Each partition imports one of them instead of including the
+# CMake/GenerateLibraryModules.py. Each partition imports one of them instead of including the
 # headers, so the headers are parsed once. Libraries holds what the analysis and the processor
 # may use; Interface adds JUCE's interface modules and ArsNovaUI.
 add_library(KitCatLibraries STATIC)
@@ -351,14 +351,14 @@ target_link_libraries(KitCat_Tests PRIVATE KitCat KitCatTestSupport KitCatPlugin
 
 catch_discover_tests(KitCat_Tests DISCOVERY_MODE PRE_TEST)
 
-# The folders keep their ranks in cmake/layers.json: a folder may import or include only folders
+# The folders keep their ranks in CMake/layers.json: a folder may import or include only folders
 # ranked below it, and the processor's folders may not include the interface libraries.
 find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-add_test(NAME KitCat_Layering COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckLayers.py" --check)
+add_test(NAME KitCat_Layering COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckLayers.py" --check)
 
-# Every header and module interface has one overview block and no other comment (documentation/HeaderOverviews.md).
-add_test(NAME KitCat_HeaderOverviews COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckHeaderOverviews.py")
-add_test(NAME KitCat_HeaderOverviewFixtures COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestHeaderOverviews.py")
+# Every header and module interface has one overview block and no other comment (Documentation/HeaderOverviews.md).
+add_test(NAME KitCat_HeaderOverviews COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckHeaderOverviews.py")
+add_test(NAME KitCat_HeaderOverviewFixtures COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/TestHeaderOverviews.py")
 
 if(KITCAT_REALTIME_SANITIZER)
     add_executable(KitCat_RealtimeTests

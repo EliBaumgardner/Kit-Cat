@@ -18,9 +18,11 @@ import :PatchControls;
     onLoad, onAnalyse or onSettings. PatchControls works the patch files through the processor
     itself, as it does in SequenceTree's title bar.
 
-    patchControls keeps its own width, set by the longest untitled name, whatever ParameterPanel's
-    width: it belongs to this bar, not to the panel. The settings button ends a window gutter from
-    the bar's right edge, level with the panel's sections, and patchControls ends beside it.
+    The load and analyse buttons start the bar, patchControls follows them, and statusLabel takes
+    the space between patchControls and the settings button. patchControls keeps its own width,
+    set by the longest untitled name, whatever ParameterPanel's width: it belongs to this bar, not
+    to the panel. The settings button ends a window gutter from the bar's right edge, level with
+    the panel's sections.
 
     When the panel is fully retracted to its SectionBar, the editor sets retractedSettingsColumn to
     the span of the bar's icons in this bar's coordinates. The settings button keeps its pane and
