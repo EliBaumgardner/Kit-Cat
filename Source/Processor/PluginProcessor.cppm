@@ -14,6 +14,7 @@ import :CorpusLoader;
 import :CorpusPublisher;
 import :LiveInput;
 import :NoteMappings;
+import :PatchFiles;
 import :SlicePlayer;
 import :StateIdentifiers;
 import :TargetAnalyser;
@@ -29,6 +30,13 @@ import :TargetMatcher;
     properties of the tree. setStateInformation sets the parameters at once from any thread, then
     restoreProperties copies the properties on the message thread and calls CorpusLoader::restore to
     reopen the saved corpus.
+
+    A patch is the same saved state in a file that patchFiles names. savePatchFile writes it,
+    loadPatchData checks a file's data before restoring it and gives the reason it cannot, and
+    clearState empties the state for a new patch. Each of them, and every restore, writes the
+    parameters' values into settings at once, so the tree's later catching up is no edit, and clears
+    patchFiles.unsavedChanges. A corpus the user asks for marks a change when it is published; one
+    only reopened does not.
 
     Each call to processBlock handles one audio block, the stretch of audio the host passes in one
     call. runSamples walks the block in time order, so each MIDI note-on and each completed hop of
@@ -72,6 +80,11 @@ public:
     int getNumPrograms    () override;
     int getCurrentProgram () override;
 
+    [[nodiscard]] juce::String loadPatchData (const juce::MemoryBlock& data);
+    [[nodiscard]] bool         savePatchFile ();
+
+    void clearState ();
+
     juce::UndoManager undoManager;
 
     juce::AudioProcessorValueTreeState parameters;
@@ -79,7 +92,7 @@ public:
     juce::ValueTree settings;
     juce::ValueTree colourPresets { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
 
-     CorpusPublisher corpusPublisher;
+    CorpusPublisher corpusPublisher;
 
     SlicePlayer slicePlayer;
 
@@ -89,6 +102,8 @@ public:
 
     NoteMappings noteMappings;
 
+    PatchFiles patchFiles;
+
 private:
     struct BlockSettings;
 
@@ -96,6 +111,7 @@ private:
 
     void restoreParameters (const juce::ValueTree& restored);
     void restoreProperties (const juce::ValueTree& restored);
+    void syncParameterTree ();
 
     void switchLiveMatching (bool liveMatching) noexcept;
     void runSamples         (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages, const BlockSettings& block, const CorpusAnalysis::Result* corpus) noexcept;

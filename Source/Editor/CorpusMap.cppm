@@ -17,8 +17,9 @@ import std;
     action.
 
     Every dot and the puck go through mapToScreen, so panning and zooming keep the dots and the pick
-    radius at their on-screen size. While an analysis runs the state is Frozen: the dots turn grey
-    and the map plays nothing.
+    radius at their on-screen size. The background is plain, with no grid, since the map's axes
+    carry no units and a grid would only drift under the zoom. While an analysis runs the state is
+    Frozen: the dots turn grey and the map plays nothing.
 */
 
 export class CorpusMap : public juce::Component
@@ -69,7 +70,6 @@ public:
     static constexpr float hoveredDotDiameter  = 11.0f;
     static constexpr float cursorDiameter      = 8.0f;
     static constexpr float cursorStrokeWidth   = 1.5f;
-    static constexpr float gridSpacing         = 24.0f;
     static constexpr float margin              = 12.0f;
     static constexpr float pickRadius          = 20.0f;
     static constexpr float minimumZoom         = 0.5f;

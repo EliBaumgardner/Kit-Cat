@@ -86,8 +86,7 @@ public:
 
     static constexpr juce::int64 maximumAnalysisFileSize = 256 * 1024 * 1024;
 
-    static constexpr const char* audioFilePattern    = "*.wav;*.aif;*.aiff;*.flac;*.mp3";
-    static constexpr const char* analysisFilePattern = "*.json";
+    static constexpr const char* audioFilePattern = "*.wav;*.aif;*.aiff;*.flac;*.mp3";
 
     static constexpr juce::Point<float> mapCentre { 0.5f, 0.5f };
 

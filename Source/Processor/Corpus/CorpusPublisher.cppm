@@ -22,6 +22,9 @@ import std;
 
     Each published corpus gets a new generation, which tells SlicePlayer and TargetMatcher to forget
     the one before.
+
+    withdraw takes the corpus away, as for a new patch, retiring it the same way; the audio thread
+    then reads none, which SlicePlayer takes as a generation of its own.
 */
 
 export class CorpusPublisher
@@ -31,6 +34,7 @@ public:
 
     void endBlock () noexcept;
     void publish  (std::shared_ptr<CorpusAnalysis::Result> corpus);
+    void withdraw ();
 
     [[nodiscard]] bool collectRetired ();
 

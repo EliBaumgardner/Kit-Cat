@@ -28,7 +28,7 @@ void KeyboardBar::resized()
 {
     const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    juce::Rectangle<int> bounds  = getContentBounds();
+    juce::Rectangle<int> bounds  = getLocalBounds().reduced(contentInset);
     juce::Rectangle<int> toolbar = bounds.removeFromTop(ArsNovaUI::Theme::barHeight);
 
     const int octaveWidth = octavePane.idealWidth(toolbar.getHeight());
@@ -57,6 +57,26 @@ void KeyboardBar::resized()
 
     statusLabel.setBounds(toolbar);
     pianoKeyboard.setBounds(bounds);
+
+    dividerPositions = { rangeLabel.getRight() + contentSpacing / 2, actionsPane.getX() - contentSpacing / 2 };
+
+    repaint();
+}
+
+void KeyboardBar::paintOverBar(juce::Graphics& graphics)
+{
+    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+
+    const juce::Rectangle<int> toolbar = getLocalBounds().reduced(contentInset).removeFromTop(ArsNovaUI::Theme::barHeight);
+
+    const float dividerHeight = toolbar.getHeight() * dividerHeightRatio;
+    const float dividerTop    = toolbar.getY() + (toolbar.getHeight() - dividerHeight) * 0.5f;
+
+    graphics.setColour(lookAndFeel.borderStrongColour);
+
+    for (const int dividerX : dividerPositions) {
+        graphics.fillRect(juce::Rectangle<float>(static_cast<float>(dividerX), dividerTop, ArsNovaUI::Theme::borderThickness, dividerHeight));
+    }
 }
 
 void KeyboardBar::showSelection(int noteNumber)
@@ -102,6 +122,9 @@ void KeyboardBar::configureButtons()
     clearButton.setTitle("Clear all mappings");
     octaveDownButton->setTitle("Octave down");
     octaveUpButton->setTitle("Octave up");
+
+    actionsPane.look = ArsNovaUI::ButtonPane::Look::Flat;
+    octavePane .look = ArsNovaUI::ButtonPane::Look::Flat;
 
     unmapButton->setEnabled(false);
 }

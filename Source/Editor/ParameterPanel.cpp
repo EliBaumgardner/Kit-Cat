@@ -10,10 +10,10 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
       settings               (settings),
       undoManager            (undoManager)
 {
-    const std::array<juce::Component*, 23> children { &analysisHeading, &slicingModeLabel, &slicingModeSelector, &thresholdEditor, &metricLabel, &metricSelector,
+    const std::array<juce::Component*, 22> children { &analysisHeading, &slicingModeLabel, &slicingModeSelector, &thresholdEditor, &metricLabel, &metricSelector,
                                                       &minimumSliceEditor, &grainSizeEditor, &grainHopEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor,
                                                       &liveMatchingHeading, &liveMatchingLabel, &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor, &candidateCountEditor,
-                                                      &repetitionPenaltyEditor, &playbackHeading, &fadeEditor, &lengthEditor, &resizer };
+                                                      &repetitionPenaltyEditor, &playbackHeading, &fadeEditor, &lengthEditor };
 
     configureLabels();
 
@@ -26,8 +26,14 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
     this->settings.addListener(this);
 
     for (juce::Component* child : children) {
-        addAndMakeVisible(child);
+        content.addAndMakeVisible(child);
     }
+
+    addAndMakeVisible(content);
+    addAndMakeVisible(sectionBar);
+    addAndMakeVisible(resizer);
+
+    configureSections();
 }
 
 void ParameterPanel::resized()
@@ -37,17 +43,29 @@ void ParameterPanel::resized()
 
     const int controlIndent = labelWidth + spacing;
 
-    const juce::Rectangle<int> bounds = getLocalBounds().reduced(ArsNovaUI::Theme::windowGutter);
+    const int gutter = ArsNovaUI::Theme::windowGutter;
 
-    const juce::Rectangle<int> resizerBounds = getLocalBounds().removeFromLeft(ArsNovaUI::Theme::windowGutter);
+    juce::Rectangle<int> bounds = getLocalBounds();
 
-    const int greatestOffset = juce::jmax(0, contentHeight - bounds.getHeight());
+    resizer.setBounds(bounds.removeFromLeft(resizerWidth));
+    sectionBar.setBounds(bounds.removeFromLeft(sectionBarWidth));
+    content.setBounds(bounds);
+
+    const juce::Rectangle<int> visibleArea = content.getLocalBounds().withTrimmedLeft(sectionGap).withTrimmedRight(gutter).reduced(0, gutter);
+
+    const int layoutWidth = juce::jmax(visibleArea.getWidth(), narrowestSectionWidth);
+
+    const juce::Rectangle<int> area = visibleArea.withLeft(visibleArea.getRight() - layoutWidth);
+
+    const int greatestOffset = juce::jmax(0, contentHeight - area.getHeight());
 
     scrollOffset = juce::jlimit(0, greatestOffset, scrollOffset);
 
-    resizer.setBounds(resizerBounds);
+    contentHeight = placeSection(area, rowHeight, spacing);
 
-    contentHeight = placeSections(bounds, rowHeight, spacing);
+    slicingModeLabel.setVisible(slicingModeSelector.isVisible());
+    metricLabel.setVisible(metricSelector.isVisible());
+    liveMatchingLabel.setVisible(liveMatchingSwitch.isVisible());
 
     slicingModeLabel.setBounds(slicingModeSelector.getBounds().withWidth(labelWidth));
     slicingModeSelector.setBounds(slicingModeSelector.getBounds().withTrimmedLeft(controlIndent));
@@ -57,12 +75,54 @@ void ParameterPanel::resized()
     liveMatchingSwitch.setBounds(liveMatchingSwitch.getBounds().withTrimmedLeft(controlIndent).withWidth(toggleWidth));
 }
 
+void ParameterPanel::openSection(std::optional<Section> section)
+{
+    shown = section;
+
+    if (section.has_value()) {
+        lastShown = *section;
+    }
+
+    sectionBar.analysisIcon    .setSelected(shown == Section::Analysis);
+    sectionBar.liveMatchingIcon.setSelected(shown == Section::LiveMatching);
+    sectionBar.playbackIcon    .setSelected(shown == Section::Playback);
+
+    scrollOffset = 0;
+
+    content.setVisible(shown.has_value());
+
+    resized();
+    repaint();
+    sectionBar.repaint();
+
+    if (onSectionChanged) {
+        onSectionChanged();
+    }
+}
+
 void ParameterPanel::paintOverBar(juce::Graphics& graphics)
 {
+    if (! shown.has_value()) {
+        return;
+    }
+
     ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
 
-    for (const juce::Rectangle<int>& section : sectionBounds) {
-        lookAndFeel.drawPane(graphics, section.toFloat());
+    const juce::Rectangle<float> pane = shownBounds.translated(content.getX(), content.getY()).toFloat();
+
+    const float thickness = ArsNovaUI::Theme::borderThickness;
+    const float offsetY   = static_cast<float>(content.getY());
+
+    graphics.reduceClipRegion(content.getBounds());
+
+    lookAndFeel.drawPane(graphics, pane);
+
+    graphics.setColour(lookAndFeel.borderColour);
+
+    graphics.fillRect(pane.getX(), offsetY + static_cast<float>(headerDividerY), pane.getWidth(), thickness);
+
+    for (const int dividerY : rowDividers) {
+        graphics.fillRect(pane.getX() + sectionInset, offsetY + static_cast<float>(dividerY), pane.getWidth() - sectionInset * 2.0f, thickness);
     }
 }
 
@@ -177,10 +237,15 @@ void ParameterPanel::bindEditor(ArsNovaUI::LabeledEditor& editor, const juce::Id
     editor.editor.setFormat(std::move(format));
     editor.editor.bindEditor(parameter, Parameters::valueProperty);
     editor.editor.setFontHeight(ArsNovaUI::Theme::textHeight);
+    editor.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
+    editor.editor.setJustification(juce::Justification::centredLeft);
     editor.setTitle(spec.name);
 
+    const int rowHeight     = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
+    const int selectorInset = juce::roundToInt(rowHeight * ArsNovaUI::ItemSelector::selectorInsetRatio);
+
     editor.labelWidth = labelWidth;
-    editor.gap        = spacing;
+    editor.gap        = spacing + selectorInset;
 }
 
 void ParameterPanel::configureSwitch()
@@ -211,6 +276,9 @@ void ParameterPanel::fillSelectors()
     for (int metricIndex = 0; metricIndex < metricNames.size(); ++metricIndex) {
         metricSelector.addItem(metricIndex + 1, metricNames[metricIndex]);
     }
+
+    slicingModeSelector.look = ArsNovaUI::ItemSelector::Look::Flat;
+    metricSelector.look      = ArsNovaUI::ItemSelector::Look::Flat;
 
     slicingModeSelector.setTitle("Slicing mode");
     metricSelector.setTitle("Onset metric");
@@ -252,37 +320,79 @@ void ParameterPanel::writeParameter(const juce::Identifier& id, float value)
     }
 }
 
-int ParameterPanel::placeSections(juce::Rectangle<int> bounds, int rowHeight, int spacing)
+void ParameterPanel::configureSections()
 {
-    const std::array<ArsNovaUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
+    const std::array<std::pair<ArsNovaUI::IconButton*, Section>, 3> icons { {
+        { &sectionBar.analysisIcon, Section::Analysis },
+        { &sectionBar.liveMatchingIcon, Section::LiveMatching },
+        { &sectionBar.playbackIcon, Section::Playback },
+    } };
 
-    const std::array<std::vector<juce::Component*>, 3> sectionRows { std::vector<juce::Component*> { &slicingModeSelector, &thresholdEditor, &metricSelector, &minimumSliceEditor, &grainSizeEditor, &grainHopEditor,
-                                                                                                       &coefficientEditor, &neighbourEditor, &minimumDistanceEditor },
-                                                                     std::vector<juce::Component*> { &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor,
-                                                                                                       &candidateCountEditor, &repetitionPenaltyEditor },
-                                                                     std::vector<juce::Component*> { &fadeEditor, &lengthEditor } };
+    sectionRows = { std::vector<juce::Component*> { &analysisHeading, &slicingModeSelector, &thresholdEditor, &metricSelector, &minimumSliceEditor, &grainSizeEditor,
+                                                    &grainHopEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor },
+                    std::vector<juce::Component*> { &liveMatchingHeading, &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor, &candidateCountEditor,
+                                                    &repetitionPenaltyEditor },
+                    std::vector<juce::Component*> { &playbackHeading, &fadeEditor, &lengthEditor } };
 
-    int top = bounds.getY() - scrollOffset;
-
-    for (std::size_t section = 0; section < sectionRows.size(); ++section) {
-        const int rowCount = static_cast<int>(sectionRows[section].size()) + 1;
-        const int height   = rowCount * rowHeight + (rowCount - 1) * spacing + sectionInset * 2;
-
-        juce::Rectangle<int> rowArea = bounds.withY(top).withHeight(height).reduced(sectionInset);
-
-        sectionBounds[section] = rowArea.expanded(sectionInset);
-
-        headings[section]->setBounds(rowArea.removeFromTop(rowHeight));
-
-        for (juce::Component* row : sectionRows[section]) {
-            rowArea.removeFromTop(spacing);
-            row->setBounds(rowArea.removeFromTop(rowHeight));
-        }
-
-        top += height + sectionGap;
+    for (const auto& [icon, section] : icons) {
+        icon->onClick = [this, section] {
+            if (shown == section) {
+                openSection(std::nullopt);
+            } else {
+                openSection(section);
+            }
+        };
     }
 
-    return top - sectionGap - bounds.getY() + scrollOffset;
+    openSection(Section::Analysis);
+}
+
+int ParameterPanel::placeSection(juce::Rectangle<int> bounds, int rowHeight, int spacing)
+{
+    for (std::size_t section = 0; section < sectionRows.size(); ++section) {
+        const bool isShown = shown.has_value() && static_cast<std::size_t>(*shown) == section;
+
+        for (juce::Component* row : sectionRows[section]) {
+            row->setVisible(isShown);
+        }
+    }
+
+    rowDividers.clear();
+
+    if (! shown.has_value()) {
+        shownBounds = {};
+
+        return 0;
+    }
+
+    const std::vector<juce::Component*>& rows = sectionRows[static_cast<std::size_t>(*shown)];
+
+    const int rowCount = static_cast<int>(rows.size()) - 1;
+    const int height   = ArsNovaUI::Theme::barHeight + sectionInset * 2 + rowCount * rowHeight + (rowCount - 1) * spacing;
+
+    juce::Rectangle<int> paneArea = bounds.withY(bounds.getY() - scrollOffset).withHeight(height);
+
+    shownBounds = paneArea;
+
+    const juce::Rectangle<int> header = paneArea.removeFromTop(ArsNovaUI::Theme::barHeight);
+
+    rows.front()->setBounds(header.reduced(sectionInset, 0));
+
+    headerDividerY = header.getBottom();
+
+    juce::Rectangle<int> rowArea = paneArea.reduced(sectionInset);
+
+    for (std::size_t row = 1; row < rows.size(); ++row) {
+        if (row > 1) {
+            rowDividers.push_back(rowArea.getY() + spacing / 2);
+
+            rowArea.removeFromTop(spacing);
+        }
+
+        rows[row]->setBounds(rowArea.removeFromTop(rowHeight));
+    }
+
+    return height;
 }
 
 float ParameterPanel::parameterValue(const juce::Identifier& id) const

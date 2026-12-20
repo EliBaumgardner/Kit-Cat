@@ -46,6 +46,23 @@ void CorpusPublisher::publish(std::shared_ptr<CorpusAnalysis::Result> corpus)
     (void) collectRetired();
 }
 
+void CorpusPublisher::withdraw()
+{
+    std::shared_ptr<const CorpusAnalysis::Result> retired = std::move(published);
+
+    currentCorpus.store(nullptr, std::memory_order_seq_cst);
+
+    const std::uint64_t retiredAtEpoch = blockEpoch.load(std::memory_order_seq_cst);
+
+    const bool audioThreadInsideBlock = retiredAtEpoch % 2 != 0;
+
+    if (retired != nullptr && audioThreadInsideBlock) {
+        retiredCorpora.push_back({ std::move(retired), retiredAtEpoch });
+    }
+
+    (void) collectRetired();
+}
+
 bool CorpusPublisher::collectRetired()
 {
     const std::uint64_t epoch = blockEpoch.load(std::memory_order_seq_cst);

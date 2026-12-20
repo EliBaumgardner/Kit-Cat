@@ -39,7 +39,7 @@ The status line beside the range says what happened. The key and the dot stay se
 
 **Undo.** Cmd+Z undoes a mapping, an unmapping or a settings change, and Cmd+Shift+Z redoes it.
 
-**Slice numbers.** A mapping names a slice by its number in the corpus. If you load another corpus, or analyse again with different settings, each key keeps its number and may now play a different sound. Loading another corpus also clears the selected dot. Mappings are saved with the project.
+**Slice numbers.** A mapping names a slice by its number in the corpus. If you load another corpus, or analyse again with different settings, each key keeps its number and may now play a different sound. Loading another corpus also clears the selected dot. Mappings are saved with the project and in patches.
 
 ## Settings
 
@@ -65,9 +65,19 @@ Analysis settings apply when you click **Analyse again with the current settings
 | Crossfade | The fade between dots when playing the map with the mouse, and the fade in and out of a slice played from a key. |
 | Slice length | How long each slice plays, counted from where it starts. 0 plays each slice to its own end. A longer time runs on into the rest of the file and stops at the end of the file. It applies to the map, to keys and to live input, where it sets the length of each grain. |
 
-The settings button at the top right holds the theme colour and interface zoom, saved on this computer rather than in the project. **Save analysis** and **Load analysis** store the slices and map so a large corpus isn't analysed twice; keep the file beside its corpus folder.
+The settings button at the top right holds the theme colour and interface zoom, saved on this computer rather than in the project.
 
-A project also saves its analysis, so reopening it gives back the same map and the same slice numbers as long as the corpus files are still there. If they have changed, the corpus is analysed again and the status line says that mapped keys may now play other slices.
+## Patches
+
+A patch is a file holding everything Kit-Cat needs to come back as you left it: the analysis (the slices and the map), the key mappings, every setting and the colour presets. The patch controls at the top right, beside the settings button, work as SequenceTree's do:
+
+- The name is the patch's file name. Click it to rename the patch; the file is renamed with it.
+- The save button saves the patch to its file. It is lit only while there are unsaved changes.
+- The arrow opens the patch menu: the six patches opened or saved most recently, then **open from finder...**, **save as...** and **new patch**, which starts again from the default settings with no corpus and no mappings.
+
+New patches are saved in `~/Music/Kit-Cat/Patches`, with the `.kitcat` extension, as Untitled, Untitled (2) and so on. Opening another patch or starting a new one with unsaved changes asks first whether to save them, discard them or save them as another file; closing that dialog stays on the current patch.
+
+A patch keeps the analysis, so opening it gives back the same map and the same slice numbers without analysing the corpus again, as long as the corpus files are still there. If they have changed, the corpus is analysed again and the status line says that mapped keys may now play other slices. A host project saves the same state, and the name of the patch it was on.
 
 ## Building
 
@@ -84,6 +94,6 @@ cmake --build build --target KitCat_Standalone
 
 The app lands in `build/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`. Build `KitCat_Tests`, then run `ctest --test-dir build`.
 
-Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files and the plugin's audio processing.
+Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files, patches and the plugin's audio processing.
 
 The live engine runs on the audio thread without allocating, locking or waiting, which a RealtimeSanitizer test checks. [documentation/Architecture.md](documentation/Architecture.md) covers the threads, the matching, latency and tests.

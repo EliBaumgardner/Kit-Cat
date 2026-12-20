@@ -159,17 +159,3 @@ TEST_CASE("a saved analysis that cannot be reopened is made again from the corpu
     CHECK(processor.corpusPublisher.published != nullptr);
     CHECK(processor.corpusLoader.statusText.contains("made again"));
 }
-
-TEST_CASE("saving with nothing analysed says so instead of writing a file", "[loader]")
-{
-    TemporaryFolder temporary;
-
-    KitCatAudioProcessor processor;
-
-    const juce::File target = temporary.folder.getChildFile("analysis.json");
-
-    processor.corpusLoader.saveAnalysis(target);
-
-    CHECK_FALSE(target.exists());
-    CHECK(processor.corpusLoader.statusText.isNotEmpty());
-}

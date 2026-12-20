@@ -22,7 +22,7 @@ The processor's members fall into four layers, each a folder under `Source/Proce
 
 | Layer | Members | Folder | Thread |
 |---|---|---|---|
-| 1. Settings | `parameters`, `settings`, `colourPresets`, `undoManager`, `noteMappings` | `Document/` | message; parameter values and `noteMappings.sliceFor` are also read on audio |
+| 1. Settings | `parameters`, `settings`, `colourPresets`, `undoManager`, `noteMappings`, `patchFiles` | `Document/` | message; parameter values and `noteMappings.sliceFor` are also read on audio |
 | 2. Corpus | `corpusLoader`, `corpusPublisher` | `Corpus/`, with the analysis in `Corpus/Analysis/` | analysed on a worker, published on message, read on audio |
 | 3. Live engine | `liveInput`, `targetAnalyser`, `targetMatcher`, `slicePlayer` | `Playback/` | audio |
 | 4. Output channels | `audioUIBridge` | `Channels/` | written on audio, read on message |
@@ -35,6 +35,8 @@ The settings are what a project saves. `parameters` is a `juce::AudioProcessorVa
 
 `getStateInformation` also saves the published corpus's analysis as JSON (`AnalysisData`), so a project reopens the corpus it was saved with instead of analysing it again.
 
+A patch is that same saved state in a file. `patchFiles` (`PatchFiles`) names the file the state belongs to, keeps the recent list (`RecentPatches`) and tracks unsaved edits (`UnsavedChanges`, a listener on `settings` and `colourPresets`). `savePatchFile`, `loadPatchData` and `clearState` are the processor's file operations; the editor's `PatchControls` calls them, as SequenceTree's do.
+
 ### 2.2 Corpus
 
 The audio thread cannot wait for an analysis or read a corpus that is still being built. This layer analyses on a worker thread and hands the audio thread only finished corpora.
@@ -43,7 +45,7 @@ The audio thread cannot wait for an analysis or read a corpus that is still bein
 2. `CorpusAnalysis::analyse` runs on that thread. `SliceAnalysis` reads each file to mono at 44.1 kHz, the one corpus rate, and cuts it into slices at onsets or as grains, each with its mean MFCCs and pitch. `MapLayout`, a port of FluCoMa's UMAP, places the slices on a 2D map. `finish` builds the `CorpusIndex` that live matching searches and checks the result.
 3. The finished `Result` returns to the message thread. `CorpusLoader` publishes it through `CorpusPublisher` unless a newer job has started since. A failed analysis leaves the last corpus in place.
 
-An analysis can also be saved and loaded as JSON. Loading reads the audio again but skips slicing and UMAP, so the map comes back exactly as saved. A superseded job stops early, because every step checks `shouldStop`.
+Restoring a saved analysis reads the audio again but skips slicing and UMAP, so the map comes back exactly as saved. A superseded job stops early, because every step checks `shouldStop`.
 
 ### 2.3 Live engine
 
@@ -67,8 +69,8 @@ The `AudioBuffer` goes back to the host. `AudioUIBridge` carries what was played
 
 | Member | Job |
 |---|---|
-| `corpusBar` (`CorpusBar`) | load, analyse again, save and load an analysis, settings, and the loader's status |
-| `parameterPanel` (`ParameterPanel`) | every parameter, in three sections, with a resizable width |
+| `corpusBar` (`CorpusBar`) | load, analyse again, settings, the loader's status, and `PatchControls` to name, save and open patches |
+| `parameterPanel` (`ParameterPanel`) | every parameter, in three sections shown one at a time from its `SectionBar`, with a resizable width |
 | `corpusMap` (`CorpusMap`) | the map: one dot per slice, the live puck and flashes, mouse and keyboard playback |
 | `keyboardBar` (`KeyboardBar`) | the keys, octave buttons, status, Learn, Unmap and Clear all |
 | `mappingSession` (`MappingSession`) | the rules that turn clicks and received notes into edits of `noteMappings` |
@@ -105,7 +107,7 @@ The audio thread never frees a corpus. `blockEpoch` is odd while a block runs. `
 | Standardisation, normalisation | Matching distance, weighted random choice, repetition penalty |
 | KD-tree and spectral embedding inside UMAP | UMAP training, a port of `UMAP::train` that can stop part-way, tested identical |
 | | Grain player, anti-alias low-pass, corpus publisher, audio-to-editor bridge |
-| | Corpus loading, analysis save and load, the interface and the map, MIDI note mapping |
+| | Corpus loading, patches, the interface and the map, MIDI note mapping |
 
 ## 6. Latency
 
@@ -145,6 +147,7 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 | `SliceAnalysisTests` | settings ranges, granular and onset slicing, stopping, resampling and anti-aliasing, a changed file |
 | `BridgeTests` | `CommandFifo` across two threads: order, drop count, exact capacity |
 | `CorpusFileTests` | saving and loading an analysis, a moved folder, damaged or mismatched files, skipped files |
+| `PatchTests` | a patch round trip of analysis, mappings and settings; unsaved changes; refused files; a new patch; untitled names; the recent list; the save button and the leave prompt |
 | `CorpusLoaderTests` | publishing, a failed or superseded analysis, restoring a project, falling back to analysing again |
 | `StateTests` | every parameter round trip, a version-1 state, bad values, a foreign state, undo, MIDI learn, the tail |
 | `MapLayoutTests` | the ported UMAP against FluCoMa's `UMAP::train` with the same seed, and stopping part-way |

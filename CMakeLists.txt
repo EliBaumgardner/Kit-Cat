@@ -196,7 +196,10 @@ target_sources(KitCatProcessor
         Source/Processor/Corpus/CorpusPublisher.cpp
         Source/Processor/Document/NoteMappings.cpp
         Source/Processor/Document/Parameters.cpp
+        Source/Processor/Document/PatchFiles.cpp
+        Source/Processor/Document/RecentPatches.cpp
         Source/Processor/Document/StateIdentifiers.cpp
+        Source/Processor/Document/UnsavedChanges.cpp
         Source/Processor/Playback/LiveInput.cpp
         Source/Processor/Playback/SlicePlayer.cpp
         Source/Processor/Playback/TargetAnalyser.cpp
@@ -209,7 +212,10 @@ target_sources(KitCatProcessor
         Source/Processor/Corpus/CorpusPublisher.cppm
         Source/Processor/Document/NoteMappings.cppm
         Source/Processor/Document/Parameters.cppm
+        Source/Processor/Document/PatchFiles.cppm
+        Source/Processor/Document/RecentPatches.cppm
         Source/Processor/Document/StateIdentifiers.cppm
+        Source/Processor/Document/UnsavedChanges.cppm
         Source/Processor/Playback/LiveInput.cppm
         Source/Processor/Playback/SlicePlayer.cppm
         Source/Processor/Playback/TargetAnalyser.cppm
@@ -220,7 +226,7 @@ target_sources(KitCatProcessor
 kitcat_juce_module(KitCatProcessor)
 target_link_libraries(KitCatProcessor PUBLIC KitCatAnalysis)
 
-# KitCat.Editor: the plugin's window, the mapping rules and the four views.
+# KitCat.Editor: the plugin's window, the mapping rules and the views.
 add_library(KitCatEditor STATIC)
 target_sources(KitCatEditor
         PRIVATE
@@ -229,7 +235,9 @@ target_sources(KitCatEditor
         Source/Editor/KeyboardBar.cpp
         Source/Editor/MappingSession.cpp
         Source/Editor/ParameterPanel.cpp
+        Source/Editor/PatchControls.cpp
         Source/Editor/PluginEditor.cpp
+        Source/Editor/SectionBar.cpp
         PUBLIC FILE_SET CXX_MODULES BASE_DIRS Source/Editor FILES
         Source/Editor/CorpusBar.cppm
         Source/Editor/CorpusMap.cppm
@@ -237,7 +245,9 @@ target_sources(KitCatEditor
         Source/Editor/KeyboardBar.cppm
         Source/Editor/MappingSession.cppm
         Source/Editor/ParameterPanel.cppm
+        Source/Editor/PatchControls.cppm
         Source/Editor/PluginEditor.cppm
+        Source/Editor/SectionBar.cppm
 )
 kitcat_juce_module(KitCatEditor)
 target_link_libraries(KitCatEditor PUBLIC KitCatProcessor KitCatInterface)
@@ -333,6 +343,7 @@ set(kitcat_test_sources
         Tests/Integration/CorpusLoaderTests.cpp
         Tests/Integration/StateTests.cpp
         Tests/Integration/EditorWiringTests.cpp
+        Tests/Integration/PatchTests.cpp
 )
 add_executable(KitCat_Tests Tests/Support/JuceTestMain.cpp ${kitcat_test_sources})
 kitcat_program(KitCat_Tests ${kitcat_test_sources})

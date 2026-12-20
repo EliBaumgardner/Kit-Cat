@@ -18,15 +18,7 @@ void CorpusMap::paint(juce::Graphics& graphics)
 
     const juce::AffineTransform toScreen = mapToScreen();
 
-    ArsNovaUI::CanvasGrid grid;
-
-    grid.bounds         = getLocalBounds().toFloat();
-    grid.modelTransform = view.transform().inverted();
-    grid.viewTransform  = view.transform();
-    grid.spacing        = gridSpacing;
-    grid.visible        = true;
-
-    lookAndFeel.drawCanvas(graphics, grid);
+    graphics.fillAll(lookAndFeel.canvasColour);
 
     if (corpus != nullptr) {
         paintSlices(graphics, toScreen);

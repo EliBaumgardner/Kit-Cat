@@ -32,14 +32,24 @@ KitCatAudioProcessor::KitCatAudioProcessor()
     settings.setProperty(StateIdentifiers::MidiLearn, true, nullptr);
 
     settings.addListener(this);
+    settings.addListener(&patchFiles.unsavedChanges);
+    colourPresets.addListener(&patchFiles.unsavedChanges);
 
-    corpusLoader.onPublished = [this] { updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); };
+    corpusLoader.onPublished = [this](bool restored) {
+        if (! restored) {
+            patchFiles.unsavedChanges.setHasChanges(true);
+        }
+
+        updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+    };
 }
 
 KitCatAudioProcessor::~KitCatAudioProcessor()
 {
     corpusLoader.onPublished = nullptr;
 
+    colourPresets.removeListener(&patchFiles.unsavedChanges);
+    settings.removeListener(&patchFiles.unsavedChanges);
     settings.removeListener(this);
 }
 
@@ -108,6 +118,7 @@ void KitCatAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     }
 
     state.addChild(colourPresets.createCopy(), -1, nullptr);
+    state.addChild(patchFiles.patch.createCopy(), -1, nullptr);
 
     const std::unique_ptr<juce::XmlElement> xml = state.createXml();
 
@@ -215,6 +226,78 @@ int KitCatAudioProcessor::getCurrentProgram()
     return 0;
 }
 
+juce::String KitCatAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    if (data.isEmpty() || data.getSize() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return "The patch size is invalid.";
+    }
+
+    const int size = static_cast<int>(data.getSize());
+
+    const std::unique_ptr<juce::XmlElement> xml = getXmlFromBinary(data.getData(), size);
+
+    juce::ValueTree restored;
+
+    if (xml != nullptr) {
+        restored = juce::ValueTree::fromXml(*xml);
+    }
+
+    if (! restored.hasType(StateIdentifiers::KitCatState)) {
+        return "This file is not a Kit-Cat patch.";
+    }
+
+    if (static_cast<int>(restored.getProperty(StateIdentifiers::StateVersion, 0)) > StateIdentifiers::stateVersion) {
+        return "The patch was made by a newer version of Kit-Cat.";
+    }
+
+    setStateInformation(data.getData(), size);
+
+    return {};
+}
+
+bool KitCatAudioProcessor::savePatchFile()
+{
+    const juce::File patchFile(patchFiles.patch[StateIdentifiers::PatchFile].toString());
+
+    juce::MemoryBlock patchState;
+
+    getStateInformation(patchState);
+
+    if (! patchFile.hasFileExtension(PatchFiles::patchExtension) || patchFile.isSymbolicLink()
+        || patchFile.getParentDirectory().createDirectory().failed()) {
+        return false;
+    }
+
+    const bool written = patchFile.replaceWithData(patchState.getData(), patchState.getSize());
+
+    if (written) {
+        patchFiles.unsavedChanges.setHasChanges(false);
+        patchFiles.recentPatches.record(patchFile);
+    }
+
+    return written;
+}
+
+void KitCatAudioProcessor::clearState()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    for (juce::AudioProcessorParameter* parameter : getParameters()) {
+        parameter->setValueNotifyingHost(parameter->getDefaultValue());
+    }
+
+    settings.setProperty(StateIdentifiers::MidiMappings, juce::String(), nullptr);
+    settings.setProperty(StateIdentifiers::MidiLearn, true, nullptr);
+
+    corpusLoader.clear();
+
+    syncParameterTree();
+
+    undoManager.clearUndoHistory();
+}
+
 void KitCatAudioProcessor::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
 {
     const bool projectProperty = property == StateIdentifiers::MidiMappings || property == StateIdentifiers::MidiLearn || property == StateIdentifiers::CorpusPath;
@@ -262,6 +345,25 @@ void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored)
     undoManager.clearUndoHistory();
 
     corpusLoader.restore(restored[StateIdentifiers::AnalysisData].toString());
+
+    patchFiles.restore(restored.getChildWithName(StateIdentifiers::Patch));
+
+    syncParameterTree();
+
+    patchFiles.unsavedChanges.setHasChanges(false);
+}
+
+void KitCatAudioProcessor::syncParameterTree()
+{
+    for (const Parameters::Spec& spec : Parameters::specs) {
+        const juce::RangedAudioParameter* parameter = parameters.getParameter(spec.id.toString());
+
+        juce::ValueTree parameterState = settings.getChildWithProperty(Parameters::idProperty, spec.id.toString());
+
+        if (parameter != nullptr && parameterState.isValid()) {
+            parameterState.setProperty(Parameters::valueProperty, parameter->convertFrom0to1(parameter->getValue()), nullptr);
+        }
+    }
 }
 
 void KitCatAudioProcessor::switchLiveMatching(bool liveMatching) noexcept

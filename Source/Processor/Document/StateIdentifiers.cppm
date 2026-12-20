@@ -8,7 +8,8 @@ import std;
     KitCatState. Each host parameter's ID names a PARAM child of the tree (see Parameters).
     CorpusPath, MidiMappings and MidiLearn are properties of the tree itself. StateVersion and
     AnalysisData exist only in a saved state: the format version and the published corpus's analysis
-    as JSON.
+    as JSON. A saved state also holds a Patch child, whose PatchName and PatchFile name the patch
+    file it belongs to (see PatchFiles).
 
     Every saved project contains these strings, so renaming a key loses its value from projects
     saved before.
@@ -39,6 +40,9 @@ public:
     static const juce::Identifier MidiLearn;
     static const juce::Identifier StateVersion;
     static const juce::Identifier AnalysisData;
+    static const juce::Identifier Patch;
+    static const juce::Identifier PatchName;
+    static const juce::Identifier PatchFile;
 
     static constexpr int stateVersion = 2;
 };

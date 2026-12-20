@@ -13,18 +13,19 @@ import :ParameterPanel;
 
 /*
     KitCatAudioProcessorEditor is the plugin's window: CorpusBar along the top, CorpusMap with
-    KeyboardBar beneath it, and ParameterPanel on the right. It exists only while the window is open
-    and reaches the processor through references taken in its constructor.
+    KeyboardBar beneath it, and ParameterPanel lying over the map's right side, so resizing the
+    panel slides it across the map and never resizes the map. It exists only while the window is
+    open and reaches the processor through references taken in its constructor.
 
     The editor connects the views to the processor. The corpus bar's file buttons call CorpusLoader,
-    and a slice picked on the map goes to SlicePlayer as a Play command. Gestures on the map and the
+    its PatchControls save and open patches through the processor, and a slice picked on the map goes to SlicePlayer as a Play command. Gestures on the map and the
     keyboard bar go to MappingSession, and apply shows each Result. showMappings, set as
     NoteMappings::onChanged, redraws the mapped keys after every edit, undo or restored state.
 
     As a change listener on CorpusLoader, the editor hands CorpusMap each published corpus and
     freezes the map while an analysis runs. Its 60 Hz timer drains AudioUIBridge into the map and
     the keyboard. Interface zoom and theme colour are saved per computer in interfaceSettings, not
-    in the project.
+    in the project. The window resizes from its edges, as SequenceTree's does, with no corner grip.
 */
 
 
@@ -45,9 +46,7 @@ private:
     void wireCorpusBar      ();
     void wireKeyboardBar    ();
 
-    void chooseCorpus         ();
-    void chooseAnalysisToSave ();
-    void chooseAnalysisToLoad ();
+    void chooseCorpus ();
 
     void applyZoom    ();
     void showCorpus   ();

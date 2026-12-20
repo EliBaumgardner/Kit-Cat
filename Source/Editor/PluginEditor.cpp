@@ -15,6 +15,7 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
       undoManager         (processorToUse.undoManager),
       settings            (processorToUse.settings),
       colourPresets       (processorToUse.colourPresets),
+      corpusBar           (processorToUse),
       parameterPanel      (processorToUse.settings, processorToUse.undoManager),
       mappingSession      (processorToUse.noteMappings, processorToUse.undoManager)
 {
@@ -29,12 +30,12 @@ KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& pro
     changeListenerCallback(&corpusLoader);
 
     workspace.addAndMakeVisible(corpusBar);
-    workspace.addAndMakeVisible(parameterPanel);
     workspace.addAndMakeVisible(corpusMap);
     workspace.addAndMakeVisible(keyboardBar);
+    workspace.addAndMakeVisible(parameterPanel);
     addAndMakeVisible(*scaledView);
 
-    setResizable(true, true);
+    setResizable(true, false);
 
     setSize(openingWidth, openingHeight);
 
@@ -65,23 +66,42 @@ void KitCatAudioProcessorEditor::resized()
 {
     scaledView->setBounds(getLocalBounds());
 
-    juce::Rectangle<int> bounds = workspace.getLocalBounds().reduced(ArsNovaUI::Theme::windowGutter);
+    const int gutter = ArsNovaUI::Theme::windowGutter;
 
-    const int widestPanel = juce::jmax(ParameterPanel::minimumWidth, juce::jmin(ParameterPanel::maximumWidth, bounds.getWidth() - ArsNovaUI::Theme::windowGutter - minimumMapWidth));
+    juce::Rectangle<int> bounds = workspace.getLocalBounds().reduced(gutter);
 
-    panelWidth           = juce::jlimit(ParameterPanel::minimumWidth, widestPanel, panelWidth);
-    corpusBar.panelWidth = panelWidth;
+    const juce::Rectangle<int> barBounds = bounds.removeFromTop(ArsNovaUI::Theme::barHeight);
+    bounds.removeFromTop(gutter);
+
+    const juce::Rectangle<int> keyboardBounds = bounds.removeFromBottom(KeyboardBar::defaultHeight);
+    bounds.removeFromBottom(gutter);
+
+    const int widestPanel = juce::jmax(ParameterPanel::closedWidth, juce::jmin(ParameterPanel::maximumWidth, bounds.getWidth() - minimumMapWidth));
+
+    panelWidth = juce::jlimit(ParameterPanel::closedWidth, widestPanel, panelWidth);
+
+    int shownWidth = ParameterPanel::closedWidth;
+
+    if (parameterPanel.shownSection().has_value()) {
+        shownWidth = panelWidth;
+    }
+
+    const juce::Rectangle<int> panelBounds = bounds.withLeft(bounds.getRight() - shownWidth);
+
+    parameterPanel.setBounds(panelBounds);
+    corpusBar.setBounds(barBounds);
+
+    corpusBar.retractedSettingsColumn.reset();
+
+    if (shownWidth <= ParameterPanel::closedWidth) {
+        const ArsNovaUI::IconButton& icon = parameterPanel.sectionBar.analysisIcon;
+
+        corpusBar.retractedSettingsColumn = corpusBar.getLocalArea(&parameterPanel.sectionBar, icon.getBounds()).getHorizontalRange();
+    }
 
     corpusBar.resized();
-
-    corpusBar.setBounds(bounds.removeFromTop(ArsNovaUI::Theme::barHeight));
-    bounds.removeFromTop(ArsNovaUI::Theme::windowGutter);
-    parameterPanel.setBounds(bounds.removeFromRight(panelWidth));
-    bounds.removeFromRight(ArsNovaUI::Theme::windowGutter);
-
-    keyboardBar.setBounds(bounds.removeFromBottom(KeyboardBar::defaultHeight));
-    bounds.removeFromBottom(ArsNovaUI::Theme::windowGutter);
     corpusMap.setBounds(bounds);
+    keyboardBar.setBounds(keyboardBounds);
 }
 
 void KitCatAudioProcessorEditor::configureInterface()
@@ -90,7 +110,7 @@ void KitCatAudioProcessorEditor::configureInterface()
 
     const juce::String themeColourKey = ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString();
 
-    const int minimumContentWidth  = ArsNovaUI::Theme::windowGutter * 3 + ParameterPanel::minimumWidth + minimumMapWidth;
+    const int minimumContentWidth  = ArsNovaUI::Theme::windowGutter * 3 + ParameterPanel::narrowestWidth + minimumMapWidth;
     const int minimumContentHeight = ArsNovaUI::Theme::windowGutter * 4 + ArsNovaUI::Theme::barHeight + KeyboardBar::defaultHeight + minimumMapHeight;
 
     interfaceSettingsOptions.applicationName     = "Interface";
@@ -128,15 +148,19 @@ void KitCatAudioProcessorEditor::wireComponents()
     parameterPanel.resizer.onWidthDragged = [this](int newWidth) {
         panelWidth = newWidth;
 
+        if (! parameterPanel.shownSection().has_value() && newWidth > ParameterPanel::closedWidth) {
+            parameterPanel.openSection(parameterPanel.lastSection());
+        }
+
         resized();
     };
+
+    parameterPanel.onSectionChanged = [this] { resized(); };
 }
 
 void KitCatAudioProcessorEditor::wireCorpusBar()
 {
-    corpusBar.onLoad         = [this] { chooseCorpus(); };
-    corpusBar.onSaveAnalysis = [this] { chooseAnalysisToSave(); };
-    corpusBar.onLoadAnalysis = [this] { chooseAnalysisToLoad(); };
+    corpusBar.onLoad = [this] { chooseCorpus(); };
 
     corpusBar.onAnalyse = [this] {
         const juce::File corpusPath = juce::File::createFileWithoutCheckingPath(settings[StateIdentifiers::CorpusPath].toString());
@@ -185,36 +209,6 @@ void KitCatAudioProcessorEditor::chooseCorpus()
         }
 
         corpusLoader.analyse(chooser.getResult());
-    });
-}
-
-void KitCatAudioProcessorEditor::chooseAnalysisToSave()
-{
-    const int flags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting;
-
-    fileChooser = std::make_unique<juce::FileChooser>("Save the analysis", juce::File(), CorpusAnalysis::analysisFilePattern);
-
-    fileChooser->launchAsync(flags, [this](const juce::FileChooser& chooser) {
-        if (chooser.getResult() == juce::File()) {
-            return;
-        }
-
-        corpusLoader.saveAnalysis(chooser.getResult().withFileExtension("json"));
-    });
-}
-
-void KitCatAudioProcessorEditor::chooseAnalysisToLoad()
-{
-    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-
-    fileChooser = std::make_unique<juce::FileChooser>("Load an analysis", juce::File(), CorpusAnalysis::analysisFilePattern);
-
-    fileChooser->launchAsync(flags, [this](const juce::FileChooser& chooser) {
-        if (chooser.getResult() == juce::File()) {
-            return;
-        }
-
-        corpusLoader.loadAnalysis(chooser.getResult());
     });
 }
 

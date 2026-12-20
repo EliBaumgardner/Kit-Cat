@@ -81,6 +81,7 @@ namespace
 
             map      = findChild<CorpusMap>(*editor);
             keyboard = findChild<KeyboardBar>(*editor);
+            panel    = findChild<ParameterPanel>(*editor);
 
             if (keyboard != nullptr) {
                 keys  = &keyboard->pianoKeyboard;
@@ -137,6 +138,7 @@ namespace
         std::unique_ptr<juce::AudioProcessorEditor> editor;
 
         CorpusMap*                map      = nullptr;
+        ParameterPanel*           panel    = nullptr;
         ArsNovaUI::PianoKeyboard* keys     = nullptr;
         KeyboardBar*              keyboard = nullptr;
         ArsNovaUI::IconButton*    unmap    = nullptr;
@@ -300,4 +302,126 @@ TEST_CASE("The map's arrow keys and Return map the selected key like a click on 
     CHECK(editor.mapped(60) == 3);
     CHECK(editor.map->selectedSlice == 3);
     CHECK(editor.renderBlock() > 0.0f);
+}
+
+TEST_CASE("The panel's section bar shows one section at a time, and closing it leaves the bar and the resizer", "[editor][panel]")
+{
+    BUILD_EDITOR(editor)
+
+    REQUIRE(editor.panel != nullptr);
+
+    ParameterPanel& panel = *editor.panel;
+    SectionBar&     bar   = panel.sectionBar;
+
+    CHECK(panel.shownSection() == ParameterPanel::Section::Analysis);
+    CHECK(panel.getWidth() == ParameterPanel::defaultWidth);
+    CHECK(bar.analysisIcon.state.isSelected);
+
+    editor.clickButton(bar.playbackIcon);
+
+    CHECK(panel.shownSection() == ParameterPanel::Section::Playback);
+    CHECK(bar.playbackIcon.state.isSelected);
+    CHECK_FALSE(bar.analysisIcon.state.isSelected);
+
+    editor.clickButton(bar.playbackIcon);
+
+    CHECK_FALSE(panel.shownSection().has_value());
+    CHECK_FALSE(bar.playbackIcon.state.isSelected);
+    CHECK(panel.resizer.isVisible());
+    CHECK(panel.getWidth() == ParameterPanel::closedWidth);
+
+    panel.resizer.onWidthDragged(ParameterPanel::defaultWidth);
+
+    CHECK(panel.shownSection() == ParameterPanel::Section::Playback);
+    CHECK(panel.getWidth() == ParameterPanel::defaultWidth);
+
+    editor.clickButton(bar.liveMatchingIcon);
+
+    CHECK(panel.shownSection() == ParameterPanel::Section::LiveMatching);
+}
+
+TEST_CASE("With the panel retracted, the settings button keeps its look and size and is centred on the section icons", "[editor][panel]")
+{
+    BUILD_EDITOR(editor)
+
+    REQUIRE(editor.panel != nullptr);
+
+    CorpusBar* corpusBar = findChild<CorpusBar>(*editor.editor);
+
+    REQUIRE(corpusBar != nullptr);
+
+    ArsNovaUI::IconButton* settings = nullptr;
+
+    for (juce::Component* pane : corpusBar->getChildren()) {
+        for (juce::Component* child : pane->getChildren()) {
+            auto* button = dynamic_cast<ArsNovaUI::IconButton*>(child);
+
+            if (button != nullptr && button->getTooltip() == "Settings") {
+                settings = button;
+            }
+        }
+    }
+
+    REQUIRE(settings != nullptr);
+
+    const ArsNovaUI::IconButton& icon = editor.panel->sectionBar.analysisIcon;
+
+    juce::Component* const top = editor.editor.get();
+
+    const auto boundsInEditor = [top](const juce::Component& component) { return top->getLocalArea(&component, component.getLocalBounds()); };
+
+    const juce::Rectangle<int> openBounds = boundsInEditor(*settings);
+
+    CHECK(openBounds.getCentreX() != boundsInEditor(icon).getCentreX());
+
+    editor.clickButton(editor.panel->sectionBar.analysisIcon);
+
+    const juce::Rectangle<int> retractedBounds = boundsInEditor(*settings);
+
+    CHECK(std::abs(retractedBounds.getCentreX() - boundsInEditor(icon).getCentreX()) <= 1);
+    CHECK(retractedBounds.getWidth() == openBounds.getWidth());
+    CHECK(retractedBounds.getHeight() == openBounds.getHeight());
+    CHECK(retractedBounds.getY() == openBounds.getY());
+}
+
+TEST_CASE("Resizing the panel leaves the patch controls and the settings button where they are, at their own size", "[editor][panel]")
+{
+    BUILD_EDITOR(editor)
+
+    REQUIRE(editor.panel != nullptr);
+
+    CorpusBar* corpusBar = findChild<CorpusBar>(*editor.editor);
+
+    REQUIRE(corpusBar != nullptr);
+
+    const auto buttonBounds = [corpusBar] {
+        std::vector<juce::Rectangle<int>> bounds;
+
+        bounds.push_back(corpusBar->patchControls.getBounds());
+
+        for (juce::Component* pane : corpusBar->getChildren()) {
+            for (juce::Component* child : pane->getChildren()) {
+                auto* button = dynamic_cast<ArsNovaUI::IconButton*>(child);
+
+                if (button != nullptr && button->getTooltip() == "Settings") {
+                    bounds.push_back(corpusBar->getLocalArea(button, button->getLocalBounds()));
+                }
+            }
+        }
+
+        return bounds;
+    };
+
+    const std::vector<juce::Rectangle<int>> defaultBounds = buttonBounds();
+
+    REQUIRE(defaultBounds.size() == 2);
+    REQUIRE(! defaultBounds.front().isEmpty());
+
+    editor.panel->resizer.onWidthDragged(ParameterPanel::maximumWidth);
+
+    CHECK(buttonBounds() == defaultBounds);
+
+    editor.panel->resizer.onWidthDragged(ParameterPanel::narrowestWidth);
+
+    CHECK(buttonBounds() == defaultBounds);
 }

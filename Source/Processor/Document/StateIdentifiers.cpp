@@ -29,3 +29,6 @@ const juce::Identifier StateIdentifiers::MidiMappings { "MidiMappings" };
 const juce::Identifier StateIdentifiers::MidiLearn { "MidiLearn" };
 const juce::Identifier StateIdentifiers::StateVersion { "StateVersion" };
 const juce::Identifier StateIdentifiers::AnalysisData { "AnalysisData" };
+const juce::Identifier StateIdentifiers::Patch { "Patch" };
+const juce::Identifier StateIdentifiers::PatchName { "PatchName" };
+const juce::Identifier StateIdentifiers::PatchFile { "PatchFile" };

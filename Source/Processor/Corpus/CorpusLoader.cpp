@@ -34,21 +34,19 @@ void CorpusLoader::analyse(const juce::File& fileOrFolder)
     startJob("Analysing " + fileOrFolder.getFileName() + "...", [fileOrFolder](const CorpusAnalysis& analysis) { return JobOutcome { analysis.analyse(fileOrFolder), {} }; });
 }
 
-void CorpusLoader::loadAnalysis(const juce::File& analysisFile)
-{
-    JUCE_ASSERT_MESSAGE_THREAD
-
-    startJob("Loading " + analysisFile.getFileName() + "...", [analysisFile](const CorpusAnalysis& analysis) { return JobOutcome { analysis.load(analysisFile), {} }; });
-}
-
 void CorpusLoader::restore(const juce::String& savedJson)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
     const juce::File fallback = juce::File::createFileWithoutCheckingPath(settings[StateIdentifiers::CorpusPath].toString());
 
+    if (savedJson.isEmpty() && fallback == juce::File()) {
+        clear();
+        return;
+    }
+
     if (savedJson.isEmpty()) {
-        analyse(fallback);
+        startJob("Analysing " + fallback.getFileName() + "...", [fallback](const CorpusAnalysis& analysis) { return JobOutcome { analysis.analyse(fallback), {}, true }; });
         return;
     }
 
@@ -58,6 +56,7 @@ void CorpusLoader::restore(const juce::String& savedJson)
         JobOutcome outcome;
 
         outcome.result.error = "The saved analysis is damaged";
+        outcome.restored     = true;
 
         if (juce::JSON::parse(savedJson, json).wasOk()) {
             outcome.result = analysis.fromJson(json, fallback.getParentDirectory());
@@ -76,23 +75,34 @@ void CorpusLoader::restore(const juce::String& savedJson)
     });
 }
 
-void CorpusLoader::saveAnalysis(const juce::File& analysisFile)
+void CorpusLoader::clear()
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    const std::shared_ptr<const CorpusAnalysis::Result> corpus = corpusPublisher.published;
+    latestRequest += 1;
 
-    juce::String error = "There is no analysis to save yet.";
+    analysisPool.removeAllJobs(true, 0);
 
-    if (corpus != nullptr) {
-        error = CorpusAnalysis::save(*corpus, analysisFile);
+    (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
+
+    {
+        const juce::ScopedLock lock(analysisJsonLock);
+
+        analysisJson.clear();
     }
 
-    statusText = error;
+    longestSliceSeconds.store(0.0);
 
-    if (error.isEmpty()) {
-        statusText = "Saved the analysis to " + analysisFile.getFileName();
+    settings.setProperty(StateIdentifiers::CorpusPath, juce::String(), nullptr);
+
+    corpusPublisher.withdraw();
+
+    if (corpusPublisher.collectRetired()) {
+        startTimer(collectionIntervalMilliseconds);
     }
+
+    statusText = emptyStatus;
+    state      = AnalysisState::Idle;
 
     sendChangeMessage();
 }
@@ -161,13 +171,13 @@ void CorpusLoader::finishJob(std::shared_ptr<JobOutcome> outcome)
     state      = AnalysisState::Idle;
 
     if (corpus->error.isEmpty()) {
-        publishCorpus(corpus);
+        publishCorpus(corpus, outcome->restored);
     }
 
     sendChangeMessage();
 }
 
-void CorpusLoader::publishCorpus(std::shared_ptr<CorpusAnalysis::Result> corpus)
+void CorpusLoader::publishCorpus(std::shared_ptr<CorpusAnalysis::Result> corpus, bool restored)
 {
     const juce::var json = CorpusAnalysis::toJson(*corpus, corpus->source.getParentDirectory());
 
@@ -198,7 +208,7 @@ void CorpusLoader::publishCorpus(std::shared_ptr<CorpusAnalysis::Result> corpus)
     }
 
     if (onPublished != nullptr) {
-        onPublished();
+        onPublished(restored);
     }
 }
 

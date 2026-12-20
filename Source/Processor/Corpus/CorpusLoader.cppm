@@ -18,15 +18,16 @@ import :SlicePlayer;
     them sends a change message. KitCatAudioProcessor owns it, so a restored project is analysed
     with no editor open.
 
-    analyse analyses a file or folder, loadAnalysis reads a saved analysis, and restore reopens the
-    analysis a project was saved with. When the saved analysis no longer matches its audio, restore
-    analyses CorpusPath again and the status warns that mapped notes may play other slices. Each job
-    goes through startJob, which fades playback out and stops the job in progress.
+    analyse analyses a file or folder, and restore reopens the analysis a project or patch was saved
+    with. When the saved analysis no longer matches its audio, restore analyses CorpusPath again and
+    the status warns that mapped notes may play other slices. Each job goes through startJob, which
+    fades playback out and stops the job in progress. clear stops any job and withdraws the corpus,
+    for a new patch.
 
     A finished Result returns to the message thread (finishJob), where it is dropped if a newer job
     has started. Otherwise publishCorpus hands it to CorpusPublisher, writes its source to
-    CorpusPath and keeps its JSON for savedAnalysis. A failed job leaves the last corpus and
-    CorpusPath alone.
+    CorpusPath, keeps its JSON for savedAnalysis and calls onPublished, telling it whether the
+    corpus was only restored. A failed job leaves the last corpus and CorpusPath alone.
 */
 
 export class CorpusLoader : public juce::ChangeBroadcaster, private juce::Timer
@@ -37,10 +38,9 @@ public:
     CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTreeState& parameters, CorpusPublisher& corpusPublisher, SlicePlayer& slicePlayer);
     ~CorpusLoader() override;
 
-    void analyse      (const juce::File& fileOrFolder);
-    void loadAnalysis (const juce::File& analysisFile);
-    void restore      (const juce::String& analysisJson);
-    void saveAnalysis (const juce::File& analysisFile);
+    void analyse (const juce::File& fileOrFolder);
+    void restore (const juce::String& analysisJson);
+    void clear   ();
 
     [[nodiscard]] CorpusAnalysis readSettings  () const;
     [[nodiscard]] juce::String   savedAnalysis () const;
@@ -51,9 +51,11 @@ public:
         Analysing
     };
 
-    std::function<void()> onPublished;
+    std::function<void(bool restored)> onPublished;
 
-    juce::String statusText = "Load a sample or a folder of samples to map its slices.";
+    static constexpr const char* emptyStatus = "Load a sample or a folder of samples to map its slices.";
+
+    juce::String statusText = emptyStatus;
 
     AnalysisState state = AnalysisState::Idle;
 
@@ -70,7 +72,7 @@ private:
 
     void startJob      (const juce::String& status, Job job);
     void finishJob     (std::shared_ptr<JobOutcome> outcome);
-    void publishCorpus (std::shared_ptr<CorpusAnalysis::Result> corpus);
+    void publishCorpus (std::shared_ptr<CorpusAnalysis::Result> corpus, bool restored);
     void timerCallback () override;
 
     [[nodiscard]] static JobOutcome   runJob   (const Job& job, const CorpusAnalysis& analysis);
@@ -81,6 +83,8 @@ private:
         CorpusAnalysis::Result result;
 
         juce::String notice;
+
+        bool restored = false;
     };
 
     juce::ValueTree settings;
