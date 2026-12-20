@@ -1,11 +1,7 @@
-module;
-
-#include <juce_events/juce_events.h>
-
 module KitCat.Processor;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 CorpusLoader::CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTreeState& parameters, CorpusPublisher& corpusPublisher, SlicePlayer& slicePlayer)

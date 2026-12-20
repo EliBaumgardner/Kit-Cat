@@ -1,7 +1,7 @@
 module KitCat.TestSupport;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 CorpusAnalysis::Result makeTestCorpus(int sliceCount, juce::int64 seed)

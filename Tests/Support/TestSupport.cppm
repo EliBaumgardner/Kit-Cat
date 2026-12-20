@@ -6,6 +6,4 @@ export module KitCat.TestSupport;
     (TestProcessor).
 */
 
-export import :TestAudioFiles;
-export import :TestCorpus;
-export import :TestProcessor;
+export import :Exports;

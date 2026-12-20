@@ -1,7 +1,7 @@
 export module KitCat.Plugin:KitCatPlugin;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Processor;
-import KitCat.Interface;
 import std;
 
 /*

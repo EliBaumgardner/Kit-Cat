@@ -1,8 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
+
+import "Libraries/JuceProcessor.h";
+import "Libraries/FluCoMa.h";
+
 #include <flucoma/algorithms/public/UMAP.hpp>
 
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 MapLayout::DataSet makeDescriptors(fluid::index pointCount, fluid::index dimensionCount)

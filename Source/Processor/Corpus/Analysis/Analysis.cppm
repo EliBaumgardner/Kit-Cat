@@ -9,10 +9,4 @@ export module KitCat.Analysis;
     other Kit-Cat module, so KitCatProbe can run it on its own.
 */
 
-export import :CorpusAnalysis;
-export import :CorpusIndex;
-export import :CorpusIndexSearch;
-export import :FrameAnalyser;
-export import :LowPassFilter;
-export import :MapLayout;
-export import :SliceAnalysis;
+export import :Exports;

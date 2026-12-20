@@ -1,7 +1,7 @@
 module KitCat.Editor;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Analysis;
-import KitCat.Interface;
 import std;
 
 CorpusMap::CorpusMap()

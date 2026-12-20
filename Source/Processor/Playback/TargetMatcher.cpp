@@ -1,11 +1,7 @@
-module;
-
-#include "Libraries/JuceMacros.h"
-
 module KitCat.Processor;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 TargetMatcher::TargetMatcher()

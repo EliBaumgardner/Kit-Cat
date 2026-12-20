@@ -1,6 +1,6 @@
 export module KitCat.Processor:UnsavedChanges;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 /*

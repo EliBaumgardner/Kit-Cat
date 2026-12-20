@@ -1,9 +1,7 @@
 #include <catch2/catch_session.hpp>
 
-#include <juce_events/juce_events.h>
-
+import "Libraries/JuceProcessor.h";
 import KitCat.Processor;
-import KitCat.Libraries;
 import std;
 
 int main(int argc, char* argv[])

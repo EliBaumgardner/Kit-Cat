@@ -1,7 +1,7 @@
 export module KitCat.Processor:SlicePlayer;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 import :CommandFifo;

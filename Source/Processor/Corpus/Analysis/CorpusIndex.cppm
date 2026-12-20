@@ -1,6 +1,6 @@
 export module KitCat.Analysis:CorpusIndex;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 import :SliceAnalysis;

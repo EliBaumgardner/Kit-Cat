@@ -6,4 +6,4 @@ export module KitCat.Plugin;
     KitCat.Editor; createPluginFilter, which JUCE's plugin wrappers call, creates it.
 */
 
-export import :KitCatPlugin;
+export import :Exports;

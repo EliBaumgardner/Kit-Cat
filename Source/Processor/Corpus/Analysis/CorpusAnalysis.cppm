@@ -1,10 +1,7 @@
-module;
-
-#include <flucoma/data/TensorTypes.hpp>
-
 export module KitCat.Analysis:CorpusAnalysis;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
+import "Libraries/FluCoMa.h";
 import std;
 
 import :CorpusIndex;

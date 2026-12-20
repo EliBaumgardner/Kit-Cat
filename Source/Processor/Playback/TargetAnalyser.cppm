@@ -1,16 +1,8 @@
-module;
-
-#include <flucoma/algorithms/public/DCT.hpp>
-#include <flucoma/algorithms/public/MelBands.hpp>
-#include <flucoma/algorithms/public/STFT.hpp>
-#include <flucoma/algorithms/util/FFT.hpp>
-#include <flucoma/data/FluidMemory.hpp>
-#include <flucoma/data/TensorTypes.hpp>
-
 export module KitCat.Processor:TargetAnalyser;
 
+import "Libraries/JuceProcessor.h";
+import "Libraries/FluCoMa.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 /*

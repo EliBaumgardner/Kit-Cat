@@ -1,13 +1,7 @@
-module;
-
-#include <flucoma/data/FluidDataSet.hpp>
-#include <flucoma/data/TensorTypes.hpp>
-#include <Eigen/Core>
-#include <Eigen/SparseCore>
-
 export module KitCat.Analysis:MapLayout;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
+import "Libraries/FluCoMa.h";
 import std;
 
 /*

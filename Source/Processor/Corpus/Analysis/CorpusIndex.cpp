@@ -1,10 +1,6 @@
-module;
-
-#include "Libraries/JuceMacros.h"
-
 module KitCat.Analysis;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 void CorpusIndex::build(std::size_t sliceCount, const SoundAt& soundAt, double minimumFrequency)

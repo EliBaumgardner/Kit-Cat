@@ -1,6 +1,6 @@
 module KitCat.Editor;
 
-import KitCat.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 KeyboardBar::KeyboardBar()

@@ -1,6 +1,6 @@
 module KitCat.TestSupport;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 TemporaryFolder::TemporaryFolder(const juce::String& name)

@@ -1,11 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
+import "Libraries/JuceInterface.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.Editor;
 import KitCat.Plugin;
 import KitCat.TestSupport;
-import KitCat.Interface;
 import std;
 
 /*

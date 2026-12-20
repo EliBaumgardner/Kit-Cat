@@ -1,7 +1,7 @@
 export module KitCat.Processor:TargetMatcher;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 import :TargetAnalyser;

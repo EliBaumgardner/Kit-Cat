@@ -1,11 +1,7 @@
-module;
-
-#include "Libraries/JuceMacros.h"
-
 export module KitCat.Processor:CorpusPublisher;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 /*

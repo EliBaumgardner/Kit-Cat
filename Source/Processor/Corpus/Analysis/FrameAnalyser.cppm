@@ -1,15 +1,7 @@
-module;
-
-#include <flucoma/algorithms/public/DCT.hpp>
-#include <flucoma/algorithms/public/MelBands.hpp>
-#include <flucoma/algorithms/public/OnsetSegmentation.hpp>
-#include <flucoma/algorithms/public/STFT.hpp>
-#include <flucoma/algorithms/public/YINFFT.hpp>
-#include <flucoma/data/TensorTypes.hpp>
-
 export module KitCat.Analysis:FrameAnalyser;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
+import "Libraries/FluCoMa.h";
 import std;
 
 import :SliceAnalysis;

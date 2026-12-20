@@ -1,10 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
-#include <juce_graphics/juce_graphics.h>
 
+import "Libraries/JuceInterface.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.TestSupport;
-import KitCat.Interface;
 import std;
 
 static int mappedNoteCount(const NoteMappings& noteMappings)

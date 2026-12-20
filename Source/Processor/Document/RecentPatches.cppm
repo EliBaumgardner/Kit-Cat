@@ -1,6 +1,6 @@
 export module KitCat.Processor:RecentPatches;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 
 /*
     RecentPatches keeps the patch menu's list of recently opened or saved files.

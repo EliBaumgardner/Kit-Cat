@@ -1,6 +1,6 @@
 module KitCat.Processor;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 
 juce::Array<juce::File> RecentPatches::files() const
 {

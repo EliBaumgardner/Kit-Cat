@@ -1,11 +1,7 @@
-module;
-
-#include <juce_core/juce_core.h>
-
 export module KitCat.Processor:PluginProcessor;
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Analysis;
-import KitCat.Libraries;
 import std;
 
 import :AudioUIBridge;

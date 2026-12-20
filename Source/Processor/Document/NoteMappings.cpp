@@ -1,6 +1,6 @@
 module KitCat.Processor;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 NoteMappings::NoteMappings(juce::ValueTree settings, juce::UndoManager& undoManager)

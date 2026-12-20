@@ -1,10 +1,7 @@
-module;
-
-#include <flucoma/data/TensorTypes.hpp>
-
 module KitCat.Analysis;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
+import "Libraries/FluCoMa.h";
 import std;
 
 SliceAnalysis::Result SliceAnalysis::analyse(const juce::File& file, const std::function<bool()>& shouldStop) const

@@ -1,8 +1,8 @@
 export module KitCat.Editor:PluginEditor;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Analysis;
 import KitCat.Processor;
-import KitCat.Interface;
 import std;
 
 import :CorpusBar;

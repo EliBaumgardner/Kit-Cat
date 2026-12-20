@@ -1,6 +1,6 @@
 export module KitCat.Editor:ParameterPanel;
 
-import KitCat.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 import :SectionBar;

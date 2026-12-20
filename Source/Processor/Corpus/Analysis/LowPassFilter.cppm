@@ -1,6 +1,6 @@
 export module KitCat.Analysis:LowPassFilter;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 /*

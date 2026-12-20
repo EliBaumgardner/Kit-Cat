@@ -1,7 +1,7 @@
 export module KitCat.Editor:MappingSession;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Processor;
-import KitCat.Interface;
 import std;
 
 import :KeyboardBar;

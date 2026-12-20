@@ -1,7 +1,7 @@
 module KitCat.Editor;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Processor;
-import KitCat.Interface;
 import std;
 
 ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undoManager)

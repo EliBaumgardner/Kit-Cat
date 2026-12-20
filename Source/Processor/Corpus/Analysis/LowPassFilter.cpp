@@ -1,6 +1,6 @@
 module KitCat.Analysis;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 void LowPassFilter::prepare(double sampleRate, double cutoffHz) noexcept

@@ -1,6 +1,6 @@
 export module KitCat.Processor:AudioUIBridge;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 import :CommandFifo;

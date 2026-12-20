@@ -1,7 +1,7 @@
 export module KitCat.Editor:CorpusMap;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Analysis;
-import KitCat.Interface;
 import std;
 
 /*

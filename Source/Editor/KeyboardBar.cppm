@@ -1,6 +1,6 @@
 export module KitCat.Editor:KeyboardBar;
 
-import KitCat.Interface;
+import "Libraries/JuceInterface.h";
 import std;
 
 /*

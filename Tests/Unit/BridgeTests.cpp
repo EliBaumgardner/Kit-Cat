@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+import "Libraries/JuceProcessor.h";
 import KitCat.Processor;
-import KitCat.Libraries;
 import std;
 
 struct SequencedCommand

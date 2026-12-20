@@ -1,13 +1,13 @@
 module;
 
+import "Libraries/FluCoMa.h";
+
 #include <flucoma/algorithms/public/Normalization.hpp>
 #include <flucoma/algorithms/public/Standardization.hpp>
-#include <flucoma/data/FluidDataSet.hpp>
-#include <flucoma/data/TensorTypes.hpp>
 
 module KitCat.Analysis;
 
-import KitCat.Libraries;
+import "Libraries/JuceProcessor.h";
 import std;
 
 CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) const

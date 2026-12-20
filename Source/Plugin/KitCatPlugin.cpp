@@ -1,12 +1,8 @@
-module;
-
-#include "Libraries/JuceMacros.h"
-
 module KitCat.Plugin;
 
+import "Libraries/JuceInterface.h";
 import KitCat.Editor;
 import KitCat.Processor;
-import KitCat.Interface;
 import std;
 
 juce::AudioProcessorEditor* KitCatPlugin::createEditor()

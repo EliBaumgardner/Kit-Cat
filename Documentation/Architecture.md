@@ -124,16 +124,26 @@ Kit-Cat is built from C++23 named modules with Homebrew's LLVM clang. Each modul
 
 | Module | Folder | Holds | Imports |
 |---|---|---|---|
-| `KitCat.Plugin` | `Source/Plugin/` | `KitCatPlugin` and `createPluginFilter` | `Editor`, `Processor`, `Interface` |
-| `KitCat.Editor` | `Source/Editor/` | the editor, `MappingSession` and the four views | `Processor`, `Analysis`, `Interface` |
-| `KitCat.Interface` | `Source/Libraries/Interface/` | JUCE's interface modules and ArsNovaUI, generated | `Libraries` |
-| `KitCat.Processor` | `Source/Processor/` | `KitCatAudioProcessor` and its four layers | `Analysis`, `Libraries` |
-| `KitCat.Analysis` | `Source/Processor/Corpus/Analysis/` | what a corpus is and how it is made | `Libraries` |
-| `KitCat.Libraries` | `Source/Libraries/` | JUCE's core, data, graphics and audio modules and ArsNovaUI's `InterfaceIdentifiers`, generated | nothing |
+| `KitCat.Plugin` | `Source/Plugin/` | `KitCatPlugin` and `createPluginFilter` | `Editor`, `Processor`, `JuceInterface.h` |
+| `KitCat.Editor` | `Source/Editor/` | the editor, `MappingSession` and the four views | `Processor`, `Analysis`, `JuceInterface.h` |
+| `KitCat.Processor` | `Source/Processor/` | `KitCatAudioProcessor` and its four layers | `Analysis`, `JuceProcessor.h`, `FluCoMa.h` |
+| `KitCat.Analysis` | `Source/Processor/Corpus/Analysis/` | what a corpus is and how it is made | `JuceProcessor.h`, `FluCoMa.h` |
+
+No module includes a JUCE, ArsNovaUI or FluCoMa header. They come from three headers in `Source/Libraries/`, which the build compiles once each as header units with ArsNova's `arsnova_header_unit`:
+
+| Header | Holds | Imported by |
+|---|---|---|
+| `JuceProcessor.h` | JUCE's core, data, graphics, audio and audio-format modules and ArsNovaUI's `InterfaceIdentifiers` | the analysis and the processor |
+| `JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules and every ArsNovaUI header | the editor, the plugin and the tests |
+| `FluCoMa.h` | the FluCoMa algorithms and Eigen headers Kit-Cat uses | the analysis, `TargetAnalyser` and their tests |
+
+A file imports one with `import "Libraries/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The analysis and the processor are given only `JuceProcessor.h` and `FluCoMa.h`, so a file of theirs that imports `JuceInterface.h` fails to compile. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
+
+The build finds each module's files by their module lines (`arsnova_module`), and the primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
 
 `KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
-Inside the modules, `CMake/layers.json` ranks every folder, and `CMake/CheckLayers.py` (ctest's `KitCat_Layering`) fails when a unit includes or imports a folder ranked at or above its own. Two ranks differ from the order of section 2: `Corpus` sits above `Document` because `CorpusLoader` writes `CorpusPath`, and `Document` above `Playback` because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
+Inside the modules, no two folders may depend on each other, directly or through others. ArsNova's `CheckLayers.py` (ctest's `SourceLayers`) fails on such a cycle, and on a `Processor` folder that includes JUCE's interface modules or ArsNovaUI (`external` in `CMake/layers.json`). Two dependencies differ from the order of section 2: `Corpus` depends on `Document`'s `CorpusPath`, which `CorpusLoader` writes, and `Document` on `Playback`, because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
 
 ## 8. Tests
 
@@ -157,8 +167,8 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 | `CorpusMapTests` | arrow-key focus, Return and Space, a frozen map, accessibility |
 | `EditorWiringTests` | the editor's wiring from gestures to edits, selections and sound, with no window opened |
 | `RealtimeTests` | 600 blocks of every audio-thread path under RealtimeSanitizer; built only with `KITCAT_REALTIME_SANITIZER` |
-| `KitCat_Layering` | the folder ranks in `CMake/layers.json` |
-| `KitCat_HeaderOverviews` | one overview block in every header, in the form `Documentation/HeaderOverviews.md` sets |
+| `SourceLayers`, `LayerFixtures` | no dependency cycle between folders under `Source/`, and the layer checker's own tests |
+| `HeaderOverviews`, `HeaderOverviewFixtures` | one overview block in every header, in the form `Documentation/HeaderOverviews.md` sets, and the checker's own tests |
 
 ```bash
 cmake --build cmake-build-debug --target KitCat_Tests
