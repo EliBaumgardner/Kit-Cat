@@ -143,7 +143,7 @@ A file imports one with `import "Libraries/JuceProcessor.h";`. The import carrie
 
 `KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
-Inside the modules, no two folders may depend on each other, directly or through others. JuceKit's `CheckLayers.py` (ctest's `SourceLayers`) fails on such a cycle, and on a `Processor` folder that includes JUCE's interface modules or KitUI (`external` in `CMake/layers.json`). Two dependencies differ from the order of section 2: `Corpus` depends on `Document`'s `CorpusPath`, which `CorpusLoader` writes, and `Document` on `Playback`, because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
+Inside the modules, no two folders may depend on each other, directly or through others. JuceKit's `CheckLayers.py` (ctest's `SourceLayers`) fails on such a cycle, and on a `Processor` folder that includes JUCE's interface modules or KitUI (`external` in the `"layers"` section of `JuceKit.json`). Two dependencies differ from the order of section 2: `Corpus` depends on `Document`'s `CorpusPath`, which `CorpusLoader` writes, and `Document` on `Playback`, because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
 
 ## 8. Tests
 

@@ -186,7 +186,7 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras
 include(Catch)
 enable_testing()
 
-jucekit_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+jucekit_checks(ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
 # KitCat.TestSupport puts Tests/ on its own and every test program's include path, so a test file imports Catch2 as "Support/Catch2.h".
 target_include_directories(KitCatTestSupport PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Tests)

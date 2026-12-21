@@ -25,5 +25,20 @@
       "uses": ["KitCat.Processor", "Catch2::Catch2"],
       "privateUses": ["KitCatPluginDefinitions"]
     }
+  },
+  "layers": {
+    "roots": ["Source"],
+    "external": {
+      "Processor": {
+        "deny": [
+          "juce_gui_basics/",
+          "juce_gui_extra/",
+          "juce_audio_utils/",
+          "juce_audio_plugin_client/",
+          "UI/"
+        ],
+        "allow": ["UI/Theme/InterfaceIdentifiers.h"]
+      }
+    }
   }
 }
