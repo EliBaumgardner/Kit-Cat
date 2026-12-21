@@ -1,0 +1,29 @@
+{
+  "modules": {
+    "KitCat.Analysis": {
+      "folder": "Source/Processor/Corpus/Analysis",
+      "uses": ["KitCatLibraryHeaders", "FLUID_DECOMPOSITION"],
+      "privateUses": ["KitCatPluginDefinitions"]
+    },
+    "KitCat.Processor": {
+      "folder": "Source/Processor",
+      "uses": ["KitCat.Analysis"],
+      "privateUses": ["KitCatPluginDefinitions"]
+    },
+    "KitCat.Editor": {
+      "folder": "Source/Editor",
+      "uses": ["KitCat.Processor"],
+      "privateUses": ["KitCatPluginDefinitions"]
+    },
+    "KitCat.Plugin": {
+      "folder": "Source/Plugin",
+      "uses": ["KitCat.Editor"],
+      "privateUses": ["KitCatPluginDefinitions"]
+    },
+    "KitCat.TestSupport": {
+      "folder": "Tests/Support",
+      "uses": ["KitCat.Processor", "Catch2::Catch2"],
+      "privateUses": ["KitCatPluginDefinitions"]
+    }
+  }
+}

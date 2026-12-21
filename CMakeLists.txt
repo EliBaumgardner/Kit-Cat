@@ -79,7 +79,8 @@ target_compile_definitions(KitCat PUBLIC
 
 # Each layer is one C++20 named module and one static library: KitCat.Analysis (KitCatAnalysis),
 # KitCat.Processor (KitCatProcessor), KitCat.Editor (KitCatEditor) and KitCat.Plugin
-# (KitCatPlugin). jucekit_module finds a module's files by their module line: its .cppm files are
+# (KitCatPlugin). JuceKit.json lists them, with the folder each is in and the libraries each links,
+# and jucekit_project declares them. JuceKit finds a module's files by their module line: its .cppm files are
 # its interface and its .cpp files are implementation units, and the primary interface
 # (<Module>.cppm) re-exports every interface partition through the generated partition :Exports.
 # A library can import only the modules it links, and it links only the layers below it, so the
@@ -107,17 +108,10 @@ function(kitcat_module target)
     target_link_libraries(${target} PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
 endfunction()
 
-function(kitcat_juce_module target)
-    kitcat_module(${target})
-    target_compile_definitions(${target} PRIVATE ${plugin_definitions})
-endfunction()
-
-# std: the C++ standard library's own module, which every unit takes with `import std;` instead of
-# including the standard headers. jucekit_standard_library builds it from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on
-# macOS and Linux. The header units import it too, so the standard declarations their JUCE headers
-# reach are the module's.
-jucekit_standard_library(KitCatStandard SETUP kitcat_module)
+# KitCatPluginDefinitions gives each module the plugin target's definitions, through privateUses in
+# JuceKit.json.
+add_library(KitCatPluginDefinitions INTERFACE)
+target_compile_definitions(KitCatPluginDefinitions INTERFACE ${plugin_definitions})
 
 # JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and KitUI as two header
 # units, which a file imports with `import "Libraries/JuceProcessor.h";` and JuceKit builds from
@@ -128,23 +122,21 @@ jucekit_standard_library(KitCatStandard SETUP kitcat_module)
 # TargetAnalyser and their tests; it imports JuceProcessor before its includes, so the system
 # headers both libraries reach are declared once, in JUCE's unit.
 
-# KitCat.Analysis: slicing, descriptors, the map layout and the matching index.
-jucekit_module(KitCatAnalysis MODULE KitCat.Analysis DIRECTORY Source/Processor/Corpus/Analysis SETUP kitcat_juce_module)
-target_link_libraries(KitCatAnalysis PUBLIC $<TARGET_NAME_IF_EXISTS:KitCatStandard> KitCatLibraryHeaders FLUID_DECOMPOSITION)
-
-# KitCat.Processor: the plugin instance without its editor, over its Corpus, Document, Playback
-# and Channels layers.
-jucekit_module(KitCatProcessor MODULE KitCat.Processor DIRECTORY Source/Processor SETUP kitcat_juce_module)
-target_link_libraries(KitCatProcessor PUBLIC KitCatAnalysis)
-
-# KitCat.Editor: the plugin's window, the mapping rules and the views.
-jucekit_module(KitCatEditor MODULE KitCat.Editor DIRECTORY Source/Editor SETUP kitcat_juce_module)
-target_link_libraries(KitCatEditor PUBLIC KitCatProcessor)
-
-# KitCat.Plugin: KitCatPlugin, the processor with its editor, and createPluginFilter, which JUCE's
-# plugin wrappers call.
-jucekit_module(KitCatPlugin MODULE KitCat.Plugin DIRECTORY Source/Plugin SETUP kitcat_juce_module)
-target_link_libraries(KitCatPlugin PUBLIC KitCatEditor)
+# The modules JuceKit.json lists, each built with kitcat_module's settings, and std, the C++
+# standard library's own module, which every unit takes with `import std;` instead of including the
+# standard headers. jucekit_project builds std as KitCatStandard from the source the C++ library
+# ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on macOS and
+# Linux. The header units import it too, so the standard declarations their JUCE headers reach are
+# the module's.
+#
+#   KitCat.Analysis: slicing, descriptors, the map layout and the matching index.
+#   KitCat.Processor: the plugin instance without its editor, over its Corpus, Document, Playback
+#   and Channels layers.
+#   KitCat.Editor: the plugin's window, the mapping rules and the views.
+#   KitCat.Plugin: KitCatPlugin, the processor with its editor, and createPluginFilter, which
+#   JUCE's plugin wrappers call.
+#   KitCat.TestSupport: the setup more than one test file uses.
+jucekit_project(SETUP kitcat_module)
 
 target_link_libraries(KitCat
         PRIVATE
@@ -196,10 +188,7 @@ enable_testing()
 
 jucekit_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
-# KitCat.TestSupport: the setup more than one test file uses. It puts Tests/ on its own and every
-# test program's include path, so a test file imports Catch2 as "Support/Catch2.h".
-jucekit_module(KitCatTestSupport MODULE KitCat.TestSupport DIRECTORY Tests/Support SETUP kitcat_juce_module)
-target_link_libraries(KitCatTestSupport PUBLIC KitCatProcessor Catch2::Catch2)
+# KitCat.TestSupport puts Tests/ on its own and every test program's include path, so a test file imports Catch2 as "Support/Catch2.h".
 target_include_directories(KitCatTestSupport PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
 # The tests are every file under Tests/Unit and Tests/Integration, so a new test file is compiled by
