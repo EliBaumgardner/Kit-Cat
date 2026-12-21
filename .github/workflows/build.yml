@@ -1,8 +1,11 @@
 name: Build and test
 
+# A push or pull request that changes only Markdown or Documentation/ runs nothing.
 on:
   push:
+    paths-ignore: &docs ['**.md', 'Documentation/**']
   pull_request:
+    paths-ignore: *docs
 
 jobs:
   macos:
@@ -24,7 +27,7 @@ jobs:
         run: cmake --build build --target KitCat_Standalone KitCat_VST3 KitCat_AU KitCatProbe KitCat_Tests
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --parallel "$(sysctl -n hw.ncpu)" --output-on-failure
 
       - name: Validate the Audio Unit
         run: |
@@ -71,4 +74,4 @@ jobs:
         run: cmake --build build-asan --target KitCat_Tests
 
       - name: Test
-        run: ctest --test-dir build-asan --output-on-failure
+        run: ctest --test-dir build-asan --parallel "$(sysctl -n hw.ncpu)" --output-on-failure

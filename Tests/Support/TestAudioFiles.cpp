@@ -4,7 +4,7 @@ import "Libraries/JuceProcessor.h";
 import std;
 
 TemporaryFolder::TemporaryFolder(const juce::String& name)
-    : folder(juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile(name, "", false))
+    : folder(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(name + "-" + juce::Uuid().toString()))
 {
     folder.createDirectory();
 }

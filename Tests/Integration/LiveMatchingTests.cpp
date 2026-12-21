@@ -13,7 +13,7 @@ import std;
 
 struct DrumLoopFolder
 {
-    juce::File folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("KitCatDrumLoop", "", false);
+    juce::File folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("KitCatDrumLoop-" + juce::Uuid().toString());
 
     ~DrumLoopFolder()
     {

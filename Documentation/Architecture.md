@@ -172,7 +172,7 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 
 ```bash
 cmake --build cmake-build-debug --target KitCat_Tests
-(cd cmake-build-debug && ctest --output-on-failure)
+(cd cmake-build-debug && ctest --parallel --output-on-failure)
 ```
 
 The RealtimeSanitizer test is built in a tree of its own outside the repository:
