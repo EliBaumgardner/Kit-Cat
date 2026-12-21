@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.28)
 
-set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of the JuceKit library, whose CMake folder holds the build functions and toolchain this project uses")
+set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of JuceKit, whose Tools folder holds the build functions and toolchain this project uses and whose UI folder holds the KitUI components")
 
-if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/CMake/LLVMToolchain.cmake)
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/Tools/Toolchain.cmake)
 endif()
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
@@ -51,8 +51,8 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 add_subdirectory(External/JUCE)
 add_subdirectory(External/flucoma-core)
 
-include(${JUCEKIT_PATH}/CMake/JuceKit.cmake)
-add_subdirectory(${JUCEKIT_PATH} ${CMAKE_CURRENT_BINARY_DIR}/JuceKit)
+include(${JUCEKIT_PATH}/Tools/JuceKit.cmake)
+add_subdirectory(${JUCEKIT_PATH}/UI ${CMAKE_CURRENT_BINARY_DIR}/KitUI)
 
 juce_add_plugin(KitCat
         PRODUCT_NAME "Kit-Cat"
@@ -114,9 +114,9 @@ endfunction()
 
 # std: the C++ standard library's own module, which every unit takes with `import std;` instead of
 # including the standard headers. jucekit_standard_library builds it from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's LLVMToolchain.cmake sets
-# on macOS. The header units import it too, so the standard declarations their JUCE headers reach
-# are the module's.
+# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's Toolchain.cmake sets on
+# macOS and Linux. The header units import it too, so the standard declarations their JUCE headers
+# reach are the module's.
 jucekit_standard_library(KitCatStandard SETUP kitcat_module)
 
 # JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and KitUI as two header
