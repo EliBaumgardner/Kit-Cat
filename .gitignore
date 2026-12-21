@@ -1,14 +1,6 @@
 cmake-build-*/
-.idea/
-.DS_Store
-
-.claude/
-.analyst/
-.opencode/
-CLAUDE.md
-CLAUDE.local.md
-docs/
 build/
 build-*/
-AGENTS.md
+.idea/
+.DS_Store
 __pycache__/
