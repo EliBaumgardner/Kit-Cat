@@ -29,7 +29,7 @@ import :PatchControls;
     size and is centred on that span, so it sits in the icons' column.
 */
 
-export class CorpusBar : public ArsNovaUI::Bar
+export class CorpusBar : public KitUI::Bar
 {
 public:
     explicit CorpusBar(KitCatAudioProcessor& processor);
@@ -49,8 +49,8 @@ public:
 private:
     void paintOverBar (juce::Graphics& graphics) override;
 
-    ArsNovaUI::ButtonPane filePane;
-    ArsNovaUI::ButtonPane settingsPane;
+    KitUI::ButtonPane filePane;
+    KitUI::ButtonPane settingsPane;
 
     std::array<int, 3> dividerPositions {};
 

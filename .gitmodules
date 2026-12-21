@@ -4,9 +4,9 @@
 [submodule "flucoma-core"]
 	path = External/flucoma-core
 	url = https://github.com/flucoma/flucoma-core.git
-[submodule "ArsNovaUI"]
-	path = External/ArsNova
-	url = https://github.com/EliBaumgardner/ArsNovaUI.git
+[submodule "JuceKit"]
+	path = External/JuceKit
+	url = https://github.com/EliBaumgardner/JuceKit.git
 [submodule "Catch2"]
 	path = External/Catch2
 	url = https://github.com/catchorg/Catch2.git

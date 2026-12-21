@@ -68,16 +68,16 @@ private:
     juce::ValueTree settings;
     juce::ValueTree colourPresets;
 
-    ArsNovaUI::CustomLookAndFeel lookAndFeel;
+    KitUI::CustomLookAndFeel lookAndFeel;
 
     std::unique_ptr<juce::PropertiesFile> interfaceSettings;
 
     juce::Component workspace;
 
-    std::unique_ptr<ArsNovaUI::ScaledView> scaledView;
-    std::unique_ptr<juce::FileChooser>     fileChooser;
+    std::unique_ptr<KitUI::ScaledView> scaledView;
+    std::unique_ptr<juce::FileChooser> fileChooser;
 
-    ArsNovaUI::PopupWindowLauncher settingsLauncher { "Settings" };
+    KitUI::PopupWindowLauncher settingsLauncher { "Settings" };
 
     CorpusBar      corpusBar;
     ParameterPanel parameterPanel;

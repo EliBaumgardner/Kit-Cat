@@ -112,7 +112,7 @@ private:
 
     std::vector<float> sliceFlashes;
 
-    ArsNovaUI::PanZoom view { minimumZoom, maximumZoom };
+    KitUI::PanZoom view { minimumZoom, maximumZoom };
 
     int hoveredSlice = -1;
     int playedSlice  = -1;

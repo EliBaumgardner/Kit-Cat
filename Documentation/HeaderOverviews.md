@@ -85,11 +85,11 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 
 ## Run the check
 
-From the repository root, the first command checks every header and module interface under `Source/` and `Tests/`; the second checks one. ctest runs the first as `HeaderOverviews`, and `HeaderOverviewFixtures` tests the checker itself. The checker is ArsNova's.
+From the repository root, the first command checks every header and module interface under `Source/` and `Tests/`; the second checks one. ctest runs the first as `HeaderOverviews`, and `HeaderOverviewFixtures` tests the checker itself. The checker is JuceKit's.
 
 ```bash
-python3 External/ArsNova/CMake/CheckHeaderOverviews.py Source Tests
-python3 External/ArsNova/CMake/CheckHeaderOverviews.py Source/Processor/Corpus/CorpusPublisher.cppm
+python3 External/JuceKit/CMake/CheckHeaderOverviews.py Source Tests
+python3 External/JuceKit/CMake/CheckHeaderOverviews.py Source/Processor/Corpus/CorpusPublisher.cppm
 ```
 
 You can also pass a directory or a `.cpp` file; the checker selects the module interface beside it. The check is structural: one block, in the right place, with the right delimiters and indent. It cannot tell whether the prose is clear or accurate. For that, give a reader the overview alone and ask the questions above.

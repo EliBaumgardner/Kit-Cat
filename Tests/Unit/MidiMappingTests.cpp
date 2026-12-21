@@ -29,39 +29,39 @@ TEST_CASE("PianoKeyboard treats the sharps and flats of every octave as black ke
         for (int pitchClass = 0; pitchClass < notesPerOctave; ++pitchClass) {
             const int noteNumber = octave * notesPerOctave + pitchClass;
 
-            CHECK(ArsNovaUI::PianoKeyboard::isBlackKey(noteNumber) == expectedBlack[pitchClass]);
+            CHECK(KitUI::PianoKeyboard::isBlackKey(noteNumber) == expectedBlack[pitchClass]);
         }
     }
 }
 
 TEST_CASE("PianoKeyboard names note 60 C4, note 61 C#4, note 69 A4 and note 24 C1", "[piano]")
 {
-    CHECK(ArsNovaUI::PianoKeyboard::getNoteName(60) == "C4");
-    CHECK(ArsNovaUI::PianoKeyboard::getNoteName(61) == "C#4");
-    CHECK(ArsNovaUI::PianoKeyboard::getNoteName(69) == "A4");
-    CHECK(ArsNovaUI::PianoKeyboard::getNoteName(24) == "C1");
+    CHECK(KitUI::PianoKeyboard::getNoteName(60) == "C4");
+    CHECK(KitUI::PianoKeyboard::getNoteName(61) == "C#4");
+    CHECK(KitUI::PianoKeyboard::getNoteName(69) == "A4");
+    CHECK(KitUI::PianoKeyboard::getNoteName(24) == "C1");
 }
 
 TEST_CASE("PianoKeyboard moves both ends of its range up 12 notes for one octave and back down again", "[piano]")
 {
     constexpr int notesPerOctave = 12;
 
-    ArsNovaUI::PianoKeyboard keyboard;
+    KitUI::PianoKeyboard keyboard;
 
     keyboard.shiftOctave(1);
 
-    CHECK(keyboard.lowestNote == ArsNovaUI::PianoKeyboard::defaultLowestNote + notesPerOctave);
-    CHECK(keyboard.highestNote == ArsNovaUI::PianoKeyboard::defaultHighestNote + notesPerOctave);
+    CHECK(keyboard.lowestNote == KitUI::PianoKeyboard::defaultLowestNote + notesPerOctave);
+    CHECK(keyboard.highestNote == KitUI::PianoKeyboard::defaultHighestNote + notesPerOctave);
 
     keyboard.shiftOctave(-1);
 
-    CHECK(keyboard.lowestNote == ArsNovaUI::PianoKeyboard::defaultLowestNote);
-    CHECK(keyboard.highestNote == ArsNovaUI::PianoKeyboard::defaultHighestNote);
+    CHECK(keyboard.lowestNote == KitUI::PianoKeyboard::defaultLowestNote);
+    CHECK(keyboard.highestNote == KitUI::PianoKeyboard::defaultHighestNote);
 }
 
 TEST_CASE("PianoKeyboard reports a mapped key with the marker colour it was given", "[piano]")
 {
-    ArsNovaUI::PianoKeyboard keyboard;
+    KitUI::PianoKeyboard keyboard;
 
     CHECK_FALSE(keyboard.isKeyMapped(60));
 
@@ -73,7 +73,7 @@ TEST_CASE("PianoKeyboard reports a mapped key with the marker colour it was give
 
 TEST_CASE("PianoKeyboard reports no key as mapped after its mappings are cleared", "[piano]")
 {
-    ArsNovaUI::PianoKeyboard keyboard;
+    KitUI::PianoKeyboard keyboard;
 
     keyboard.setKeyMapped(60, true, juce::Colours::red);
     keyboard.clearAllMappings();
@@ -83,7 +83,7 @@ TEST_CASE("PianoKeyboard reports no key as mapped after its mappings are cleared
 
 TEST_CASE("PianoKeyboard reports the key it was told to select", "[piano]")
 {
-    ArsNovaUI::PianoKeyboard keyboard;
+    KitUI::PianoKeyboard keyboard;
 
     keyboard.setSelectedKey(60);
 
@@ -92,7 +92,7 @@ TEST_CASE("PianoKeyboard reports the key it was told to select", "[piano]")
 
 TEST_CASE("PianoKeyboard reports no selected key after its selection is cleared", "[piano]")
 {
-    ArsNovaUI::PianoKeyboard keyboard;
+    KitUI::PianoKeyboard keyboard;
 
     keyboard.setSelectedKey(60);
     keyboard.clearSelection();

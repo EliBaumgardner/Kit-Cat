@@ -5,15 +5,15 @@ import KitCat.Processor;
 import std;
 
 CorpusBar::CorpusBar(KitCatAudioProcessor& processor)
-    : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio),
-      patchControls  (processor, processor.patchFiles.patch, processor.patchFiles.patchFolder)
+    : KitUI::Bar   (Orientation::Horizontal, KitUI::Theme::contentInsetRatio),
+      patchControls(processor, processor.patchFiles.patch, processor.patchFiles.patchFolder)
 {
-    filePane    .addButton(ArsNovaUI::IconLibrary::get().import, "Load a sample or a folder",               [this] { onLoad    (); });
-    filePane    .addButton(ArsNovaUI::IconLibrary::get().reload, "Analyse again with the current settings", [this] { onAnalyse (); });
-    settingsPane.addButton(ArsNovaUI::IconLibrary::get().settings, "Settings",                              [this] { onSettings(); });
+    filePane    .addButton(KitUI::IconLibrary::get().import, "Load a sample or a folder",                   [this] { onLoad    (); });
+    filePane    .addButton(KitUI::IconLibrary::get().reload, "Analyse again with the current settings", [this] { onAnalyse (); });
+    settingsPane.addButton(KitUI::IconLibrary::get().settings, "Settings",                                  [this] { onSettings(); });
 
-    filePane    .look = ArsNovaUI::ButtonPane::Look::Flat;
-    settingsPane.look = ArsNovaUI::ButtonPane::Look::Flat;
+    filePane    .look = KitUI::ButtonPane::Look::Flat;
+    settingsPane.look = KitUI::ButtonPane::Look::Flat;
 
     statusLabel.setJustificationType(juce::Justification::centredLeft);
 
@@ -25,7 +25,7 @@ CorpusBar::CorpusBar(KitCatAudioProcessor& processor)
 
 void CorpusBar::resized()
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     juce::Rectangle<int> bounds = getContentBounds();
 
@@ -33,7 +33,7 @@ void CorpusBar::resized()
     const int settingsWidth = settingsPane.idealWidth(bounds.getHeight());
     const int patchWidth    = patchControls.idealWidth(bounds.getHeight());
 
-    statusLabel.setFont(lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight));
+    statusLabel.setFont(lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::textHeight));
     statusLabel.setColour(juce::Label::textColourId, lookAndFeel.softTextColour);
 
     filePane.setBounds(bounds.removeFromLeft(paneWidth));
@@ -42,7 +42,7 @@ void CorpusBar::resized()
     patchControls.setBounds(bounds.removeFromLeft(patchWidth));
     bounds.removeFromLeft(contentSpacing);
 
-    juce::Rectangle<int> settingsSlot = bounds.withRight(getWidth() - ArsNovaUI::Theme::windowGutter);
+    juce::Rectangle<int> settingsSlot = bounds.withRight(getWidth() - KitUI::Theme::windowGutter);
 
     settingsSlot = settingsSlot.withLeft(settingsSlot.getRight() - settingsWidth);
 
@@ -61,7 +61,7 @@ void CorpusBar::resized()
 
 void CorpusBar::paintOverBar(juce::Graphics& graphics)
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const float dividerHeight = getHeight() * dividerHeightRatio;
     const float dividerTop    = (getHeight() - dividerHeight) * 0.5f;
@@ -69,6 +69,6 @@ void CorpusBar::paintOverBar(juce::Graphics& graphics)
     graphics.setColour(lookAndFeel.borderStrongColour);
 
     for (const int dividerX : dividerPositions) {
-        graphics.fillRect(juce::Rectangle<float>(static_cast<float>(dividerX), dividerTop, ArsNovaUI::Theme::borderThickness, dividerHeight));
+        graphics.fillRect(juce::Rectangle<float>(static_cast<float>(dividerX), dividerTop, KitUI::Theme::borderThickness, dividerHeight));
     }
 }

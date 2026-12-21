@@ -5,7 +5,7 @@ import std;
 
 /*
     KeyboardBar is the bar along the bottom of the map where the user maps MIDI notes to slices. It
-    holds an ArsNovaUI::PianoKeyboard, two octave buttons, a status line and the Learn, Unmap and
+    holds a KitUI::PianoKeyboard, two octave buttons, a status line and the Learn, Unmap and
     Clear all buttons.
 
     Its button groups are drawn flat, without outlines, with a short divider between the octave
@@ -20,7 +20,7 @@ import std;
     public pianoKeyboard, statusLabel, learnButton and unmapButton.
 */
 
-export class KeyboardBar : public ArsNovaUI::Bar
+export class KeyboardBar : public KitUI::Bar
 {
 public:
     KeyboardBar();
@@ -36,12 +36,12 @@ public:
         Dragged
     };
 
-    ArsNovaUI::PianoKeyboard pianoKeyboard;
+    KitUI::PianoKeyboard pianoKeyboard;
 
     juce::Label statusLabel;
 
-    ArsNovaUI::IconButton* learnButton = nullptr;
-    ArsNovaUI::IconButton* unmapButton = nullptr;
+    KitUI::IconButton* learnButton = nullptr;
+    KitUI::IconButton* unmapButton = nullptr;
 
     std::function<void(int noteNumber, KeyGesture gesture)> onKeyPressed;
     std::function<void(int noteNumber)>                     onKeyRightClicked;
@@ -50,11 +50,11 @@ public:
     std::function<void()> onClearAllClicked;
     std::function<void()> onLearnClicked;
 
-    static constexpr int contentInset   = static_cast<int>(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::contentInsetRatio + 0.5f);
+    static constexpr int contentInset   = static_cast<int>(KitUI::Theme::barHeight * KitUI::Theme::contentInsetRatio + 0.5f);
     static constexpr int toolbarGap     = 4;
     static constexpr int keyboardHeight = 32;
 
-    static constexpr int defaultHeight = contentInset * 2 + ArsNovaUI::Theme::barHeight + toolbarGap + keyboardHeight;
+    static constexpr int defaultHeight = contentInset * 2 + KitUI::Theme::barHeight + toolbarGap + keyboardHeight;
 
 private:
     void paintOverBar (juce::Graphics& graphics) override;
@@ -76,11 +76,11 @@ private:
 
     juce::Label rangeLabel;
 
-    ArsNovaUI::ButtonPane actionsPane;
-    ArsNovaUI::ButtonPane octavePane;
+    KitUI::ButtonPane actionsPane;
+    KitUI::ButtonPane octavePane;
 
-    ArsNovaUI::IconButton* octaveDownButton = nullptr;
-    ArsNovaUI::IconButton* octaveUpButton   = nullptr;
+    KitUI::IconButton* octaveDownButton = nullptr;
+    KitUI::IconButton* octaveUpButton       = nullptr;
 
     std::array<int, 2> dividerPositions {};
 

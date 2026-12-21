@@ -328,7 +328,7 @@ void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    const juce::ValueTree restoredPresets = restored.getChildWithName(ArsNovaUI::InterfaceIdentifiers::ColourPresets);
+    const juce::ValueTree restoredPresets = restored.getChildWithName(KitUI::InterfaceIdentifiers::ColourPresets);
 
     settings.setProperty(StateIdentifiers::CorpusPath, restored[StateIdentifiers::CorpusPath].toString(), nullptr);
     settings.setProperty(StateIdentifiers::MidiMappings, restored[StateIdentifiers::MidiMappings].toString(), nullptr);

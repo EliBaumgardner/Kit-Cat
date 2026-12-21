@@ -29,7 +29,7 @@ import :SectionBar;
     Dragging the edge of a closed panel opens the section shown last.
 */
 
-export class ParameterPanel : public ArsNovaUI::Bar, private juce::ValueTree::Listener
+export class ParameterPanel : public KitUI::Bar, private juce::ValueTree::Listener
 {
 public:
     ParameterPanel (juce::ValueTree settings, juce::UndoManager& undoManager);
@@ -43,18 +43,18 @@ public:
     [[nodiscard]] std::optional<Section> shownSection () const { return shown; }
     [[nodiscard]] Section                lastSection  () const { return lastShown; }
 
-    ArsNovaUI::PanelResizer resizer;
+    KitUI::PanelResizer resizer;
 
     SectionBar sectionBar;
 
     std::function<void()> onSectionChanged;
 
     static constexpr int resizerWidth          = 4;
-    static constexpr int sectionBarWidth       = ArsNovaUI::Theme::barHeight;
-    static constexpr int sectionGap            = ArsNovaUI::Theme::windowGutter;
+    static constexpr int sectionBarWidth       = KitUI::Theme::barHeight;
+    static constexpr int sectionGap            = KitUI::Theme::windowGutter;
     static constexpr int narrowestSectionWidth = 164;
     static constexpr int closedWidth           = resizerWidth + sectionBarWidth;
-    static constexpr int narrowestWidth        = closedWidth + sectionGap + narrowestSectionWidth + ArsNovaUI::Theme::windowGutter;
+    static constexpr int narrowestWidth        = closedWidth + sectionGap + narrowestSectionWidth + KitUI::Theme::windowGutter;
     static constexpr int defaultWidth          = 284;
     static constexpr int maximumWidth          = 324;
     static constexpr int labelWidth            = 92;
@@ -69,7 +69,7 @@ private:
 
     void configureLabels   ();
     void formatEditors     ();
-    void bindEditor        (ArsNovaUI::LabeledEditor& editor, const juce::Identifier& id, int spacing);
+    void bindEditor        (KitUI::LabeledEditor& editor, const juce::Identifier& id, int spacing);
     void configureSwitch   ();
     void configureSections ();
     void fillSelectors     ();
@@ -85,31 +85,31 @@ private:
 
     juce::Component content;
 
-    ArsNovaUI::CaptionLabel analysisHeading;
-    ArsNovaUI::CaptionLabel slicingModeLabel;
-    ArsNovaUI::CaptionLabel metricLabel;
-    ArsNovaUI::CaptionLabel liveMatchingHeading;
-    ArsNovaUI::CaptionLabel liveMatchingLabel;
-    ArsNovaUI::CaptionLabel playbackHeading;
+    KitUI::CaptionLabel analysisHeading;
+    KitUI::CaptionLabel slicingModeLabel;
+    KitUI::CaptionLabel metricLabel;
+    KitUI::CaptionLabel liveMatchingHeading;
+    KitUI::CaptionLabel liveMatchingLabel;
+    KitUI::CaptionLabel playbackHeading;
 
-    ArsNovaUI::ItemSelector slicingModeSelector { undoManager };
-    ArsNovaUI::ItemSelector metricSelector { undoManager };
+    KitUI::ItemSelector slicingModeSelector { undoManager };
+    KitUI::ItemSelector metricSelector { undoManager };
 
-    ArsNovaUI::ToggleSwitch liveMatchingSwitch;
+    KitUI::ToggleSwitch liveMatchingSwitch;
 
-    ArsNovaUI::LabeledEditor thresholdEditor { undoManager };
-    ArsNovaUI::LabeledEditor minimumSliceEditor { undoManager };
-    ArsNovaUI::LabeledEditor grainSizeEditor { undoManager };
-    ArsNovaUI::LabeledEditor grainHopEditor { undoManager };
-    ArsNovaUI::LabeledEditor coefficientEditor { undoManager };
-    ArsNovaUI::LabeledEditor neighbourEditor { undoManager };
-    ArsNovaUI::LabeledEditor minimumDistanceEditor { undoManager };
-    ArsNovaUI::LabeledEditor gateThresholdEditor { undoManager };
-    ArsNovaUI::LabeledEditor pitchWeightEditor { undoManager };
-    ArsNovaUI::LabeledEditor candidateCountEditor { undoManager };
-    ArsNovaUI::LabeledEditor repetitionPenaltyEditor { undoManager };
-    ArsNovaUI::LabeledEditor fadeEditor { undoManager };
-    ArsNovaUI::LabeledEditor lengthEditor { undoManager };
+    KitUI::LabeledEditor thresholdEditor { undoManager };
+    KitUI::LabeledEditor minimumSliceEditor { undoManager };
+    KitUI::LabeledEditor grainSizeEditor { undoManager };
+    KitUI::LabeledEditor grainHopEditor { undoManager };
+    KitUI::LabeledEditor coefficientEditor { undoManager };
+    KitUI::LabeledEditor neighbourEditor { undoManager };
+    KitUI::LabeledEditor minimumDistanceEditor { undoManager };
+    KitUI::LabeledEditor gateThresholdEditor { undoManager };
+    KitUI::LabeledEditor pitchWeightEditor { undoManager };
+    KitUI::LabeledEditor candidateCountEditor { undoManager };
+    KitUI::LabeledEditor repetitionPenaltyEditor { undoManager };
+    KitUI::LabeledEditor fadeEditor { undoManager };
+    KitUI::LabeledEditor lengthEditor { undoManager };
 
     std::array<std::vector<juce::Component*>, 3> sectionRows;
 

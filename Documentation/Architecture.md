@@ -77,7 +77,7 @@ The `AudioBuffer` goes back to the host. `AudioUIBridge` carries what was played
 
 The views hold no logic of their own; each reports gestures through callbacks the editor assigns. A slice picked on the map goes to `SlicePlayer` as a `Play` command. Clicks on the map and keys, and received MIDI notes, go to `MappingSession`, which returns a `Result` that the editor's `apply` shows. A key and a slice become a mapping whichever the user chooses first, and every edit is one undo step.
 
-The editor's 60 Hz timer drains `AudioUIBridge`: pucks and flashes into the map, note events onto the keys and into `MappingSession::noteReceived`. The theme, the interface zoom and the generic components come from the [ArsNovaUI](https://github.com/EliBaumgardner/ArsNovaUI) submodule; zoom and theme colour are saved per computer, not in the project.
+The editor's 60 Hz timer drains `AudioUIBridge`: pucks and flashes into the map, note events onto the keys and into `MappingSession::noteReceived`. The theme, the interface zoom and the generic components come from KitUI, the component library of the [JuceKit](https://github.com/EliBaumgardner/JuceKit) submodule; zoom and theme colour are saved per computer, not in the project.
 
 ## 4. How the parts talk
 
@@ -129,21 +129,21 @@ Kit-Cat is built from C++23 named modules with Homebrew's LLVM clang. Each modul
 | `KitCat.Processor` | `Source/Processor/` | `KitCatAudioProcessor` and its four layers | `Analysis`, `JuceProcessor.h`, `FluCoMa.h` |
 | `KitCat.Analysis` | `Source/Processor/Corpus/Analysis/` | what a corpus is and how it is made | `JuceProcessor.h`, `FluCoMa.h` |
 
-No module includes a JUCE, ArsNovaUI or FluCoMa header. They come from three headers in `Source/Libraries/`, which ArsNova compiles once each as header units because a file imports them:
+No module includes a JUCE, KitUI or FluCoMa header. They come from three headers in `Source/Libraries/`, which JuceKit compiles once each as header units because a file imports them:
 
 | Header | Holds | Imported by |
 |---|---|---|
-| `JuceProcessor.h` | JUCE's core, data, graphics, audio and audio-format modules and ArsNovaUI's `InterfaceIdentifiers` | the analysis and the processor |
-| `JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules and every ArsNovaUI header | the editor, the plugin and the tests |
+| `JuceProcessor.h` | JUCE's core, data, graphics, audio and audio-format modules and KitUI's `InterfaceIdentifiers` | the analysis and the processor |
+| `JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules and every KitUI header | the editor, the plugin and the tests |
 | `FluCoMa.h` | the FluCoMa algorithms and Eigen headers Kit-Cat uses | the analysis, `TargetAnalyser` and their tests |
 
 A file imports one with `import "Libraries/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The layer check holds a file to the library headers its imports reach, so a processor or analysis file that imports `JuceInterface.h` fails `SourceLayers`. The tests take Catch2 from `Tests/Support/Catch2.h` and CoreFoundation from `Tests/Support/System.h` the same way; nothing in `CMakeLists.txt` names a header unit. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
 
-The build finds each module's files by their module lines (`arsnova_module`), and the primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
+The build finds each module's files by their module lines (`jucekit_module`), and the primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
 
 `KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
-Inside the modules, no two folders may depend on each other, directly or through others. ArsNova's `CheckLayers.py` (ctest's `SourceLayers`) fails on such a cycle, and on a `Processor` folder that includes JUCE's interface modules or ArsNovaUI (`external` in `CMake/layers.json`). Two dependencies differ from the order of section 2: `Corpus` depends on `Document`'s `CorpusPath`, which `CorpusLoader` writes, and `Document` on `Playback`, because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
+Inside the modules, no two folders may depend on each other, directly or through others. JuceKit's `CheckLayers.py` (ctest's `SourceLayers`) fails on such a cycle, and on a `Processor` folder that includes JUCE's interface modules or KitUI (`external` in `CMake/layers.json`). Two dependencies differ from the order of section 2: `Corpus` depends on `Document`'s `CorpusPath`, which `CorpusLoader` writes, and `Document` on `Playback`, because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
 
 ## 8. Tests
 
@@ -162,7 +162,7 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 | `StateTests` | every parameter round trip, a version-1 state, bad values, a foreign state, undo, MIDI learn, the tail |
 | `MapLayoutTests` | the ported UMAP against FluCoMa's `UMAP::train` with the same seed, and stopping part-way |
 | `MappingSessionTests` | every mapping gesture, a new corpus, learn |
-| `MidiMappingTests` | `NoteMappings` text, undo and saved state; note-ons in `processBlock`; `ArsNovaUI::PianoKeyboard` |
+| `MidiMappingTests` | `NoteMappings` text, undo and saved state; note-ons in `processBlock`; `KitUI::PianoKeyboard` |
 | `PlaybackTests` | slot takeover, sample-accurate starts, commands, slice length, grain length at 96 kHz, overlap level, freeing a replaced corpus |
 | `CorpusMapTests` | arrow-key focus, Return and Space, a frozen map, accessibility |
 | `EditorWiringTests` | the editor's wiring from gestures to edits, selections and sound, with no window opened |

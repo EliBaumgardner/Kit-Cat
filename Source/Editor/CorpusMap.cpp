@@ -14,7 +14,7 @@ CorpusMap::CorpusMap()
 
 void CorpusMap::paint(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::AffineTransform toScreen = mapToScreen();
 
@@ -259,7 +259,7 @@ juce::String CorpusMap::describeSlice(int sliceIndex) const
 
 void CorpusMap::paintLivePuck(juce::Graphics& graphics, const juce::AffineTransform& toScreen)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Point<float> puckCentre = livePuckPosition->transformedBy(toScreen);
 
@@ -313,7 +313,7 @@ void CorpusMap::paintSlices(juce::Graphics& graphics, const juce::AffineTransfor
 
 void CorpusMap::paintRings(juce::Graphics& graphics, int sliceIndex, juce::Point<float> centre, float diameter)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const std::size_t flashIndex = static_cast<std::size_t>(sliceIndex);
 
@@ -325,12 +325,12 @@ void CorpusMap::paintRings(juce::Graphics& graphics, int sliceIndex, juce::Point
 
     if (state == MapState::Playable && sliceIndex == selectedSlice) {
         graphics.setColour(lookAndFeel.selectionRingColour);
-        graphics.drawEllipse(selectionBounds, ArsNovaUI::Theme::selectionRingWidth);
+        graphics.drawEllipse(selectionBounds, KitUI::Theme::selectionRingWidth);
     }
 
     if (state == MapState::Playable && sliceIndex == focusedSlice && hasKeyboardFocus(false)) {
         graphics.setColour(lookAndFeel.accentColour);
-        graphics.drawEllipse(focusBounds, ArsNovaUI::Theme::selectionRingWidth);
+        graphics.drawEllipse(focusBounds, KitUI::Theme::selectionRingWidth);
     }
 
     if (flashIndex < sliceFlashes.size() && sliceFlashes[flashIndex] > flashFinishedLevel) {

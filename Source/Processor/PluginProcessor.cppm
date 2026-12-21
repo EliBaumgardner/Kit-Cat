@@ -86,7 +86,7 @@ public:
     juce::AudioProcessorValueTreeState parameters;
 
     juce::ValueTree settings;
-    juce::ValueTree colourPresets { ArsNovaUI::InterfaceIdentifiers::ColourPresets };
+    juce::ValueTree colourPresets { KitUI::InterfaceIdentifiers::ColourPresets };
 
     CorpusPublisher corpusPublisher;
 

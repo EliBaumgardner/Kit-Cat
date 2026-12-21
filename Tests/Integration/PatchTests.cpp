@@ -81,10 +81,10 @@ ComponentType* findChild(juce::Component& parent)
     return nullptr;
 }
 
-ArsNovaUI::IconButton* findButton(juce::Component& parent, const juce::String& tooltip)
+KitUI::IconButton* findButton(juce::Component& parent, const juce::String& tooltip)
 {
     for (juce::Component* child : parent.getChildren()) {
-        auto* button = dynamic_cast<ArsNovaUI::IconButton*>(child);
+        auto* button = dynamic_cast<KitUI::IconButton*>(child);
 
         if (button != nullptr && button->getTooltip() == tooltip) {
             return button;
@@ -309,7 +309,7 @@ TEST_CASE("the patch save button is enabled only while there are unsaved changes
     REQUIRE(editor.patchControls != nullptr);
     REQUIRE(editor.editor->getPeer() == nullptr);
 
-    ArsNovaUI::IconButton* save = findButton(*editor.patchControls, "Save the patch");
+    KitUI::IconButton* save = findButton(*editor.patchControls, "Save the patch");
 
     REQUIRE(save != nullptr);
     REQUIRE(findButton(*editor.patchControls, "Open a saved patch") != nullptr);
@@ -347,7 +347,7 @@ TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dial
 
     REQUIRE(panel != nullptr);
 
-    ArsNovaUI::IconButton* const closeButton = findButton(*panel, "Close");
+    KitUI::IconButton* const closeButton = findButton(*panel, "Close");
 
     REQUIRE(closeButton != nullptr);
 

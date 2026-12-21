@@ -9,10 +9,10 @@
         "juce_gui_extra/",
         "juce_audio_utils/",
         "juce_audio_plugin_client/",
-        "ArsNovaUI/"
+        "UI/"
       ],
       "allow": [
-        "ArsNovaUI/Theme/InterfaceIdentifiers.h"
+        "UI/Theme/InterfaceIdentifiers.h"
       ]
     }
   }

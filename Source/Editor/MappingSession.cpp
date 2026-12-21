@@ -74,7 +74,7 @@ MappingSession::Result MappingSession::keyRightClicked(int noteNumber)
         return {};
     }
 
-    undoManager.beginNewTransaction("Unmap " + ArsNovaUI::PianoKeyboard::getNoteName(noteNumber));
+    undoManager.beginNewTransaction("Unmap " + KitUI::PianoKeyboard::getNoteName(noteNumber));
 
     noteMappings.unmapNote(noteNumber);
 
@@ -160,7 +160,7 @@ juce::String MappingSession::describe(const Result& result)
     juce::String noteName;
 
     if (result.note >= 0) {
-        noteName = ArsNovaUI::PianoKeyboard::getNoteName(result.note);
+        noteName = KitUI::PianoKeyboard::getNoteName(result.note);
     }
 
     switch (result.outcome) {
@@ -193,7 +193,7 @@ MappingSession::Result MappingSession::map(int noteNumber, int sliceIndex)
         return {};
     }
 
-    undoManager.beginNewTransaction("Map " + ArsNovaUI::PianoKeyboard::getNoteName(noteNumber));
+    undoManager.beginNewTransaction("Map " + KitUI::PianoKeyboard::getNoteName(noteNumber));
 
     noteMappings.map(noteNumber, sliceIndex);
 

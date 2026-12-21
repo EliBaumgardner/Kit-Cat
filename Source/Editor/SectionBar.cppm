@@ -10,20 +10,20 @@ import std;
     icon is selected and carries an accent marker on the edge that faces the section.
 
     SectionBar holds no logic. ParameterPanel assigns each icon's onClick and sets which one is
-    selected. The glyphs are drawn here on ArsNovaUI's 24-unit icon grid, because ArsNovaUI's
+    selected. The glyphs are drawn here on KitUI's 24-unit icon grid, because KitUI's
     IconLibrary has none for these sections.
 */
 
-export class SectionBar : public ArsNovaUI::Bar
+export class SectionBar : public KitUI::Bar
 {
 public:
     SectionBar ();
 
     void resized () override;
 
-    ArsNovaUI::IconButton analysisIcon;
-    ArsNovaUI::IconButton liveMatchingIcon;
-    ArsNovaUI::IconButton playbackIcon;
+    KitUI::IconButton analysisIcon;
+    KitUI::IconButton liveMatchingIcon;
+    KitUI::IconButton playbackIcon;
 
     static constexpr float iconInsetRatio   = 0.167f;
     static constexpr float markerInsetRatio = 0.22f;
@@ -31,7 +31,7 @@ public:
 private:
     void paintOverBar (juce::Graphics& graphics) override;
 
-    ArsNovaUI::Icon waveformGlyph;
-    ArsNovaUI::Icon microphoneGlyph;
-    ArsNovaUI::Icon speakerGlyph;
+    KitUI::Icon waveformGlyph;
+    KitUI::Icon microphoneGlyph;
+    KitUI::Icon speakerGlyph;
 };

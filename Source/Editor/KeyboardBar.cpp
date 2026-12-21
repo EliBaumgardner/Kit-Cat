@@ -4,7 +4,7 @@ import "Libraries/JuceInterface.h";
 import std;
 
 KeyboardBar::KeyboardBar()
-    : ArsNovaUI::Bar(Orientation::Horizontal, ArsNovaUI::Theme::contentInsetRatio)
+    : KitUI::Bar(Orientation::Horizontal, KitUI::Theme::contentInsetRatio)
 {
     configureButtons();
 
@@ -26,16 +26,16 @@ KeyboardBar::~KeyboardBar()
 
 void KeyboardBar::resized()
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     juce::Rectangle<int> bounds  = getLocalBounds().reduced(contentInset);
-    juce::Rectangle<int> toolbar = bounds.removeFromTop(ArsNovaUI::Theme::barHeight);
+    juce::Rectangle<int> toolbar = bounds.removeFromTop(KitUI::Theme::barHeight);
 
     const int octaveWidth = octavePane.idealWidth(toolbar.getHeight());
     const int halfSpacing = contentSpacing / 2;
 
-    const juce::Font statusFont = lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Regular, ArsNovaUI::Theme::textHeight);
-    const juce::Font rangeFont  = lookAndFeel.font(ArsNovaUI::Theme::FontStyle::Mono, ArsNovaUI::Theme::textHeight);
+    const juce::Font statusFont = lookAndFeel.font(KitUI::Theme::FontStyle::Regular, KitUI::Theme::textHeight);
+    const juce::Font rangeFont  = lookAndFeel.font(KitUI::Theme::FontStyle::Mono, KitUI::Theme::textHeight);
 
     bounds.removeFromTop(toolbarGap);
 
@@ -65,9 +65,9 @@ void KeyboardBar::resized()
 
 void KeyboardBar::paintOverBar(juce::Graphics& graphics)
 {
-    const ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    const KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
-    const juce::Rectangle<int> toolbar = getLocalBounds().reduced(contentInset).removeFromTop(ArsNovaUI::Theme::barHeight);
+    const juce::Rectangle<int> toolbar = getLocalBounds().reduced(contentInset).removeFromTop(KitUI::Theme::barHeight);
 
     const float dividerHeight = toolbar.getHeight() * dividerHeightRatio;
     const float dividerTop    = toolbar.getY() + (toolbar.getHeight() - dividerHeight) * 0.5f;
@@ -75,7 +75,7 @@ void KeyboardBar::paintOverBar(juce::Graphics& graphics)
     graphics.setColour(lookAndFeel.borderStrongColour);
 
     for (const int dividerX : dividerPositions) {
-        graphics.fillRect(juce::Rectangle<float>(static_cast<float>(dividerX), dividerTop, ArsNovaUI::Theme::borderThickness, dividerHeight));
+        graphics.fillRect(juce::Rectangle<float>(static_cast<float>(dividerX), dividerTop, KitUI::Theme::borderThickness, dividerHeight));
     }
 }
 
@@ -90,7 +90,7 @@ void KeyboardBar::showSelection(int noteNumber)
 
 void KeyboardBar::configureButtons()
 {
-    const ArsNovaUI::IconLibrary& icons = ArsNovaUI::IconLibrary::get();
+    const KitUI::IconLibrary& icons = KitUI::IconLibrary::get();
 
     learnButton = &actionsPane.addButton("Map a MIDI note to the selected sample when it is played", [this] {
         if (onLearnClicked != nullptr) {
@@ -104,7 +104,7 @@ void KeyboardBar::configureButtons()
         }
     });
 
-    ArsNovaUI::IconButton& clearButton = actionsPane.addButton("Clear all MIDI note mappings", [this] {
+    KitUI::IconButton& clearButton = actionsPane.addButton("Clear all MIDI note mappings", [this] {
         if (onClearAllClicked != nullptr) {
             onClearAllClicked();
         }
@@ -123,8 +123,8 @@ void KeyboardBar::configureButtons()
     octaveDownButton->setTitle("Octave down");
     octaveUpButton->setTitle("Octave up");
 
-    actionsPane.look = ArsNovaUI::ButtonPane::Look::Flat;
-    octavePane .look = ArsNovaUI::ButtonPane::Look::Flat;
+    actionsPane.look = KitUI::ButtonPane::Look::Flat;
+    octavePane .look = KitUI::ButtonPane::Look::Flat;
 
     unmapButton->setEnabled(false);
 }
@@ -163,15 +163,15 @@ void KeyboardBar::configureKeyboard()
 
 void KeyboardBar::showRange()
 {
-    const juce::String lowestName  = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.lowestNote);
-    const juce::String highestName = ArsNovaUI::PianoKeyboard::getNoteName(pianoKeyboard.highestNote);
+    const juce::String lowestName  = KitUI::PianoKeyboard::getNoteName(pianoKeyboard.lowestNote);
+    const juce::String highestName = KitUI::PianoKeyboard::getNoteName(pianoKeyboard.highestNote);
     const juce::String range       = lowestName + " - " + highestName;
 
-    const int lowestBelow  = pianoKeyboard.lowestNote - ArsNovaUI::PianoKeyboard::notesPerOctave;
-    const int highestAbove = pianoKeyboard.highestNote + ArsNovaUI::PianoKeyboard::notesPerOctave;
+    const int lowestBelow  = pianoKeyboard.lowestNote - KitUI::PianoKeyboard::notesPerOctave;
+    const int highestAbove = pianoKeyboard.highestNote + KitUI::PianoKeyboard::notesPerOctave;
 
     const bool octaveBelowFits = lowestBelow >= 0;
-    const bool octaveAboveFits = highestAbove <= ArsNovaUI::PianoKeyboard::highestMidiNote;
+    const bool octaveAboveFits = highestAbove <= KitUI::PianoKeyboard::highestMidiNote;
 
     rangeLabel.setText(range, juce::dontSendNotification);
 
@@ -181,12 +181,12 @@ void KeyboardBar::showRange()
 
 void KeyboardBar::shiftOctave(int direction)
 {
-    const int shift = direction * ArsNovaUI::PianoKeyboard::notesPerOctave;
+    const int shift = direction * KitUI::PianoKeyboard::notesPerOctave;
 
     const int shiftedLowest  = pianoKeyboard.lowestNote + shift;
     const int shiftedHighest = pianoKeyboard.highestNote + shift;
 
-    const bool wholeOctaveFits = shiftedLowest >= 0 && shiftedHighest <= ArsNovaUI::PianoKeyboard::highestMidiNote;
+    const bool wholeOctaveFits = shiftedLowest >= 0 && shiftedHighest <= KitUI::PianoKeyboard::highestMidiNote;
 
     if (wholeOctaveFits) {
         pianoKeyboard.shiftOctave(direction);

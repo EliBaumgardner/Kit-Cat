@@ -106,7 +106,7 @@ namespace
 
         void clickDot(int slice) { click(*map, dot(slice)); }
 
-        void clickButton(ArsNovaUI::IconButton& button) { click(button, button.getLocalBounds().getCentre().toFloat()); }
+        void clickButton(KitUI::IconButton& button) { click(button, button.getLocalBounds().getCentre().toFloat()); }
 
         void pressKey (int note) { keyboard->onKeyPressed(note, KeyboardBar::KeyGesture::Pressed); }
         void dragOnto (int note) { keyboard->onKeyPressed(note, KeyboardBar::KeyGesture::Dragged); }
@@ -138,10 +138,10 @@ namespace
 
         CorpusMap*                map      = nullptr;
         ParameterPanel*           panel    = nullptr;
-        ArsNovaUI::PianoKeyboard* keys     = nullptr;
+        KitUI::PianoKeyboard* keys         = nullptr;
         KeyboardBar*              keyboard = nullptr;
-        ArsNovaUI::IconButton*    unmap    = nullptr;
-        ArsNovaUI::IconButton*    learn    = nullptr;
+        KitUI::IconButton*        unmap    = nullptr;
+        KitUI::IconButton*        learn    = nullptr;
     };
 
     #define BUILD_EDITOR(name)               \
@@ -349,11 +349,11 @@ TEST_CASE("With the panel retracted, the settings button keeps its look and size
 
     REQUIRE(corpusBar != nullptr);
 
-    ArsNovaUI::IconButton* settings = nullptr;
+    KitUI::IconButton* settings = nullptr;
 
     for (juce::Component* pane : corpusBar->getChildren()) {
         for (juce::Component* child : pane->getChildren()) {
-            auto* button = dynamic_cast<ArsNovaUI::IconButton*>(child);
+            auto* button = dynamic_cast<KitUI::IconButton*>(child);
 
             if (button != nullptr && button->getTooltip() == "Settings") {
                 settings = button;
@@ -363,7 +363,7 @@ TEST_CASE("With the panel retracted, the settings button keeps its look and size
 
     REQUIRE(settings != nullptr);
 
-    const ArsNovaUI::IconButton& icon = editor.panel->sectionBar.analysisIcon;
+    const KitUI::IconButton& icon = editor.panel->sectionBar.analysisIcon;
 
     juce::Component* const top = editor.editor.get();
 
@@ -400,7 +400,7 @@ TEST_CASE("Resizing the panel leaves the patch controls and the settings button 
 
         for (juce::Component* pane : corpusBar->getChildren()) {
             for (juce::Component* child : pane->getChildren()) {
-                auto* button = dynamic_cast<ArsNovaUI::IconButton*>(child);
+                auto* button = dynamic_cast<KitUI::IconButton*>(child);
 
                 if (button != nullptr && button->getTooltip() == "Settings") {
                     bounds.push_back(corpusBar->getLocalArea(button, button->getLocalBounds()));

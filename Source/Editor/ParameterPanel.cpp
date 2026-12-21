@@ -5,10 +5,10 @@ import KitCat.Processor;
 import std;
 
 ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undoManager)
-    : ArsNovaUI::Bar         (Orientation::Vertical, ArsNovaUI::Theme::contentInsetRatio),
-      resizer                (ArsNovaUI::PanelResizer::Edge::Left),
-      settings               (settings),
-      undoManager            (undoManager)
+    : KitUI::Bar (Orientation::Vertical, KitUI::Theme::contentInsetRatio),
+      resizer    (KitUI::PanelResizer::Edge::Left),
+      settings   (settings),
+      undoManager(undoManager)
 {
     const std::array<juce::Component*, 22> children { &analysisHeading, &slicingModeLabel, &slicingModeSelector, &thresholdEditor, &metricLabel, &metricSelector,
                                                       &minimumSliceEditor, &grainSizeEditor, &grainHopEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor,
@@ -38,12 +38,12 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
 
 void ParameterPanel::resized()
 {
-    const int rowHeight = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
-    const int spacing   = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuSpacingRatio);
+    const int rowHeight = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuRowHeightRatio);
+    const int spacing   = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuSpacingRatio);
 
     const int controlIndent = labelWidth + spacing;
 
-    const int gutter = ArsNovaUI::Theme::windowGutter;
+    const int gutter = KitUI::Theme::windowGutter;
 
     juce::Rectangle<int> bounds = getLocalBounds();
 
@@ -106,11 +106,11 @@ void ParameterPanel::paintOverBar(juce::Graphics& graphics)
         return;
     }
 
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Rectangle<float> pane = shownBounds.translated(content.getX(), content.getY()).toFloat();
 
-    const float thickness = ArsNovaUI::Theme::borderThickness;
+    const float thickness = KitUI::Theme::borderThickness;
     const float offsetY   = static_cast<float>(content.getY());
 
     graphics.reduceClipRegion(content.getBounds());
@@ -160,9 +160,9 @@ void ParameterPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce:
 
 void ParameterPanel::configureLabels()
 {
-    const std::array<ArsNovaUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
+    const std::array<KitUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
 
-    const std::array<ArsNovaUI::CaptionLabel*, 16> softLabels { &slicingModeLabel, &metricLabel, &liveMatchingLabel, &thresholdEditor.label, &minimumSliceEditor.label, &grainSizeEditor.label, &grainHopEditor.label, &coefficientEditor.label, &neighbourEditor.label, &minimumDistanceEditor.label, &gateThresholdEditor.label, &pitchWeightEditor.label, &candidateCountEditor.label, &repetitionPenaltyEditor.label, &fadeEditor.label, &lengthEditor.label };
+    const std::array<KitUI::CaptionLabel*, 16> softLabels { &slicingModeLabel, &metricLabel, &liveMatchingLabel, &thresholdEditor.label, &minimumSliceEditor.label, &grainSizeEditor.label, &grainHopEditor.label, &coefficientEditor.label, &neighbourEditor.label, &minimumDistanceEditor.label, &gateThresholdEditor.label, &pitchWeightEditor.label, &candidateCountEditor.label, &repetitionPenaltyEditor.label, &fadeEditor.label, &lengthEditor.label };
 
     analysisHeading.setText("Analysis", juce::dontSendNotification);
     slicingModeLabel.setText("Slicing mode", juce::dontSendNotification);
@@ -186,21 +186,21 @@ void ParameterPanel::configureLabels()
     fadeEditor.label.setText("Crossfade", juce::dontSendNotification);
     lengthEditor.label.setText("Slice length", juce::dontSendNotification);
 
-    for (ArsNovaUI::CaptionLabel* heading : headings) {
-        heading->fontStyle = ArsNovaUI::Theme::FontStyle::SemiBold;
-        heading->tone      = ArsNovaUI::CaptionLabel::Tone::Strong;
+    for (KitUI::CaptionLabel* heading : headings) {
+        heading->fontStyle = KitUI::Theme::FontStyle::SemiBold;
+        heading->tone      = KitUI::CaptionLabel::Tone::Strong;
     }
 
-    for (ArsNovaUI::CaptionLabel* caption : softLabels) {
-        caption->tone = ArsNovaUI::CaptionLabel::Tone::Soft;
+    for (KitUI::CaptionLabel* caption : softLabels) {
+        caption->tone = KitUI::CaptionLabel::Tone::Soft;
     }
 }
 
 void ParameterPanel::formatEditors()
 {
-    const int spacing = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuSpacingRatio);
+    const int spacing = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuSpacingRatio);
 
-    const std::array<std::pair<ArsNovaUI::LabeledEditor*, const juce::Identifier*>, 13> bindings { {
+    const std::array<std::pair<KitUI::LabeledEditor*, const juce::Identifier*>, 13> bindings { {
         { &thresholdEditor, &StateIdentifiers::OnsetThreshold },
         { &minimumSliceEditor, &StateIdentifiers::MinimumSliceFrames },
         { &grainSizeEditor, &StateIdentifiers::GrainSizeMilliseconds },
@@ -224,25 +224,25 @@ void ParameterPanel::formatEditors()
     grainHopEditor.editor.setTooltip("How far apart slices start in Granular mode");
 }
 
-void ParameterPanel::bindEditor(ArsNovaUI::LabeledEditor& editor, const juce::Identifier& id, int spacing)
+void ParameterPanel::bindEditor(KitUI::LabeledEditor& editor, const juce::Identifier& id, int spacing)
 {
     const Parameters::Spec& spec = Parameters::find(id);
 
     const juce::ValueTree parameter = settings.getChildWithProperty(Parameters::idProperty, id.toString());
 
-    std::unique_ptr<ArsNovaUI::NumberFormat> format = std::make_unique<ArsNovaUI::NumberFormat>(spec.lowest, spec.highest, spec.decimalPlaces);
+    std::unique_ptr<KitUI::NumberFormat> format = std::make_unique<KitUI::NumberFormat>(spec.lowest, spec.highest, spec.decimalPlaces);
 
     format->suffix = spec.suffix;
 
     editor.editor.setFormat(std::move(format));
     editor.editor.bindEditor(parameter, Parameters::valueProperty);
-    editor.editor.setFontHeight(ArsNovaUI::Theme::textHeight);
-    editor.editor.backdrop = ArsNovaUI::ValueEditor::Backdrop::None;
+    editor.editor.setFontHeight(KitUI::Theme::textHeight);
+    editor.editor.backdrop = KitUI::ValueEditor::Backdrop::None;
     editor.editor.setJustification(juce::Justification::centredLeft);
     editor.setTitle(spec.name);
 
-    const int rowHeight     = juce::roundToInt(ArsNovaUI::Theme::barHeight * ArsNovaUI::Theme::menuRowHeightRatio);
-    const int selectorInset = juce::roundToInt(rowHeight * ArsNovaUI::ItemSelector::selectorInsetRatio);
+    const int rowHeight     = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuRowHeightRatio);
+    const int selectorInset = juce::roundToInt(rowHeight * KitUI::ItemSelector::selectorInsetRatio);
 
     editor.labelWidth = labelWidth;
     editor.gap        = spacing + selectorInset;
@@ -277,8 +277,8 @@ void ParameterPanel::fillSelectors()
         metricSelector.addItem(metricIndex + 1, metricNames[metricIndex]);
     }
 
-    slicingModeSelector.look = ArsNovaUI::ItemSelector::Look::Flat;
-    metricSelector.look      = ArsNovaUI::ItemSelector::Look::Flat;
+    slicingModeSelector.look = KitUI::ItemSelector::Look::Flat;
+    metricSelector.look      = KitUI::ItemSelector::Look::Flat;
 
     slicingModeSelector.setTitle("Slicing mode");
     metricSelector.setTitle("Onset metric");
@@ -322,7 +322,7 @@ void ParameterPanel::writeParameter(const juce::Identifier& id, float value)
 
 void ParameterPanel::configureSections()
 {
-    const std::array<std::pair<ArsNovaUI::IconButton*, Section>, 3> icons { {
+    const std::array<std::pair<KitUI::IconButton*, Section>, 3> icons { {
         { &sectionBar.analysisIcon, Section::Analysis },
         { &sectionBar.liveMatchingIcon, Section::LiveMatching },
         { &sectionBar.playbackIcon, Section::Playback },
@@ -368,13 +368,13 @@ int ParameterPanel::placeSection(juce::Rectangle<int> bounds, int rowHeight, int
     const std::vector<juce::Component*>& rows = sectionRows[static_cast<std::size_t>(*shown)];
 
     const int rowCount = static_cast<int>(rows.size()) - 1;
-    const int height   = ArsNovaUI::Theme::barHeight + sectionInset * 2 + rowCount * rowHeight + (rowCount - 1) * spacing;
+    const int height   = KitUI::Theme::barHeight + sectionInset * 2 + rowCount * rowHeight + (rowCount - 1) * spacing;
 
     juce::Rectangle<int> paneArea = bounds.withY(bounds.getY() - scrollOffset).withHeight(height);
 
     shownBounds = paneArea;
 
-    const juce::Rectangle<int> header = paneArea.removeFromTop(ArsNovaUI::Theme::barHeight);
+    const juce::Rectangle<int> header = paneArea.removeFromTop(KitUI::Theme::barHeight);
 
     rows.front()->setBounds(header.reduced(sectionInset, 0));
 

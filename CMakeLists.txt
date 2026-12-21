@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.28)
 
-set(ARSNOVA_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/ArsNova" CACHE PATH "Checkout of the ArsNova library, whose CMake folder holds the build functions and toolchain this project uses")
+set(JUCEKIT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/External/JuceKit" CACHE PATH "Checkout of the JuceKit library, whose CMake folder holds the build functions and toolchain this project uses")
 
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${ARSNOVA_PATH}/CMake/LLVMToolchain.cmake)
+    set(CMAKE_TOOLCHAIN_FILE ${JUCEKIT_PATH}/CMake/LLVMToolchain.cmake)
 endif()
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
@@ -44,15 +44,15 @@ else()
     list(APPEND KITCAT_WARNINGS -Wno-function-effects)
 endif()
 
-# Only Kit-Cat's own targets are scanned for module imports; JUCE, FluCoMa, ArsNovaUI and Catch2
+# Only Kit-Cat's own targets are scanned for module imports; JUCE, FluCoMa, KitUI and Catch2
 # are plain headers and sources.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 add_subdirectory(External/JUCE)
 add_subdirectory(External/flucoma-core)
 
-include(${ARSNOVA_PATH}/CMake/ArsNova.cmake)
-add_subdirectory(${ARSNOVA_PATH} ${CMAKE_CURRENT_BINARY_DIR}/ArsNova)
+include(${JUCEKIT_PATH}/CMake/JuceKit.cmake)
+add_subdirectory(${JUCEKIT_PATH} ${CMAKE_CURRENT_BINARY_DIR}/JuceKit)
 
 juce_add_plugin(KitCat
         PRODUCT_NAME "Kit-Cat"
@@ -79,22 +79,22 @@ target_compile_definitions(KitCat PUBLIC
 
 # Each layer is one C++20 named module and one static library: KitCat.Analysis (KitCatAnalysis),
 # KitCat.Processor (KitCatProcessor), KitCat.Editor (KitCatEditor) and KitCat.Plugin
-# (KitCatPlugin). arsnova_module finds a module's files by their module line: its .cppm files are
+# (KitCatPlugin). jucekit_module finds a module's files by their module line: its .cppm files are
 # its interface and its .cpp files are implementation units, and the primary interface
 # (<Module>.cppm) re-exports every interface partition through the generated partition :Exports.
 # A library can import only the modules it links, and it links only the layers below it, so the
 # compiler refuses an import against the direction. Source/ is on the include path for the header
-# units. ArsNova turns on module scanning for every file that uses modules and has Clang write each
+# units. JuceKit turns on module scanning for every file that uses modules and has Clang write each
 # interface's compiled form reduced to what importers can reach (-fmodules-reduced-bmi).
 #
-# JUCE and ArsNovaUI are compiled once, into the plugin target, as JUCE requires. The module
-# libraries and header units therefore take JUCE's and ArsNovaUI's headers from
+# JUCE and KitUI are compiled once, into the plugin target, as JUCE requires. The module
+# libraries and header units therefore take JUCE's and KitUI's headers from
 # KitCatLibraryHeaders, which carries no source, and compile with the plugin target's definitions,
 # so every file sees the same JucePlugin_ settings as the JUCE code it links against.
 set(plugin_definitions $<TARGET_GENEX_EVAL:KitCat,$<TARGET_PROPERTY:KitCat,COMPILE_DEFINITIONS>>)
 
 add_library(KitCatLibraryHeaders INTERFACE)
-target_include_directories(KitCatLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:ArsNovaUI,INTERFACE_INCLUDE_DIRECTORIES>)
+target_include_directories(KitCatLibraryHeaders INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/External/JUCE/modules $<TARGET_PROPERTY:KitUI,INTERFACE_INCLUDE_DIRECTORIES>)
 
 function(kitcat_module target)
     target_compile_features(${target} PUBLIC cxx_std_23)
@@ -113,42 +113,42 @@ function(kitcat_juce_module target)
 endfunction()
 
 # std: the C++ standard library's own module, which every unit takes with `import std;` instead of
-# including the standard headers. arsnova_standard_library builds it from the source the C++
-# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which ArsNova's LLVMToolchain.cmake sets
+# including the standard headers. jucekit_standard_library builds it from the source the C++
+# library ships, named by CMAKE_CXX_STDLIB_MODULES_JSON, which JuceKit's LLVMToolchain.cmake sets
 # on macOS. The header units import it too, so the standard declarations their JUCE headers reach
 # are the module's.
-arsnova_standard_library(KitCatStandard SETUP kitcat_module)
+jucekit_standard_library(KitCatStandard SETUP kitcat_module)
 
-# JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and ArsNovaUI as two header
-# units, which a file imports with `import "Libraries/JuceProcessor.h";` and ArsNova builds from
+# JuceProcessor.h and JuceInterface.h in Source/Libraries are JUCE and KitUI as two header
+# units, which a file imports with `import "Libraries/JuceProcessor.h";` and JuceKit builds from
 # that import. JuceProcessor holds what the analysis and the processor may use; JuceInterface
-# imports it and adds JUCE's interface modules and ArsNovaUI. The layer check holds a file to the
+# imports it and adds JUCE's interface modules and KitUI. The layer check holds a file to the
 # library headers the headers it imports reach, so a processor file that imports JuceInterface
 # fails SourceLayers. FluCoMa.h is FluCoMa and the Eigen headers it is built on, for the analysis,
 # TargetAnalyser and their tests; it imports JuceProcessor before its includes, so the system
 # headers both libraries reach are declared once, in JUCE's unit.
 
 # KitCat.Analysis: slicing, descriptors, the map layout and the matching index.
-arsnova_module(KitCatAnalysis MODULE KitCat.Analysis DIRECTORY Source/Processor/Corpus/Analysis SETUP kitcat_juce_module)
+jucekit_module(KitCatAnalysis MODULE KitCat.Analysis DIRECTORY Source/Processor/Corpus/Analysis SETUP kitcat_juce_module)
 target_link_libraries(KitCatAnalysis PUBLIC $<TARGET_NAME_IF_EXISTS:KitCatStandard> KitCatLibraryHeaders FLUID_DECOMPOSITION)
 
 # KitCat.Processor: the plugin instance without its editor, over its Corpus, Document, Playback
 # and Channels layers.
-arsnova_module(KitCatProcessor MODULE KitCat.Processor DIRECTORY Source/Processor SETUP kitcat_juce_module)
+jucekit_module(KitCatProcessor MODULE KitCat.Processor DIRECTORY Source/Processor SETUP kitcat_juce_module)
 target_link_libraries(KitCatProcessor PUBLIC KitCatAnalysis)
 
 # KitCat.Editor: the plugin's window, the mapping rules and the views.
-arsnova_module(KitCatEditor MODULE KitCat.Editor DIRECTORY Source/Editor SETUP kitcat_juce_module)
+jucekit_module(KitCatEditor MODULE KitCat.Editor DIRECTORY Source/Editor SETUP kitcat_juce_module)
 target_link_libraries(KitCatEditor PUBLIC KitCatProcessor)
 
 # KitCat.Plugin: KitCatPlugin, the processor with its editor, and createPluginFilter, which JUCE's
 # plugin wrappers call.
-arsnova_module(KitCatPlugin MODULE KitCat.Plugin DIRECTORY Source/Plugin SETUP kitcat_juce_module)
+jucekit_module(KitCatPlugin MODULE KitCat.Plugin DIRECTORY Source/Plugin SETUP kitcat_juce_module)
 target_link_libraries(KitCatPlugin PUBLIC KitCatEditor)
 
 target_link_libraries(KitCat
         PRIVATE
-            ArsNovaUI
+            KitUI
             juce::juce_audio_utils
             juce::juce_audio_formats
             KitCatPlugin
@@ -166,7 +166,7 @@ endforeach()
 # The juce:: modules a program links when it compiles JUCE itself with the plugin target's
 # definitions, as KitCatProbe and the tests do. Kit-Cat's warnings, and -Werror with
 # KITCAT_WARNINGS_AS_ERRORS, go on the program's own files (kitcat_program's list), not on the
-# JUCE sources compiled into it, which ArsNova gives no header unit since they import nothing.
+# JUCE sources compiled into it, which JuceKit gives no header unit since they import nothing.
 set(kitcat_juce_modules juce::juce_audio_utils juce::juce_audio_formats)
 
 function(kitcat_program target)
@@ -194,11 +194,11 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/External/Catch2/extras
 include(Catch)
 enable_testing()
 
-arsnova_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+jucekit_checks(LAYERS ${CMAKE_CURRENT_SOURCE_DIR}/CMake/layers.json ROOT ${CMAKE_CURRENT_SOURCE_DIR} HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 
 # KitCat.TestSupport: the setup more than one test file uses. It puts Tests/ on its own and every
 # test program's include path, so a test file imports Catch2 as "Support/Catch2.h".
-arsnova_module(KitCatTestSupport MODULE KitCat.TestSupport DIRECTORY Tests/Support SETUP kitcat_juce_module)
+jucekit_module(KitCatTestSupport MODULE KitCat.TestSupport DIRECTORY Tests/Support SETUP kitcat_juce_module)
 target_link_libraries(KitCatTestSupport PUBLIC KitCatProcessor Catch2::Catch2)
 target_include_directories(KitCatTestSupport PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 

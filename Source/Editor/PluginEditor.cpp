@@ -66,11 +66,11 @@ void KitCatAudioProcessorEditor::resized()
 {
     scaledView->setBounds(getLocalBounds());
 
-    const int gutter = ArsNovaUI::Theme::windowGutter;
+    const int gutter = KitUI::Theme::windowGutter;
 
     juce::Rectangle<int> bounds = workspace.getLocalBounds().reduced(gutter);
 
-    const juce::Rectangle<int> barBounds = bounds.removeFromTop(ArsNovaUI::Theme::barHeight);
+    const juce::Rectangle<int> barBounds = bounds.removeFromTop(KitUI::Theme::barHeight);
     bounds.removeFromTop(gutter);
 
     const juce::Rectangle<int> keyboardBounds = bounds.removeFromBottom(KeyboardBar::defaultHeight);
@@ -94,7 +94,7 @@ void KitCatAudioProcessorEditor::resized()
     corpusBar.retractedSettingsColumn.reset();
 
     if (shownWidth <= ParameterPanel::closedWidth) {
-        const ArsNovaUI::IconButton& icon = parameterPanel.sectionBar.analysisIcon;
+        const KitUI::IconButton& icon = parameterPanel.sectionBar.analysisIcon;
 
         corpusBar.retractedSettingsColumn = corpusBar.getLocalArea(&parameterPanel.sectionBar, icon.getBounds()).getHorizontalRange();
     }
@@ -108,10 +108,10 @@ void KitCatAudioProcessorEditor::configureInterface()
 {
     juce::PropertiesFile::Options interfaceSettingsOptions;
 
-    const juce::String themeColourKey = ArsNovaUI::InterfaceIdentifiers::ThemeColour.toString();
+    const juce::String themeColourKey = KitUI::InterfaceIdentifiers::ThemeColour.toString();
 
-    const int minimumContentWidth  = ArsNovaUI::Theme::windowGutter * 3 + ParameterPanel::narrowestWidth + minimumMapWidth;
-    const int minimumContentHeight = ArsNovaUI::Theme::windowGutter * 4 + ArsNovaUI::Theme::barHeight + KeyboardBar::defaultHeight + minimumMapHeight;
+    const int minimumContentWidth  = KitUI::Theme::windowGutter * 3 + ParameterPanel::narrowestWidth + minimumMapWidth;
+    const int minimumContentHeight = KitUI::Theme::windowGutter * 4 + KitUI::Theme::barHeight + KeyboardBar::defaultHeight + minimumMapHeight;
 
     interfaceSettingsOptions.applicationName     = "Interface";
     interfaceSettingsOptions.filenameSuffix      = ".settings";
@@ -128,11 +128,11 @@ void KitCatAudioProcessorEditor::configureInterface()
 
     setLookAndFeel(&lookAndFeel);
 
-    scaledView = std::make_unique<ArsNovaUI::ScaledView>(workspace, *interfaceSettings);
+    scaledView = std::make_unique<KitUI::ScaledView>(workspace, *interfaceSettings);
 
     scaledView->minimumContentSize = { minimumContentWidth, minimumContentHeight };
     scaledView->onZoomChanged      = [this] { applyZoom(); };
-    settingsLauncher.openingScale  = ArsNovaUI::SettingsMenu::openingScale;
+    settingsLauncher.openingScale  = KitUI::SettingsMenu::openingScale;
 }
 
 void KitCatAudioProcessorEditor::wireComponents()
@@ -170,7 +170,7 @@ void KitCatAudioProcessorEditor::wireCorpusBar()
 
     corpusBar.onSettings = [this] {
         settingsLauncher.show(corpusBar, [this] {
-            std::unique_ptr<ArsNovaUI::SettingsMenu> content = std::make_unique<ArsNovaUI::SettingsMenu>(lookAndFeel, *scaledView, colourPresets, undoManager);
+            std::unique_ptr<KitUI::SettingsMenu> content = std::make_unique<KitUI::SettingsMenu>(lookAndFeel, *scaledView, colourPresets, undoManager);
 
             const juce::Point<int> size = content->narrowestSize();
 

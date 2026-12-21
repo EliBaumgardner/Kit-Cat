@@ -5,7 +5,7 @@ import std;
 
 namespace
 {
-    ArsNovaUI::Icon strokedIcon(std::initializer_list<const char*> pathData)
+    KitUI::Icon strokedIcon(std::initializer_list<const char*> pathData)
     {
         juce::Path glyph;
 
@@ -13,16 +13,16 @@ namespace
             glyph.addPath(juce::Drawable::parseSVGPath(data));
         }
 
-        ArsNovaUI::Icon icon;
+        KitUI::Icon icon;
 
-        icon.layers = { { glyph, ArsNovaUI::GlyphPaint::Stroked } };
+        icon.layers = { { glyph, KitUI::GlyphPaint::Stroked } };
 
         return icon;
     }
 }
 
 SectionBar::SectionBar()
-    : ArsNovaUI::Bar(Orientation::Vertical, iconInsetRatio)
+    : KitUI::Bar(Orientation::Vertical, iconInsetRatio)
 {
     waveformGlyph   = strokedIcon({ "M4 10v4", "M8 6v12", "M12 3v18", "M16 7v10", "M20 10v4" });
     microphoneGlyph = strokedIcon({ "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z", "M5.5 11a6.5 6.5 0 0 0 13 0", "M12 17.5V21", "M8.5 21h7" });
@@ -47,19 +47,19 @@ SectionBar::SectionBar()
 
 void SectionBar::paintOverBar(juce::Graphics& graphics)
 {
-    ArsNovaUI::CustomLookAndFeel& lookAndFeel = ArsNovaUI::CustomLookAndFeel::get(*this);
+    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     graphics.setColour(lookAndFeel.accentColour);
 
-    for (const ArsNovaUI::IconButton* icon : { &analysisIcon, &liveMatchingIcon, &playbackIcon }) {
+    for (const KitUI::IconButton* icon : { &analysisIcon, &liveMatchingIcon, &playbackIcon }) {
         if (icon->state.isSelected) {
             const juce::Rectangle<float> iconBounds = icon->getBounds().toFloat();
 
             const float markerInset  = iconBounds.getHeight() * markerInsetRatio;
-            const float markerRadius = ArsNovaUI::Theme::selectedMarkerWidth * 0.5f;
-            const float markerX      = static_cast<float>(getWidth()) - ArsNovaUI::Theme::selectedMarkerWidth;
+            const float markerRadius = KitUI::Theme::selectedMarkerWidth * 0.5f;
+            const float markerX      = static_cast<float>(getWidth()) - KitUI::Theme::selectedMarkerWidth;
 
-            const juce::Rectangle<float> marker = juce::Rectangle<float>(markerX, iconBounds.getY(), ArsNovaUI::Theme::selectedMarkerWidth, iconBounds.getHeight())
+            const juce::Rectangle<float> marker = juce::Rectangle<float>(markerX, iconBounds.getY(), KitUI::Theme::selectedMarkerWidth, iconBounds.getHeight())
                                                       .reduced(0.0f, markerInset);
 
             graphics.fillRoundedRectangle(marker, markerRadius);
@@ -72,12 +72,12 @@ void SectionBar::resized()
     const juce::Rectangle<int> bounds = getContentBounds();
 
     const int iconWidth  = bounds.getWidth();
-    const int iconHeight = juce::roundToInt(iconWidth * ArsNovaUI::Theme::buttonAspectRatio);
-    const int iconGap    = juce::roundToInt(iconWidth * ArsNovaUI::Theme::iconGapRatio);
+    const int iconHeight = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
+    const int iconGap    = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
 
-    int iconY = ArsNovaUI::Theme::windowGutter;
+    int iconY = KitUI::Theme::windowGutter;
 
-    for (ArsNovaUI::IconButton* icon : { &analysisIcon, &liveMatchingIcon, &playbackIcon }) {
+    for (KitUI::IconButton* icon : { &analysisIcon, &liveMatchingIcon, &playbackIcon }) {
         icon->setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
 
         iconY += iconHeight + iconGap;
