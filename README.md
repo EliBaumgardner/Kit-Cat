@@ -4,6 +4,25 @@ Kit-Cat is a real-time audio mosaicing instrument: it rebuilds a live input out 
 
 It runs as a standalone app, an AU and a VST3, written in C++23 modules with [JUCE](https://juce.com/) and [FluCoMa](https://www.flucoma.org/).
 
+## Building
+
+Requires macOS, CMake 3.28 or later, Ninja, and Homebrew's LLVM with Clang 23 or later, since Kit-Cat is built from C++ modules, which Apple's compiler does not build. FluCoMa's dependencies download on the first configure.
+
+```bash
+brew install llvm ninja
+git clone https://github.com/EliBaumgardner/Kit-Cat.git
+cd Kit-Cat
+git submodule update --init
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target KitCat_Standalone
+```
+
+The app lands in `build/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`. Build `KitCat_Tests`, then run `ctest --test-dir build --parallel`.
+
+Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files, patches and the plugin's audio processing.
+
+The live engine runs on the audio thread without allocating, locking or waiting, which a RealtimeSanitizer test checks. [Documentation/Architecture.md](Documentation/Architecture.md) covers the threads, the matching, latency and tests.
+
 ## How it works
 
 1. **Analysis.** Loading a corpus cuts each file into slices, either at the start of each sound or as fixed-length grains. Each slice's timbre and pitch are measured, and the slices are laid out on a 2D map with similar sounds close together. This runs in the background and takes a few seconds. A file that cannot be read is left out, and the status line names it.
@@ -15,7 +34,7 @@ Live input, the map and the keys can play at the same time.
 
 ## Getting started
 
-1. Build and launch the standalone app (see [Building](#building)).
+1. Open the standalone app you built, in `build/KitCat_artefacts/Release/Standalone/`.
 2. In **Options → Audio/MIDI Settings**, choose your microphone or interface as the input.
 3. Click **Load a sample or a folder** and pick your samples. The dots appear when analysis finishes.
 4. Set **Match live input** to **On** and make a sound.
@@ -78,22 +97,3 @@ A patch is a file holding everything Kit-Cat needs to come back as you left it: 
 New patches are saved in `~/Music/Kit-Cat/Patches`, with the `.kitcat` extension, as Untitled, Untitled (2) and so on. Opening another patch or starting a new one with unsaved changes asks first whether to save them, discard them or save them as another file; closing that dialog stays on the current patch.
 
 A patch keeps the analysis, so opening it gives back the same map and the same slice numbers without analysing the corpus again, as long as the corpus files are still there. If they have changed, the corpus is analysed again and the status line says that mapped keys may now play other slices. A host project saves the same state, and the name of the patch it was on.
-
-## Building
-
-Requires macOS, CMake 3.28 or later, Ninja, and Homebrew's LLVM, since Kit-Cat is built from C++ modules, which Apple's compiler does not build. FluCoMa's dependencies download on the first configure.
-
-```bash
-brew install llvm ninja
-git clone https://github.com/EliBaumgardner/Kit-Cat.git
-cd Kit-Cat
-git submodule update --init
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target KitCat_Standalone
-```
-
-The app lands in `build/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`. Build `KitCat_Tests`, then run `ctest --test-dir build --parallel`.
-
-Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files, patches and the plugin's audio processing.
-
-The live engine runs on the audio thread without allocating, locking or waiting, which a RealtimeSanitizer test checks. [Documentation/Architecture.md](Documentation/Architecture.md) covers the threads, the matching, latency and tests.
