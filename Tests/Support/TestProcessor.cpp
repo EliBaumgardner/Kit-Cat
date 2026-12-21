@@ -1,10 +1,7 @@
-module;
-
-#include <CoreFoundation/CoreFoundation.h>
-
 module KitCat.TestSupport;
 
 import "Libraries/JuceProcessor.h";
+import "Support/System.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import std;

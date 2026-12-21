@@ -1,7 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
+import "Support/Catch2.h";
 
 #include <flucoma/algorithms/public/UMAP.hpp>
 

@@ -1,9 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
-#include <catch2/matchers/catch_matchers_floating_point.hpp>
-
 import "Libraries/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
+import "Support/Catch2.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import std;

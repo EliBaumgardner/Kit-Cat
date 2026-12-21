@@ -129,7 +129,7 @@ Kit-Cat is built from C++23 named modules with Homebrew's LLVM clang. Each modul
 | `KitCat.Processor` | `Source/Processor/` | `KitCatAudioProcessor` and its four layers | `Analysis`, `JuceProcessor.h`, `FluCoMa.h` |
 | `KitCat.Analysis` | `Source/Processor/Corpus/Analysis/` | what a corpus is and how it is made | `JuceProcessor.h`, `FluCoMa.h` |
 
-No module includes a JUCE, ArsNovaUI or FluCoMa header. They come from three headers in `Source/Libraries/`, which the build compiles once each as header units with ArsNova's `arsnova_header_unit`:
+No module includes a JUCE, ArsNovaUI or FluCoMa header. They come from three headers in `Source/Libraries/`, which ArsNova compiles once each as header units because a file imports them:
 
 | Header | Holds | Imported by |
 |---|---|---|
@@ -137,7 +137,7 @@ No module includes a JUCE, ArsNovaUI or FluCoMa header. They come from three hea
 | `JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules and every ArsNovaUI header | the editor, the plugin and the tests |
 | `FluCoMa.h` | the FluCoMa algorithms and Eigen headers Kit-Cat uses | the analysis, `TargetAnalyser` and their tests |
 
-A file imports one with `import "Libraries/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The analysis and the processor are given only `JuceProcessor.h` and `FluCoMa.h`, so a file of theirs that imports `JuceInterface.h` fails to compile. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
+A file imports one with `import "Libraries/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The layer check holds a file to the library headers its imports reach, so a processor or analysis file that imports `JuceInterface.h` fails `SourceLayers`. The tests take Catch2 from `Tests/Support/Catch2.h` and CoreFoundation from `Tests/Support/System.h` the same way; nothing in `CMakeLists.txt` names a header unit. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
 
 The build finds each module's files by their module lines (`arsnova_module`), and the primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
 

@@ -1,6 +1,5 @@
-#include <catch2/catch_test_macros.hpp>
-
 import "Libraries/JuceProcessor.h";
+import "Support/Catch2.h";
 import KitCat.Processor;
 import std;
 
