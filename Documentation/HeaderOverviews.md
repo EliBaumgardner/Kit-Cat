@@ -85,7 +85,7 @@ For each problem, identify the exact phrase and the missing fact, competing inte
 
 ## Run the check
 
-From the repository root, the first command checks every header and module interface under `Source/` and `Tests/`; the second checks one. ctest runs the first as `HeaderOverviews`, and `HeaderOverviewFixtures` tests the checker itself. The checker is JuceKit's.
+From the repository root, the first command checks every header and module interface under `Source/` and `Tests/`; the second checks one. ctest runs the first as `HeaderOverviews`. The checker is JuceKit's, and JuceKit tests it.
 
 ```bash
 python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests

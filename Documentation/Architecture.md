@@ -139,7 +139,7 @@ No module includes a JUCE, KitUI or FluCoMa header. They come from three headers
 
 A file imports one with `import "Libraries/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The layer check holds a file to the library headers its imports reach, so a processor or analysis file that imports `JuceInterface.h` fails `SourceLayers`. The tests take Catch2 from `Tests/Support/Catch2.h` and CoreFoundation from `Tests/Support/System.h` the same way; nothing in `CMakeLists.txt` names a header unit. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
 
-The build finds each module's files by their module lines (`jucekit_module`), and the primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
+`JuceKit.json` lists the modules, and the build finds each module's files by their module lines. The primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
 
 `KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
@@ -167,8 +167,8 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 | `CorpusMapTests` | arrow-key focus, Return and Space, a frozen map, accessibility |
 | `EditorWiringTests` | the editor's wiring from gestures to edits, selections and sound, with no window opened |
 | `RealtimeTests` | 600 blocks of every audio-thread path under RealtimeSanitizer; built only with `KITCAT_REALTIME_SANITIZER` |
-| `SourceLayers`, `LayerFixtures` | no dependency cycle between folders under `Source/`, and the layer checker's own tests |
-| `HeaderOverviews`, `HeaderOverviewFixtures` | one overview block in every header, in the form `Documentation/HeaderOverviews.md` sets, and the checker's own tests |
+| `SourceLayers` | no dependency cycle between folders under `Source/` |
+| `HeaderOverviews` | one overview block in every header, in the form `Documentation/HeaderOverviews.md` sets |
 
 ```bash
 cmake --build cmake-build-debug --target KitCat_Tests
