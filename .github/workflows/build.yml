@@ -53,7 +53,7 @@ jobs:
         run: cmake --build build-rtsan --target KitCat_RealtimeTests
 
       - name: Test
-        run: ctest --test-dir build-rtsan --output-on-failure -R Realtime
+        run: build-rtsan/KitCat_RealtimeTests
 
   address-sanitizer:
     runs-on: macos-15
