@@ -7,6 +7,10 @@ on:
   pull_request:
     paths-ignore: *docs
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   macos:
     runs-on: macos-15
@@ -24,17 +28,16 @@ jobs:
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_WARNINGS_AS_ERRORS=ON
 
       - name: Build
-        run: cmake --build build --target KitCat_Standalone KitCat_VST3 KitCat_AU KitCatProbe KitCat_Tests
-
-      - name: Test
-        run: ctest --test-dir build --parallel "$(sysctl -n hw.ncpu)" --output-on-failure
+        run: cmake --build build --target KitCat_Standalone KitCat_VST3 KitCat_AU KitCatProbe
 
       - name: Validate the Audio Unit
         run: |
           killall -9 AudioComponentRegistrar || true
           auval -v aumf Kcat Arnv
 
-  realtime-sanitizer:
+  # The whole test suite runs here and only here, built with AddressSanitizer and
+  # UndefinedBehaviorSanitizer. The realtime test needs a build of its own, in the same job.
+  tests:
     runs-on: macos-15
     timeout-minutes: 90
 
@@ -46,32 +49,21 @@ jobs:
       - name: Install Ninja and upstream clang
         run: brew install ninja llvm
 
-      - name: Configure
-        run: cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_REALTIME_SANITIZER=ON
+      - name: Configure with the address and undefined-behavior sanitizers
+        run: cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_ADDRESS_SANITIZER=ON -DKITCAT_WARNINGS_AS_ERRORS=ON
 
-      - name: Build
-        run: cmake --build build-rtsan --target KitCat_RealtimeTests
-
-      - name: Test
-        run: build-rtsan/KitCat_RealtimeTests
-
-  address-sanitizer:
-    runs-on: macos-15
-    timeout-minutes: 90
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - name: Install Ninja and upstream clang
-        run: brew install ninja llvm
-
-      - name: Configure
-        run: cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_ADDRESS_SANITIZER=ON
-
-      - name: Build
+      - name: Build the tests
         run: cmake --build build-asan --target KitCat_Tests
 
-      - name: Test
+      - name: Run the tests
         run: ctest --test-dir build-asan --parallel "$(sysctl -n hw.ncpu)" --output-on-failure
+
+      - name: Build the realtime test with RealtimeSanitizer
+        if: success() || failure()
+        run: |
+          cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_REALTIME_SANITIZER=ON
+          cmake --build build-rtsan --target KitCat_RealtimeTests
+
+      - name: Run the realtime test
+        if: success() || failure()
+        run: build-rtsan/KitCat_RealtimeTests
