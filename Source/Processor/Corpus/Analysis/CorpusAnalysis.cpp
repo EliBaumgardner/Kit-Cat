@@ -7,9 +7,6 @@ import "Libraries/FluCoMa.h";
 
 module KitCat.Analysis;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 CorpusAnalysis::Result CorpusAnalysis::analyse(const juce::File& fileOrFolder) const
 {
     const juce::String folderName = fileOrFolder.getParentDirectory().getFullPathName();

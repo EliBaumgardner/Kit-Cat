@@ -1,8 +1,5 @@
 module KitCat.Analysis;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 void LowPassFilter::prepare(double sampleRate, double cutoffHz) noexcept
 {
     bypassed = ! (cutoffHz > 0.0 && cutoffHz < sampleRate / 2.0);

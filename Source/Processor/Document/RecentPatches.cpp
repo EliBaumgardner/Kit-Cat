@@ -1,7 +1,5 @@
 module KitCat.Processor;
 
-import "Libraries/JuceProcessor.h";
-
 juce::Array<juce::File> RecentPatches::files() const
 {
     const juce::String storedList = listFile.loadFileAsString();

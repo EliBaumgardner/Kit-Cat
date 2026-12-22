@@ -1,8 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import std;
-
 KeyboardBar::KeyboardBar()
     : KitUI::Bar(Orientation::Horizontal, KitUI::Theme::contentInsetRatio)
 {

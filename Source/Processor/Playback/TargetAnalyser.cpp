@@ -1,9 +1,6 @@
 module KitCat.Processor;
 
 import "Libraries/JuceProcessor.h";
-import "Libraries/FluCoMa.h";
-import KitCat.Analysis;
-import std;
 
 TargetAnalyser::TargetAnalyser()
     : inputBuffer (defaultWindowSize),

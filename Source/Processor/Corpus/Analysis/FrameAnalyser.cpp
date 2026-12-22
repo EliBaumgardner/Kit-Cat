@@ -1,9 +1,5 @@
 module KitCat.Analysis;
 
-import "Libraries/JuceProcessor.h";
-import "Libraries/FluCoMa.h";
-import std;
-
 FrameAnalyser::FrameAnalyser(const SliceAnalysis& settings)
     : settings    (settings),
       binCount    (settings.fftSize / 2 + 1),

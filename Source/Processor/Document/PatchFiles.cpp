@@ -1,8 +1,5 @@
 module KitCat.Processor;
 
-import "Libraries/JuceProcessor.h";
-import std;
-
 juce::File PatchFiles::musicFolder        = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
 juce::File PatchFiles::applicationSupport = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support");
 

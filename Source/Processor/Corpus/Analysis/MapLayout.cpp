@@ -1,8 +1,6 @@
 module KitCat.Analysis;
 
 import "Libraries/JuceProcessor.h";
-import "Libraries/FluCoMa.h";
-import std;
 
 fluid::RealMatrix MapLayout::train(const DataSet& descriptors, const std::function<bool()>& shouldStop) const
 {

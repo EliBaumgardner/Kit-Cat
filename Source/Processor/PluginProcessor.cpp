@@ -1,8 +1,6 @@
 module KitCat.Processor;
 
 import "Libraries/JuceProcessor.h";
-import KitCat.Analysis;
-import std;
 
 KitCatAudioProcessor::KitCatAudioProcessor()
     : AudioProcessor(BusesProperties()

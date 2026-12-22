@@ -1,10 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import KitCat.Analysis;
-import KitCat.Processor;
-import std;
-
 KitCatAudioProcessorEditor::KitCatAudioProcessorEditor(KitCatAudioProcessor& processorToUse)
     : AudioProcessorEditor(processorToUse),
       audioUIBridge       (processorToUse.audioUIBridge),

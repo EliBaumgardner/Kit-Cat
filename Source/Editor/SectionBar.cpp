@@ -1,8 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import std;
-
 namespace
 {
     KitUI::Icon strokedIcon(std::initializer_list<const char*> pathData)

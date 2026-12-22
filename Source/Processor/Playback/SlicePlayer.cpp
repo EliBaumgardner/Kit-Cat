@@ -1,8 +1,6 @@
 module KitCat.Processor;
 
 import "Libraries/JuceProcessor.h";
-import KitCat.Analysis;
-import std;
 
 void SlicePlayer::prepare(double sampleRate)
 {

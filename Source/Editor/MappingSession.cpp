@@ -1,9 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import KitCat.Processor;
-import std;
-
 MappingSession::MappingSession(NoteMappings& noteMappings, juce::UndoManager& undoManager)
     : noteMappings(noteMappings),
       undoManager (undoManager)

@@ -1,9 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import KitCat.Processor;
-import std;
-
 CorpusBar::CorpusBar(KitCatAudioProcessor& processor)
     : KitUI::Bar   (Orientation::Horizontal, KitUI::Theme::contentInsetRatio),
       patchControls(processor, processor.patchFiles.patch, processor.patchFiles.patchFolder)

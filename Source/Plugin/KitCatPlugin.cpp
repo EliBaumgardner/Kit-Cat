@@ -2,8 +2,6 @@ module KitCat.Plugin;
 
 import "Libraries/JuceInterface.h";
 import KitCat.Editor;
-import KitCat.Processor;
-import std;
 
 juce::AudioProcessorEditor* KitCatPlugin::createEditor()
 {

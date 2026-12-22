@@ -1,9 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import KitCat.Processor;
-import std;
-
 ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undoManager)
     : KitUI::Bar (Orientation::Vertical, KitUI::Theme::contentInsetRatio),
       resizer    (KitUI::PanelResizer::Edge::Left),

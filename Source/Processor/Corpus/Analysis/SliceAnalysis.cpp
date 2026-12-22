@@ -1,9 +1,5 @@
 module KitCat.Analysis;
 
-import "Libraries/JuceProcessor.h";
-import "Libraries/FluCoMa.h";
-import std;
-
 SliceAnalysis::Result SliceAnalysis::analyse(const juce::File& file, const std::function<bool()>& shouldStop) const
 {
     Result result;

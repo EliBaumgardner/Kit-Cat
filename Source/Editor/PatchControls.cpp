@@ -1,9 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import KitCat.Processor;
-import std;
-
 PatchControls::PatchControls(KitCatAudioProcessor& processor, juce::ValueTree patch, const juce::File& patchFolder)
     : processor  (processor),
       patch      (patch),

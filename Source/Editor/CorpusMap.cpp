@@ -1,9 +1,5 @@
 module KitCat.Editor;
 
-import "Libraries/JuceInterface.h";
-import KitCat.Analysis;
-import std;
-
 CorpusMap::CorpusMap()
 {
     setMouseCursor(juce::MouseCursor::NoCursor);
