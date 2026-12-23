@@ -5,7 +5,7 @@ CorpusBar::CorpusBar(KitCatAudioProcessor& processor)
       patchControls(processor, processor.patchFiles.patch, processor.patchFiles.patchFolder)
 {
     filePane    .addButton(KitUI::IconLibrary::get().import, "Load a sample or a folder",                   [this] { onLoad    (); });
-    filePane    .addButton(KitUI::IconLibrary::get().reload, "Analyse again with the current settings", [this] { onAnalyse (); });
+    filePane    .addButton(KitUI::IconLibrary::get().reload, "Analyse again with the current settings",     [this] { onAnalyse (); });
     settingsPane.addButton(KitUI::IconLibrary::get().settings, "Settings",                                  [this] { onSettings(); });
 
     filePane    .look = KitUI::ButtonPane::Look::Flat;
