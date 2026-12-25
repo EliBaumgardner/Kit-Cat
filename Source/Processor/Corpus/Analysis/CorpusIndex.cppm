@@ -6,11 +6,10 @@ import std;
 import :SliceAnalysis;
 
 /*
-    CorpusIndex finds recorded sounds that resemble the live input. It compares a series of
-    numbers describing the shape of each sound's frequency spectrum. The first number mostly
-    reflects loudness, so the search skips it. standardise measures the others relative to their
-    average and spread across the recordings. This keeps a measurement with a wide range from
-    dominating the result just because of its scale.
+    CorpusIndex organises recorded slices by timbre so live matching can find similar sounds
+    quickly. It measures how much each feature varies across the recordings and scales differences
+    accordingly. The search applies the same scale to the live sound, so a feature with a large
+    numerical range need not dominate the match.
 */
 
 export class CorpusIndex

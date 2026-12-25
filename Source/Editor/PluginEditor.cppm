@@ -13,10 +13,10 @@ import :MappingSession;
 import :ParameterPanel;
 
 /*
-    KitCatAudioProcessorEditor displays short sections of recorded sound as dots on a map and lets
-    the user assign each sound to a key. The settings panel slides over the map because shrinking
-    the map would move the dots while the user adjusts a setting. The editor reads AudioUIBridge
-    to highlight the sounds that playback chose.
+    KitCatAudioProcessorEditor connects the map, keyboard and controls to the running instrument. It
+    sends requests to play a slice to the processor and passes key and slice selections to
+    MappingSession. In the other direction, it reads playback updates on a timer so the map can
+    highlight the sounds the listener hears.
 */
 
 

@@ -7,9 +7,10 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    CorpusLoader on a processor, waiting on the message loop for each job. writeTone writes a
-    one-second tone, and useGrains cuts it into 20 ms grains, enough slices for a map without
-    onset detection.
+    CorpusLoaderTests checks which recordings become playable after a background request. The tests
+    let the message thread collect finished work before checking the published corpus, so they can
+    distinguish a successful replacement from a failed load or a result superseded by a newer
+    request.
 */
 
 namespace

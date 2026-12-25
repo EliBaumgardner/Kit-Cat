@@ -6,10 +6,10 @@ import std;
 
 
 /*
-    AudioUIBridge tells the editor which recorded sound matched the live input, which sound just
-    started and which MIDI keys changed. The audio thread writes these updates to queues that the
-    editor reads on a timer. Closing the window stops the timer, so a full queue drops new display
-    updates instead of making the sound wait.
+    AudioUIBridge carries live matches, slice starts and incoming MIDI notes from the audio thread
+    to the editor. The editor reads the queues on a timer to update the map and keyboard and handle
+    MIDI Learn. A full queue drops new events. A missed note can affect Learn even though the
+    processor already handled playback.
 */
 
 export class AudioUIBridge

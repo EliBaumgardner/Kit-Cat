@@ -6,10 +6,10 @@ import KitCat.Analysis;
 import std;
 
 /*
-    TargetAnalyser measures the level, pitch and tone of a short section of live audio.
-    TargetMatcher compares those measurements with the ones saved for the recordings. prepare
-    reserves room for the largest supported set of measurements before playback. Switching
-    recordings then needs no new analysis buffers during an audio callback.
+    TargetAnalyser describes the sound in the latest window of live input. The processor uses its
+    level to ignore quiet passages and passes its timbre and pitch to TargetMatcher for comparison
+    with recorded slices. The analyser reserves its working memory before playback so switching
+    recordings needs no new buffers on the audio thread.
 */
 
 export class TargetAnalyser

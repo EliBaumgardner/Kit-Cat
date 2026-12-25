@@ -6,11 +6,10 @@ import KitCat.Analysis;
 import std;
 
 /*
-    CorpusMap draws each short section of recorded audio as a dot. Similar sounds appear close
-    together. The axes have no fixed units, so the map has no numbered grid. The first arrow key
-    focuses the selected dot or the first available one. Further presses move in the chosen
-    direction. Return or Space plays the focused sound. The map ignores these actions during
-    analysis.
+    CorpusMap lets the user explore a collection of recordings by sound. Each dot represents a
+    playable section called a slice. Nearby dots tend to sound alike. A click plays a slice and
+    selects it for key assignment. Dragging across other dots lets the user hear them without
+    changing that selection.
 */
 
 export class CorpusMap : public juce::Component

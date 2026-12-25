@@ -5,10 +5,9 @@ import KitCat.Analysis;
 import std;
 
 /*
-    makeTestCorpus creates a synthetic recording with pitch and tone measurements for each slice.
-    Tests can then run playback and matching without analysing real files. makeSpreadTestCorpus
-    places eight slices at known positions so a navigation test can predict which dot an arrow key
-    should reach.
+    TestCorpus supplies synthetic recordings with known slice measurements so tests can exercise
+    matching and playback independently of file analysis. For map navigation tests, a fixed
+    arrangement of dots makes the next slice in each direction predictable.
 */
 
 export CorpusAnalysis::Result makeTestCorpus       (int sliceCount, juce::int64 seed);

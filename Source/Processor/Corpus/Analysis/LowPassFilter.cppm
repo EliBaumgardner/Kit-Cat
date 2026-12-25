@@ -4,10 +4,9 @@ import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    LowPassFilter removes high frequencies before reducing the sample rate. Otherwise they could
-    reappear as lower tones. For a recording, SliceAnalysis filters in both directions to cancel
-    the small timing shift a single pass can introduce. LiveInput can only filter forwards because
-    the next samples have not arrived.
+    LowPassFilter removes frequencies that would masquerade as lower tones when Kit-Cat reduces a
+    signal's sample rate. File analysis can filter forwards and backwards to cancel the timing
+    shift. Live input can only use samples that have already arrived.
 */
 
 export class LowPassFilter

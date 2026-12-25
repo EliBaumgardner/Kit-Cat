@@ -4,9 +4,9 @@ import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    TestAudioFiles generates signals and writes mono WAV files so tests can control pitch, volume
-    and sample rate. rms measures the average signal level from a chosen sample to the end.
-    Skipping the beginning lets a test measure the steady part of a sound after it has faded in.
+    TestAudioFiles gives tests recordings with known pitch, amplitude and sample rate. Tests can
+    write the samples to a WAV file to exercise the loader or measure the level of a chosen part of
+    a signal, such as the steady tone after a fade.
 */
 
 export bool              writeWav (const juce::File& file, const std::vector<float>& samples, double sampleRate);

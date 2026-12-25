@@ -7,10 +7,9 @@ import std;
 import :SliceAnalysis;
 
 /*
-    FrameAnalyser measures pitch and tone over one frame, a short window of samples from a
-    recording. It can also detect where a new sound starts so SliceAnalysis knows where to cut.
-    The file analysis runs in the background and can request memory as it works. Live input uses
-    TargetAnalyser because it needs its buffers ready before playback.
+    FrameAnalyser measures a short window of recorded audio during file analysis. Changes between
+    windows help locate the start of a sound. SliceAnalysis uses those boundaries to cut the
+    recording and combines the pitch and timbre measurements within each slice for later matching.
 */
 
 export class FrameAnalyser

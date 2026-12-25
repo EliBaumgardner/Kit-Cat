@@ -7,11 +7,10 @@ import :CorpusIndex;
 import :SliceAnalysis;
 
 /*
-    CorpusIndex::search finds the nearest sounds without checking every recorded slice. It can
-    skip a group only when even its closest possible match would lose to a result already found.
-    The caller supplies planeScale, the smallest weight the distance calculation gives to
-    differences in tone. Setting it too high could hide a better match. TargetMatcher::match shows
-    how the pitch setting changes that weight.
+    CorpusIndexSearch implements the search for recorded slices closest to a live sound. The index
+    groups slices by timbre, but the caller can also score pitch. The search can skip a group only
+    when the minimum possible difference in timbre, weighted as the caller specifies, already rules
+    out every slice in it. Overestimating that weight can hide a better pitch match.
 */
 
 template <std::size_t Dimensions>

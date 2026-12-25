@@ -7,10 +7,9 @@ import std;
 import :StateIdentifiers;
 
 /*
-    NoteMappings records which numbered section of audio each MIDI key plays. It saves the
-    assignments as text in MidiMappings so undo and restore can replace them together. A listener
-    also updates one atomic integer per key. During playback, sliceFor can then read a single
-    number without parsing text or waiting for the editor.
+    NoteMappings stores the number of the recorded slice each MIDI key plays. Undo and project
+    restore replace the saved assignments as a group. A listener copies each assignment into an
+    atomic value so the audio thread can look up a note without reading the editable document.
 */
 
 export class NoteMappings : private juce::ValueTree::Listener

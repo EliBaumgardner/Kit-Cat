@@ -9,13 +9,9 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    Patches: a file holding a whole Kit-Cat state, saved and opened through the processor and the
-    PatchControls in the corpus bar. JuceTestMain points PatchFiles' folders at a temporary folder,
-    so the patches and the recent list written here never reach the user's own.
-
-    analyseTone analyses a one-second tone cut into grains and waits for it, so a patch has an
-    analysis to hold. settle runs the message loop long enough for the parameters' tree to catch up
-    with their values, which is when an edit to a setting reaches UnsavedChanges.
+    PatchTests checks what the user keeps when saving, reopening or leaving a Kit-Cat patch. Opening
+    the file in another processor exposes settings or assignments that survived only in memory. The
+    editor tests check that cancelling a switch protects unsaved work.
 */
 
 namespace

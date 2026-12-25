@@ -8,11 +8,10 @@ import std;
 import :SlicePlayer;
 
 /*
-    CorpusLoader prepares recordings for playback in the background. finishJob replaces the
-    playable collection only after an analysis succeeds, so a failed load leaves the last sounds
-    available. When opening a patch, restore tries the saved analysis first. Keys identify short
-    sections of sound by number. Cutting the recordings again could put a different sound under
-    the same key.
+    CorpusLoader decides which collection of recordings Kit-Cat makes available for playback. A
+    worker prepares the collection and the message thread publishes only a successful result from
+    the latest request. When a saved analysis cannot be reopened, the loader can analyse the
+    recordings again. A key may then play a different sound because it stores a slice number.
 */
 
 export class CorpusLoader : public juce::ChangeBroadcaster

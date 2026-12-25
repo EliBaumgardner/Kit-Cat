@@ -6,9 +6,9 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    Saving an analysis and loading it again. writeCorpusAudio writes the test corpus's one file to
-    a folder and points the corpus at it, and sliceField reaches one field of a slice in the
-    saved JSON so a test can damage it.
+    CorpusFileTests checks that a saved analysis still identifies the right audio on disk. Moving a
+    folder should preserve valid links to its recordings. Damaged slice data must be rejected before
+    playback can use it.
 */
 
 namespace

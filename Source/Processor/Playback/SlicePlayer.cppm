@@ -7,10 +7,11 @@ import std;
 
 
 /*
-    SlicePlayer mixes sounds triggered by keys or clicks with short overlapping pieces of recorded
-    audio called grains. A grain plays when Kit-Cat finds a match for the live input. If all
-    playback slots are busy, a new grain replaces another grain when possible so it does not cut
-    off a manually played note. Starting sounds in sample order keeps each at its requested time.
+    SlicePlayer mixes slices triggered by keys and map gestures with the overlapping grains chosen
+    by live matching. The processor must supply starts in time order because the player renders up
+    to each start before adding the new sound. A late request cannot change samples already
+    rendered. When voices run out, a grain replaces another grain if possible, preserving manually
+    played sounds.
 */
 
 export class SlicePlayer

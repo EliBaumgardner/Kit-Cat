@@ -8,10 +8,9 @@ import std;
 import :SectionBar;
 
 /*
-    ParameterPanel edits how Kit-Cat divides recordings, finds sounds similar to the input and
-    plays them. Changing the length of the pieces or their positions on the map requires a new
-    analysis. Changing how strongly pitch influences the match can use the current recordings
-    immediately. The controls follow the saved settings during undo and when opening a patch.
+    ParameterPanel groups Kit-Cat's controls by when they affect the sound. Analysis settings
+    determine how the next analysis divides and arranges the recordings. Live matching and playback
+    settings change how Kit-Cat chooses and plays sounds from the current collection.
 */
 
 export class ParameterPanel : public KitUI::Bar, private juce::ValueTree::Listener

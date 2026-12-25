@@ -15,10 +15,10 @@ import :TargetAnalyser;
 import :TargetMatcher;
 
 /*
-    KitCatAudioProcessor responds to live input and MIDI notes by playing short sections of the
-    loaded recordings. processBlock keeps the same recordings and analysis throughout one block of
-    audio. The matcher returns a section number. If a new collection took effect before
-    SlicePlayer read that number, it could play the wrong sound.
+    KitCatAudioProcessor turns live audio, MIDI notes and requests from the map into a mix of
+    recorded sounds. It uses one collection of slices for an entire audio block. If a new analysis
+    finishes mid-block, a slice number chosen by the matcher still refers to the same recording when
+    the player reads it.
 */
 
 export class KitCatAudioProcessor : public juce::AudioProcessor, public JuceKit::PatchStore, private juce::ValueTree::Listener

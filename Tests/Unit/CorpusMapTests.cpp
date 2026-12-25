@@ -6,10 +6,9 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    The map's own keyboard and screen-reader control, through its keyPressed and its accessibility
-    handler. Which component JUCE sends a key to is JUCE's business; these check what the map does
-    with one. The slices sit where makeSpreadTestCorpus puts them. The accessibility test takes the
-    handler from the map's own createAccessibilityHandler, so the map never goes on the desktop.
+    CorpusMapTests checks that a user can explore and play recorded slices without a mouse. A known
+    arrangement of dots makes the next focus position predictable and lets the tests compare
+    keyboard activation with the action available to a screen reader.
 */
 
 namespace

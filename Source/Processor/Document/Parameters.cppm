@@ -4,10 +4,9 @@ import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    Parameters defines the range, units and starting value of each control so the plugin and the
-    music application agree. The application can automate live settings by changing them as a song
-    plays. The controls that divide recordings and build the map are excluded because they take
-    effect only during a new analysis.
+    Parameters defines the controls Kit-Cat exposes to the host and which ones the host can
+    automate. A change to pitch weighting can affect the next live match. Changing how the
+    recordings are cut requires a new analysis, so those controls are excluded from automation.
 */
 
 export namespace Parameters

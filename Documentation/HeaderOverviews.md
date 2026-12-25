@@ -1,56 +1,35 @@
 # Writing C++ header overviews
 
-Write for a developer who knows C++ and basic audio but is new to Kit-Cat. A contributor should understand the block before reading the declarations.
+A Kit-Cat header should tell a developer what this file contributes to the instrument. Assume the reader knows C++ and basic audio. The first sentence should tell them whether this is where to change the behaviour they care about.
 
 ## Write from the code
 
-Read the entire header, including the declarations below the overview. Follow an ordinary use through the implementation and a caller or test. Check the original change or design discussion if the reason is unclear, then check that it still applies. Keep the investigation and change history outside the block.
+Read the complete header and follow a use through the implementation to a caller or test. Name the type or the shared purpose of the file. Describe the decision it owns and the effect a user or caller can observe. Keep code names for places where a reader needs to find a contract.
 
-- Start with what the type represents and the job it does. A particular use can illustrate that job.
-- Name the object doing the work and what it acts on. Introduce a project term in ordinary words where it first appears. Explain each name in a pair, including who owns a value or which event changes it. If the reader needs more detail, point to the exact function or guide section.
-- Explain the decision a maintainer might question. Give the concrete consequence of the alternative. Keep constraints on timing, ownership, threads and failure when they affect what a caller can rely on.
+## One note, three responsibilities
 
-## Examples
+“A MIDI key plays a recorded sound” could introduce several files. Ask what would have to change in each one.
 
-The keyboard assigns a short section of recorded audio to a key. Show how a key press changes that assignment and how playback reads it.
+- [KeyboardBar](../Source/Editor/KeyboardBar.cppm) distinguishes the initial press from keys crossed during a drag. This is where to look if dragging is being reported as a fresh press.
+- [MappingSession](../Source/Editor/MappingSession.cppm) decides whether that gesture changes the assignment. A drag can play an existing sound without assigning the selected slice to every key crossed.
+- [NoteMappings](../Source/Processor/Document/NoteMappings.cppm) keeps the assignments in the document and supplies the slice number playback reads for a note. This is where to look if undo changes the document but the next note still plays the wrong sound.
 
-[KeyboardBar](../Source/Editor/KeyboardBar.cppm)
-
-```cpp
-/*
-    KeyboardBar lets the user assign a recorded sound to a MIDI key. Pressing a key can change its
-    assignment. Dragging across other keys plays the sounds already assigned to them. Treating
-    each crossing as a new press would overwrite those assignments while the user was listening to
-    them.
-*/
-```
-
-[NoteMappings](../Source/Processor/Document/NoteMappings.cppm)
-
-```cpp
-/*
-    NoteMappings records which numbered section of audio each MIDI key plays. It saves the
-    assignments as text in MidiMappings so undo and restore can replace them together. A listener
-    also updates one atomic integer per key. During playback, sliceFor can then read a single
-    number without parsing text or waiting for the editor.
-*/
-```
+[EditorWiringTests](../Tests/Integration/EditorWiringTests.cpp) follows a drag across a mapped key. [Architecture](Architecture.md#assigning-a-sound-to-a-key) explains why the note that teaches an assignment can still play its old sound.
 
 ## Review in isolation
 
-Read the block on its own. For each unfamiliar word, name or abbreviation, point to the words in this block that explain it. A reader who has to remember a neighbouring file is missing context. Explain both sides of a distinction, such as the two positions of a switch or the data private to one voice and the data available to several. If the detail does not help a contributor understand this file, cut it.
+1. Hide the filename and type name. Does the opening still distinguish this responsibility from its neighbour?
+2. Identify who acts, what changes and when. If work crosses threads, check who produces the result, who reads it and what happens if the reader falls behind.
+3. Test the explanation against a different outcome. If a second load overtakes the first, which recordings become playable? Verify the answer in a caller or test.
+4. Remove examples that take the place of an explanation. Keep the detail that changes what a caller can rely on. For a test fixture, say what the test controls and what it can observe.
 
-Use one main idea per sentence. At 80 words, reread for secondary details. Keep necessary constraints even when they take more space.
-
-Give each sentence one main idea. Replace vague phrases before adding sentences. At 80 words, reread for secondary details. Keep essential constraints even when they take more space.
-
-When behaviour changes, check the responsible header even if only its implementation changed. Rewrite the affected explanation and verify the complete block again.
+Recheck the whole block when behaviour changes. At 80 words, look for details better explained in the architecture guide.
 
 ## Placement and check
 
-Each `.h` and `.cppm` under `Source/` and `Tests/` has one `/* ... */` block after includes, module declarations and imports, before the first declaration. Put the delimiters on separate lines at the left margin. Indent prose four spaces and wrap near 100 columns. No other code comments are allowed.
+Each `.h` and `.cppm` under `Source/` and `Tests/` has one `/* ... */` block after includes, module declarations and imports, before the first declaration. Put the delimiters on separate lines at the left margin. Indent prose four spaces and wrap near 100 columns. Keep implementation details out of the overview.
 
-Run the structural check on all headers or on one file. It checks placement and formatting. The reader must still verify accuracy and relevance.
+Run the structural check on all headers or on one file. For a separate JuceKit checkout, use its Tools directory in the commands below. It checks placement and formatting. The reader must still verify accuracy and relevance.
 
 ```bash
 python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests

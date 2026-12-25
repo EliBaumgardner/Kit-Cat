@@ -4,10 +4,9 @@ import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    StateIdentifiers names the fields in a saved Kit-Cat project. Each control exposed to the
-    music application has its own entry. The path to the recordings and the list of key
-    assignments are stored on the settings tree itself. If a field moves or changes spelling, the
-    loader must still know where older projects saved it.
+    StateIdentifiers defines the names Kit-Cat uses to recognise settings, MIDI assignments and
+    saved analysis when reopening a project. These names are part of the file format. Changing one
+    without reading its old spelling can make an existing project lose a setting.
 */
 
 export class StateIdentifiers

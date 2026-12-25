@@ -9,11 +9,10 @@ import :MapLayout;
 import :SliceAnalysis;
 
 /*
-    CorpusAnalysis divides recordings into short playable sections called slices. It measures each
-    slice's pitch and tone, places similar slices near one another on the map and builds a search
-    index for matching live audio. The saved analysis records where each slice starts and ends.
-    Loading it still requires the original audio files. A change in file length can invalidate
-    those positions.
+    CorpusAnalysis turns a file or folder of recordings into a corpus, the collection of playable
+    slices Kit-Cat can display and search. It ties each slice's measurements and map position to a
+    span of its source recording. Saving the analysis preserves those links. Reopening it still
+    requires the audio files.
 */
 
 export class CorpusAnalysis

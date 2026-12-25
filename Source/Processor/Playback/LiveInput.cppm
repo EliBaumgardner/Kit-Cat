@@ -7,10 +7,10 @@ import std;
 import :TargetAnalyser;
 
 /*
-    LiveInput converts the incoming audio to the sample rate used for the recordings. A fixed
-    number of samples then represents the same length of time in both signals. push reports when
-    another group of samples is ready for comparison. Resetting when matching starts keeps earlier
-    audio out of the first result.
+    LiveInput turns the host's stream of samples into overlapping windows for live analysis. It
+    converts the stream to the sample rate used for recorded slices and signals when enough new
+    samples have arrived for another comparison. The time between comparisons stays the same across
+    host sample rates and block sizes.
 */
 
 export class LiveInput

@@ -7,11 +7,10 @@ import std;
 import :TargetAnalyser;
 
 /*
-    TargetMatcher chooses a short piece of recorded audio that sounds like the live input. Similar
-    tones are more likely to be chosen. Pitch contributes only if both sounds have a reliable
-    pitch estimate. The repetition penalty makes recently played pieces less likely to recur.
-    Loading a new collection clears that history because the same piece numbers can now identify
-    different sounds.
+    TargetMatcher chooses a recorded slice to answer the live input. It scores timbre, adds pitch
+    when both sounds have a reliable estimate and can penalise recent choices. With one candidate
+    the best score wins. With several, the closer matches have better odds, so the same input can
+    produce different grains.
 */
 
 export class TargetMatcher

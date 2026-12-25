@@ -1,103 +1,101 @@
 # Kit-Cat architecture
 
-When live input reaches Kit-Cat, the plugin answers it with a grain of the corpus slice that sounds most like it. That answer depends on work done long before: an analysis on a worker thread sliced the corpus, described each slice and built a search index, and the message thread handed the finished corpus to the audio thread.
+Kit-Cat plays short sections of recordings called **slices**. A recording or folder and its analysed slices form a **corpus**. Live input, MIDI notes and clicks on the map all reach the same player. They differ in how they choose a slice.
 
-This guide follows that path from loading a corpus to the sound and the screen. For what the tool does and every setting, see the [README](../README.md). Each class is described in the overview at the top of its `.cppm`; this guide explains how the classes fit together and leaves their details there.
+- **Live audio** supplies a sound to match. The processor compares the input with the recorded slices and plays a short, overlapping grain from one of the closest matches.
+- **MIDI** supplies a note number. The processor looks up the slice assigned to that note and starts it at the note's position in the audio block.
+- **The map** supplies a slice number directly. The editor queues the request for the player to read at the start of a block.
+
+The common reference is a slice number. It only has meaning within a particular analysis. That explains why playback keeps one corpus for a whole block and why restoring a project tries to recover the original slice boundaries.
+
+The [README](../README.md) explains how to play the instrument. [Modules](Modules.md) shows where to change each part.
 
 ## 1. The two roots
 
-Every object is owned by one of two classes. `KitCatAudioProcessor` (`Source/Processor/`) lives as long as the plugin instance and owns everything the sound depends on. `KitCatAudioProcessorEditor` (`Source/Editor/`) lives only while the window is open and owns the views.
+The host creates a `KitCatPlugin`. Its processor, `KitCatAudioProcessor`, owns the recordings, assignments and playback for the life of the instance. The host can open and close the `KitCatAudioProcessorEditor` window without interrupting the sound.
 
 <img src="media/architecture-ownership.svg" alt="Ownership tree: the processor owns four layers (settings, corpus, live engine, output channels); the editor owns the views, the window plumbing and references into the processor" width="100%">
 
 *Figure 1. What owns what. A box inside a box is a member its container owns.*
 
-The split follows lifetime. Closing the window destroys the editor and nothing else. That is why `CorpusLoader` and `undoManager` belong to the processor even though only the interface starts an analysis or an edit: a restored project starts an analysis with no editor open.
+A project can reopen with the plugin window closed. The processor still needs to restore the recordings and key assignments before a MIDI note can play its sound. The editor keeps the unfinished choice of a key or a dot. Closing it loses that selection and preserves completed assignments.
 
-The processor never names the editor. The host creates `KitCatPlugin` (`Source/Plugin/`), which derives from the processor and adds `createEditor`. References run from the editor into the processor, taken in the editor's constructor, and never back. The editor learns about a finished analysis from `CorpusLoader`'s change messages, about mapping edits from `NoteMappings::onChanged`, and about the audio thread by draining `AudioUIBridge`.
+The plugin creates the editor and gives it access to the processor. The editor listens for changes to the corpus and assignments. The audio thread reports playback through queues, so it never needs a reference to a window.
 
 ## 2. The processor
 
-The processor's members fall into four layers, each a folder under `Source/Processor/`.
+The processor coordinates four kinds of work. The folders below are relative to `Source/Processor/`.
 
-| Layer | Members | Folder | Thread |
-|---|---|---|---|
-| 1. Settings | `parameters`, `settings`, `colourPresets`, `undoManager`, `noteMappings`, `patchFiles` | `Document/` | message; parameter values and `noteMappings.sliceFor` are also read on audio |
-| 2. Corpus | `corpusLoader`, `corpusPublisher` | `Corpus/`, with the analysis in `Corpus/Analysis/` | analysed on a worker, published on message, read on audio |
-| 3. Live engine | `liveInput`, `targetAnalyser`, `targetMatcher`, `slicePlayer` | `Playback/` | audio |
-| 4. Output channels | `audioUIBridge` | `Channels/` | written on audio, read on message |
+| Responsibility | Folder | When it runs |
+|---|---|---|
+| Save settings and MIDI assignments | `Document/` | The message thread edits the document. Playback reads individual values. |
+| Prepare and publish recordings | `Corpus/` | A worker analyses files. The message thread publishes the result. |
+| Match input and mix sounds | `Playback/` | The audio thread processes each block. |
+| Report playback to the window | `Channels/` | The audio thread writes events. The editor reads them on a timer. |
 
 ### 2.1 Settings
 
-The settings are what a project saves. `parameters` is a `juce::AudioProcessorValueTreeState` built from the table in `Parameters`, and its state tree, `settings`, holds each host parameter as a `PARAM` child. Three more values are properties of `settings` rather than parameters: `CorpusPath`, the analysed file or folder; `MidiMappings`, which slice each MIDI note plays; and `MidiLearn`.
+The processor saves the control values, the location of the recordings, MIDI assignments, the Learn setting, colour presets and patch information. It also saves the analysis needed to find the same slices again. The audio stays in the original files.
 
-`NoteMappings` keeps the mappings as text in `MidiMappings`, because that is what an undo and a saved state can hold, and copies them into atomics for the audio thread. Every edit, undo, redo and restored state arrives through one listener on that property.
+A key assignment has two readers. Undo and project restore need the whole set of assignments. Playback needs the answer to one question at the instant a note arrives. `NoteMappings` listens to the saved mapping property and updates an atomic slice number for each key. Editing, undoing and restoring all update playback through that listener.
 
-`getStateInformation` also saves the published corpus's analysis as JSON (`AnalysisData`), so a project reopens the corpus it was saved with instead of analysing it again.
+A host can request a save from another thread. `JuceKit::StateCopy` keeps a copy built on the message thread, where the editable document lives. A save can fall back to the previous complete copy if a refresh takes too long. The processor writes the current parameter values into the copy before serialising it.
 
-A host may ask for the state on a thread of its own while the message thread edits it. `stateCopy` (`JuceKit::StateCopy`) keeps a copy built on the message thread, and `getStateInformation` hands that thread the copy with the parameters' current values written into it.
-
-A patch is that same saved state in a file. `patchFiles` (`JuceKit::PatchFiles`) names the file the state belongs to, keeps the recent list and tracks unsaved edits to `settings` and `colourPresets`. `savePatchFile`, `loadPatchData` and `clearState` are the processor's file operations, declared by `JuceKit::PatchStore`; `KitUI::PatchControls` in the editor calls them. SequenceTree uses the same classes.
+A patch uses the same state as a host project. `KitUI::PatchControls` handles the user's file choices and prompts. `JuceKit::PatchFiles` remembers the destination and tracks unsaved edits. The processor implements `JuceKit::PatchStore` because only Kit-Cat knows how to validate and restore its own contents.
 
 ### 2.2 Corpus
 
-The audio thread cannot wait for an analysis or read a corpus that is still being built. This layer analyses on a worker thread and hands the audio thread only finished corpora.
+When the user chooses a recording, `CorpusLoader` takes a copy of the analysis settings and requests a fade of playing slices. It gives the work to a background thread. The map stays visible but cannot trigger a slice while the request is pending.
 
-1. `CorpusLoader::startJob` reads the analysis settings into a `CorpusAnalysis`, fades playback out and gives the job to a `JuceKit::LatestJob`, which stops any earlier job and runs the new one on a single worker thread.
-2. `CorpusAnalysis::analyse` runs on that thread. `SliceAnalysis` reads each file to mono at 44.1 kHz, the one corpus rate, and cuts it into slices at onsets or as grains, each with its mean MFCCs and pitch. `MapLayout`, a port of FluCoMa's UMAP, places the slices on a 2D map. `finish` builds the `CorpusIndex` that live matching searches and checks the result.
-3. The finished `Result` returns to the message thread. `CorpusLoader` publishes it through `corpusPublisher`, a `JuceKit::SnapshotPublisher`. A job that a newer one replaced is never reported. A failed analysis leaves the last corpus in place.
+1. `SliceAnalysis` converts each recording to mono at 44.1 kHz. It cuts at detected attacks or at regular intervals and measures pitch and timbre within each slice.
+2. `CorpusAnalysis` uses those measurements in two ways. `MapLayout` places similar sounds near one another for browsing. `CorpusIndex` organises the measurements for fast comparison with live audio. Changing the map layout can move the dot the user clicks without changing how close a match sounds.
+3. `JuceKit::LatestJob` delivers the latest request's result on the message thread. Earlier work can stop when it detects that its result is no longer needed. Even if it finishes, it cannot replace the newer choice. A failed analysis leaves the previous corpus published.
 
-Restoring a saved analysis reads the audio again but skips slicing and UMAP, so the map comes back exactly as saved. A superseded job stops early, because every step checks `shouldStop`.
+Reopening a project reads the audio files again. A usable saved analysis restores the slice boundaries and map positions. If that fails and the recordings can still be located, Kit-Cat tries a fresh analysis and warns that a key can now play a different sound.
 
 ### 2.3 Live engine
 
-The live engine runs inside `processBlock`, which is declared `noexcept [[clang::nonblocking]]`: it never allocates, locks or waits. An **audio block** is the stretch of audio the host passes in one call. One block, in order:
+The host supplies one **audio block** per call to `processBlock`. The processor must finish it without allocating memory, locking or waiting for the editor.
 
-1. The publisher's `BlockScope` loads the current corpus and keeps it alive until the block ends.
-2. `SlicePlayer::beginBlock` takes the corpus, the crossfade and slice length, and the commands the message thread queued.
-3. `runSamples` walks the block in time order. MIDI events due at a sample are handled first: a note-on that `NoteMappings` maps starts its slice. With live matching on, each input sample, mixed to mono, then goes into `LiveInput`.
-4. When `LiveInput` completes a hop (256 samples at 44.1 kHz), `TargetAnalyser` describes the last 1024 samples. Above the input gate, `TargetMatcher` picks a slice and `SlicePlayer` starts it as a grain at that sample.
-5. `SlicePlayer::endBlock` renders the rest of the block. The output holds only the grains and slices; the input is never passed through.
-
-Because each sound starts at its own sample, the block size never changes when a sound is heard (section 6).
+1. The processor takes the current corpus for the entire block. `SlicePlayer` reads the queued map requests and drops voices that belong to a replaced corpus.
+2. The processor handles MIDI notes in sample order. With live matching enabled, it also mixes the input channels to mono and feeds the result to `LiveInput`.
+3. Every 256 samples at the analysis rate, `TargetAnalyser` measures the last 1024 samples. This interval between measurements is a **hop**. The windows overlap, and their timing continues across host block boundaries.
+4. If the input reaches the gate threshold, `TargetMatcher` compares timbre and, when both pitches are reliable, pitch. It can penalise recent choices. Variation determines how many of the best candidates take part in a weighted draw. The chosen slice's position tells the editor where to show the match.
+5. Each time a sound starts, `SlicePlayer` renders the mix up to that sample before adding the new voice. It renders the remaining samples at the end of the block. The host receives the mix of recorded sounds. The live input only guides the choice.
 
 ### 2.4 Output channels
 
-The `AudioBuffer` goes back to the host. `AudioUIBridge` carries what was played to the editor through three `JuceKit::CommandFifo` queues: pucks, flashes and MIDI note events. A full queue drops what follows rather than block, which is what happens while no editor is open.
+Playback sends the audio buffer to the host and reports activity to the editor through `AudioUIBridge`. Separate queues carry the live match position, flashes for triggered slices and incoming MIDI notes. If one fills, the writer drops new events for that queue. The sound continues, but the editor can miss a highlight or a note intended for Learn.
 
 ## 3. The editor
 
-`KitCatAudioProcessorEditor` holds four views and the rules that connect them:
+The editor connects four views. `CorpusBar` starts a load and displays its progress. `ParameterPanel` shows one group of controls at a time over the map, so changing the panel width leaves the dots in place. `CorpusMap` lets the user explore those dots and shows which slices are playing. `KeyboardBar` shows the assignments and the key currently selected for editing.
 
-| Member | Job |
-|---|---|
-| `corpusBar` (`CorpusBar`) | load, analyse again, settings, the loader's status, and KitUI's `PatchControls` to name, save and open patches |
-| `parameterPanel` (`ParameterPanel`) | every parameter, in three sections shown one at a time from its `SectionBar`, with a resizable width |
-| `corpusMap` (`CorpusMap`) | the map: one dot per slice, the live puck and flashes, mouse and keyboard playback |
-| `keyboardBar` (`KeyboardBar`) | the keys, octave buttons, status, Learn, Unmap and Clear all |
-| `mappingSession` (`MappingSession`) | the rules that turn clicks and received notes into edits of `noteMappings` |
+The map and the keyboard share a decision. When the user chooses a sound, should Kit-Cat simply play it or also change a key assignment? `MappingSession` makes that decision because it can see the selections in both views.
 
-The views hold no logic of their own; each reports gestures through callbacks the editor assigns. A slice picked on the map goes to `SlicePlayer` as a `Play` command. Clicks on the map and keys, and received MIDI notes, go to `MappingSession`, which returns a `Result` that the editor's `apply` shows. A key and a slice become a mapping whichever the user chooses first, and every edit is one undo step.
+### Assigning a sound to a key
 
-The editor's 60 Hz timer drains `AudioUIBridge`: pucks and flashes into the map, note events onto the keys and into `MappingSession::noteReceived`. The theme, the interface zoom and the generic components come from KitUI, the component library of the [JuceKit](https://github.com/EliBaumgardner/JuceKit) submodule; zoom and theme colour are saved per computer, not in the project.
+Clicking a dot asks to hear the slice and selects it for assignment. Dragging over another dot only asks to hear it. The keyboard makes a similar distinction between the key pressed first and the keys crossed during a drag. `MappingSession` uses that distinction to let the user listen without overwriting assignments.
+
+Suppose the user selects an unassigned snare slice, enables Learn and plays a MIDI key that already triggers a kick. The audio thread looks up the key immediately and plays the kick. The editor later reads the note from its queue. With the snare selected and no key selected, Learn changes the assignment. The next press after that edit plays the snare.
+
+Closing the editor removes the timer that processes Learn events. Existing mappings still play because the processor owns them. [MappingSessionTests](../Tests/Unit/MappingSessionTests.cpp) exercises the selection rules and [EditorWiringTests](../Tests/Integration/EditorWiringTests.cpp) checks how the views apply them.
 
 ## 4. How the parts talk
 
-The threads never call into each other. Each crossing goes through an atomic, a lock-free queue, or a finished job's ready flag, which the message thread watches.
+The worker can take seconds to analyse a folder. The audio thread needs a usable answer at the start of the next block. The message thread connects them by publishing a finished corpus and keeping earlier versions alive while playback can still read them.
 
 <img src="media/architecture-dataflow.svg" alt="Data flow across the worker thread, the message thread, the lock-free hand-off and the audio thread" width="100%">
 
 *Figure 2. The paths between the worker thread, the message thread and the audio thread.*
 
-1. **Load to analysis.** `CorpusBar` calls `CorpusLoader`, which queues a job on the worker. `LatestJob` picks up the finished `Result` on the message thread.
-2. **Analysis to sound.** `corpusPublisher.publish` stores the new corpus behind an atomic pointer, and the next block loads it. The editor hands the map the same corpus.
-3. **Settings to sound.** A parameter's raw value is an atomic that `processBlock` reads each block, whether the panel or host automation set it.
-4. **Map or key to sound.** The editor pushes `Play` into `SlicePlayer`'s `commands` queue; `CorpusLoader` pushes `FadeOutAll` when a job starts.
-5. **MIDI note to sound.** `processBlock` reads `NoteMappings::sliceFor` and starts the slice itself, at the note's sample in the block it arrived in.
-6. **Mapping edits.** `NoteMappings` writes `MidiMappings` through `undoManager`; its listener updates the atomics `processBlock` reads and calls `onChanged`, which redraws the keys.
-7. **Sound to screen.** `processBlock` pushes into `AudioUIBridge`, and the editor's timer drains it.
+### Replacing a corpus during playback
 
-The audio thread never frees a corpus. `blockEpoch` is odd while a block runs. `publish` frees a replaced corpus at once when the epoch is even, and otherwise parks it until `collectRetired`, on the message thread, sees the block has ended. The overview of `JuceKit::SnapshotPublisher` gives the details; the RealtimeSanitizer test enforces the rule (section 8).
+Suppose the matcher has chosen slice 12 and a new analysis finishes before the player starts it. The current block still holds the old corpus. The player reads slice 12 from the same recordings the matcher searched. The next block sees the replacement and clears voices that refer to the old recordings.
+
+`JuceKit::SnapshotPublisher` lets the message thread tell whether a block could still hold the previous version. Between blocks it can release that version immediately. During a block it keeps the old version until the block has ended, so the audio thread never has to free the recordings. [PlaybackTests](../Tests/Unit/PlaybackTests.cpp) checks both timings.
+
+Individual commands have different requirements. A queue preserves their order and can fill up. An atomic parameter only needs to hold its current value. That is why a new pitch weight can replace an older one directly while the editor sends separate requests to play successive sounds.
 
 ## 5. What FluCoMa does, and what is written here
 
@@ -113,38 +111,34 @@ The audio thread never frees a corpus. `blockEpoch` is odd while a block runs. `
 
 ## 6. Latency
 
-`LiveMatchingTests` measures these at 44.1, 48 and 96 kHz with blocks of 64, 512 and 1000 samples.
+Three intervals matter when listening for the response to a new sound.
 
-- **Trigger:** a grain starts where the first hop after the input's onset completes: within 256 samples at 44.1 kHz (5.8 ms, 2.9 ms on average) at any host rate, plus a sample or two of resampling. Block size makes no difference.
-- **Host:** add the audio interface's buffers. The plugin reports no latency of its own.
-- **Matching:** the first grain is chosen from a 23 ms window that still holds mostly what came before the onset. The next three hops see more of the new sound.
-- **Envelope:** a grain's Hann window reaches full level halfway through, 30 ms into a 60 ms grain. This is the largest part of the latency you hear.
+- **Time to the first grain.** The processor can start a grain at the next analysis hop that clears the input gate. At 44.1 kHz a hop takes about 5.8 ms. [LiveMatchingTests](../Tests/Integration/LiveMatchingTests.cpp) checks that a test tone produces output within one hop plus a small resampling allowance across several host rates and block sizes.
+- **Time to recognise the sound.** The first comparison uses a 23 ms window that still contains samples from before the attack. Later hops include progressively more of the new sound, so the best match can change after the first grain starts.
+- **Time for a grain to reach full level.** The volume rises and falls along a Hann window. A 60 ms grain reaches its peak after 30 ms, even if the processor started it immediately.
+
+The audio interface adds its own buffering. The plugin reports no additional latency to the host.
 
 ## 7. Modules and layers
 
-Kit-Cat is built from C++23 named modules with Homebrew's LLVM clang. Each module is one static library, and a library links only the libraries below it, so the compiler refuses an import against the direction.
+[Modules](Modules.md) describes the responsibilities and import relationships of the C++ modules. [JuceKit.json](../JuceKit.json) names their folders and dependencies. The build discovers partitions in those folders and generates each module's public interface.
 
-[Modules](Modules.md) says what each module holds and imports.
+The processor can use JuceKit's queues and patch handling without depending on its controls. The `SourceLayers` test rejects uses of `KitUI::` and imports of JUCE interface headers under `Source/Processor/`. It also catches dependencies that lead back to the folder where they started.
 
-No module includes a JUCE or FluCoMa header. They come from three headers, which JuceKit compiles once each as header units because a file imports them:
+External libraries enter through header units. These make macros available in the importing file, which matters for JUCE platform checks. Import JUCE before testing a `JUCE_` macro or the compiler can silently leave out the code for that platform.
 
-| Header | Holds | Imported by |
-|---|---|---|
-| `JuceKit/JuceProcessor.h` | JUCE's core, data, graphics, audio and audio-format modules | the analysis and the processor |
-| `JuceKit/JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules | the editor, the plugin and the tests |
-| `Libraries/FluCoMa.h` | the FluCoMa algorithms and Eigen headers Kit-Cat uses | the analysis, `TargetAnalyser` and their tests |
+| Header unit | Use |
+|---|---|
+| `JuceKit/JuceProcessor.h` | Audio, graphics and data types for analysis and playback |
+| `JuceKit/JuceInterface.h` | Windows and controls for the editor and plugin |
+| [Libraries/FluCoMa.h](../Source/Libraries/FluCoMa.h) | Analysis algorithms and Eigen types for file analysis and live input |
+| `JuceKit/Catch2.h` | Test registration and assertions |
 
-A file imports one with `import "JuceKit/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The layer check holds a file to the library headers its imports reach, so a processor or analysis file that imports `JuceInterface.h` fails `SourceLayers`. The processor may import `JuceKit.Core`, but the check refuses it every `KitUI::` name. The tests take Catch2 from `JuceKit/Catch2.h` the same way; nothing in `CMakeLists.txt` names a header unit. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
-
-`JuceKit.json` lists the modules, and the build finds each module's files by their module lines. It writes each module's primary interface, the file `import KitCat.Processor;` reads, from the module's exported partitions, and CMake stops with an error if a file declares that interface by hand. Adding a class is writing its `.cppm` and `.cpp`. The `.cpp` receives everything the module's `.cppm` files import, so it imports only what they do not supply, such as a header whose macros it uses, and `SourceLayers` reports a module import that repeats; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
-
-`KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
-
-Inside the modules, no two folders may depend on each other, directly or through others. JuceKit's `CheckLayers.py` (ctest's `SourceLayers`) fails on such a cycle, and on a `Processor` folder that includes JUCE's interface modules or KitUI (`external` in the `"layers"` section of `JuceKit.json`). Two dependencies differ from the order of section 2: `Corpus` depends on `Document`'s `CorpusPath`, which `CorpusLoader` writes, and `Document` on `Playback`, because `Parameters` takes the slice length and crossfade ranges from `SlicePlayer`.
+To inspect the slices and map positions for a recording without running the plugin, build `KitCatProbe`. It links the analysis library and runs it from the command line.
 
 ## 8. Tests
 
-Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration tests, which run parts together through files, the message loop or `processBlock`, are in `Tests/Integration/`. Shared setup is the `KitCat.TestSupport` module in `Tests/Support/`.
+Start in `Tests/Unit/` for a decision one component makes. Use `Tests/Integration/` when the result depends on several components, files on disk, the message loop or a host audio block. The shared setup in `Tests/Support/` provides known signals, synthetic corpora and host parameter changes.
 
 | Test | Checks |
 |---|---|

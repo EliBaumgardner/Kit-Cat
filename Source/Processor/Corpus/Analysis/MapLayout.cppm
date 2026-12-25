@@ -5,10 +5,10 @@ import "Libraries/FluCoMa.h";
 import std;
 
 /*
-    MapLayout turns measurements of recorded sounds into positions on a two-dimensional map. It
-    uses UMAP to keep similar sounds near each other. Building the map can take several seconds.
-    If the user chooses another recording, train checks shouldStop during the calculation and
-    returns an empty result so work on the next map can start.
+    MapLayout gives each recorded slice a position on the two-dimensional map. It uses UMAP to keep
+    slices with similar sound measurements near one another. Kit-Cat can interrupt this calculation
+    when the user chooses another recording, so the replacement need not wait for an obsolete map to
+    finish.
 */
 
 export class MapLayout

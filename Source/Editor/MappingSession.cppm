@@ -7,13 +7,10 @@ import std;
 import :KeyboardBar;
 
 /*
-    MappingSession pairs a recorded slice with the key that plays it. The user can choose either
-    first. With Learn on, an incoming MIDI note can complete the assignment when a slice is
-    selected and no key is selected. With Learn off, incoming notes only play existing
-    assignments.
-
-    Loading another recording clears the selected slice because the same number can identify a
-    different sound.
+    MappingSession decides when a gesture assigns a slice of recorded audio to a MIDI key. It
+    remembers the current selection so the user can choose the key or the slice first. With Learn
+    enabled, an incoming note can complete a pending assignment. Playback has already handled that
+    note, so the editor changes what the key will play next time.
 */
 
 export class MappingSession

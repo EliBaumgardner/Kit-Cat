@@ -1,8 +1,8 @@
-# Modules
+# Kit-Cat modules
 
-Kit-Cat is built from C++23 named modules. A module is a folder of classes that is compiled into its own static library. Other code uses it with one line, such as `import KitCat.Processor;`, and sees only what the module marks `export`.
+To change how Kit-Cat cuts recordings, start in **Analysis**. To change which slice answers a sound, start in **Processor**. To change what a click on the map means, start in **Editor**. **Plugin** creates the window for the host.
 
-This page says what each module is for. [Architecture](Architecture.md) follows the audio, the corpus and an edit through them.
+[Architecture](Architecture.md) follows one recording from analysis to playback. This page shows which modules can use each other's declarations.
 
 | Module | Folder | Imports |
 |---|---|---|
@@ -17,13 +17,13 @@ Imports go one way. The processor never imports the editor, and the analysis imp
 
 ## KitCat.Analysis
 
-Turns audio files into a corpus. `SliceAnalysis` cuts each file into slices and describes each slice with FluCoMa. `MapLayout` lays the slices out on a 2D map, and `CorpusIndex` builds the index that live matching searches. `CorpusAnalysis` runs the whole analysis, and saves and loads it.
+The analysis module turns recordings into playable slices. It produces both the map positions a musician can browse and the search index the processor needs for live matching. It can also reopen a saved analysis without choosing new slice boundaries.
 
-The analysis runs on a worker thread, never on the audio thread. It imports no other Kit-Cat module, so the command-line program `KitCatProbe` can run it on its own.
+The plugin runs analysis on a worker thread. The module has no dependency on playback or the editor, so the command-line program `KitCatProbe` can run the same analysis on its own.
 
 ## KitCat.Processor
 
-The plugin instance without its window. `KitCatAudioProcessor`, in `PluginProcessor.cppm`, is what the host creates. Below it are four layers, each a folder:
+`KitCatAudioProcessor` owns the state and sound of a plugin instance even when its window is closed. It coordinates four areas.
 
 - **`Corpus/`** loads a corpus in the background and publishes it to the audio thread. The `Analysis/` folder inside it is the module `KitCat.Analysis`.
 - **`Document/`** is the saved state: the settings and the key mappings.
@@ -32,7 +32,7 @@ The plugin instance without its window. `KitCatAudioProcessor`, in `PluginProces
 
 ## KitCat.Editor
 
-The plugin's window. `KitCatAudioProcessorEditor`, in `PluginEditor.cppm`, holds the four views: `CorpusBar`, `ParameterPanel` with its `SectionBar`, `CorpusMap` and `KeyboardBar`. `MappingSession` holds the rules for mapping keys to slices. Only the plugin module and the tests import it.
+The editor turns gestures into playback requests and document edits. `MappingSession` remembers a partially completed key assignment while the window is open. The processor keeps the completed assignment so a MIDI keyboard can play it after the window closes.
 
 ## KitCat.Plugin
 
@@ -40,11 +40,11 @@ Joins the processor and the window. `KitCatPlugin` derives from `KitCatAudioProc
 
 ## KitCat.TestSupport
 
-Setup that more than one test file uses: audio files and signals (`TestAudioFiles`), made-up corpora (`TestCorpus`), and a processor driven as a host drives it (`TestProcessor`).
+Setup that more than one test file uses: audio files and signals (`TestAudioFiles`), made-up corpora (`TestCorpus`), and host parameter changes expressed in control units (`TestProcessor`).
 
 ## JuceKit.Core
 
-The parts Kit-Cat shares with SequenceTree, from the [JuceKit](https://github.com/EliBaumgardner/JuceKit) submodule. Its namespace `KitUI` holds window components, and its namespace `JuceKit` holds what a processor uses, such as patch files, background jobs and the queues between threads. The processor may use no `KitUI` name; the keys its settings are saved under are `JuceKit::InterfaceIdentifiers`.
+The parts Kit-Cat shares with SequenceTree, from the [JuceKit](https://github.com/EliBaumgardner/JuceKit) submodule. Its namespace `KitUI` holds window components, and its namespace `JuceKit` holds what a processor uses, such as patch files, background jobs and the queues between threads. The processor can use `JuceKit::InterfaceIdentifiers` to save palette entries without importing the controls that edit them.
 
 ## How a module is put together
 

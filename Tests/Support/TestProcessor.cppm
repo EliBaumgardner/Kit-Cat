@@ -6,10 +6,9 @@ import KitCat.Processor;
 import std;
 
 /*
-    setParameter lets a test use a control's normal units, such as milliseconds for a duration. It
-    converts that value to the range from zero to one expected by the music application and
-    reports the change through the same path as a control adjustment. parameterValue reads the
-    setting back in its original units.
+    TestProcessor lets tests change a Kit-Cat parameter through the host interface while expressing
+    the expected result in the control's own units. A test can set and read a duration in
+    milliseconds even though the host sends a value between zero and one.
 */
 
 export void  setParameter      (KitCatAudioProcessor& processor, const juce::Identifier& id, float value);

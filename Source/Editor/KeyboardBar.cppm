@@ -5,10 +5,9 @@ import JuceKit.Core;
 import std;
 
 /*
-    KeyboardBar lets the user assign a recorded sound to a MIDI key. Pressing a key can change its
-    assignment. Dragging across other keys plays the sounds already assigned to them. Treating
-    each crossing as a new press would overwrite those assignments while the user was listening to
-    them.
+    KeyboardBar shows which MIDI keys have sounds assigned and lets the user play them on screen. It
+    distinguishes the first press from keys crossed during a drag, so MappingSession can let the
+    user audition a row of sounds without reassigning each key.
 */
 
 export class KeyboardBar : public KitUI::Bar

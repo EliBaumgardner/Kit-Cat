@@ -1,6 +1,8 @@
 # Kit-Cat
 
-Kit-Cat is a real-time audio mosaicing instrument: it rebuilds a live input out of short pieces of your own samples. You give it a folder of sounds and play or sing into it, and it plays the piece of those sounds that most resembles the input's timbre and pitch. A voice fed into a corpus of drum hits comes out as drum hits that rise and fall with the voice. Nothing of the input itself is heard.
+Kit-Cat rebuilds live sound from your own recordings. Load a folder of drum hits and sing into the input. You hear the drums follow your voice as Kit-Cat chooses short pieces with a similar tone and pitch. The microphone guides playback. Only the recordings reach the output.
+
+You can also explore those sounds on a map or assign them to MIDI keys. All three ways of playing can sound together.
 
 It runs as a standalone app, an AU and a VST3, written in C++23 modules with [JUCE](https://juce.com/) and [FluCoMa](https://www.flucoma.org/).
 
@@ -13,11 +15,11 @@ brew install llvm ninja
 git clone https://github.com/EliBaumgardner/Kit-Cat.git
 cd Kit-Cat
 git submodule update --init
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target KitCat_Standalone
+cmake -B cmake-build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build cmake-build-release --target KitCat_Standalone
 ```
 
-The app lands in `build/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`. Build `KitCat_Tests`, then run `ctest --test-dir build --parallel`.
+The app lands in `cmake-build-release/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`. Build `KitCat_Tests`, then run `ctest --test-dir cmake-build-release --parallel`.
 
 Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files, patches and the plugin's audio processing.
 
@@ -25,36 +27,34 @@ The live engine runs on the audio thread without allocating, locking or waiting,
 
 ## How it works
 
-1. **Analysis.** Loading a corpus cuts each file into slices, either at the start of each sound or as fixed-length grains. Each slice's timbre and pitch are measured, and the slices are laid out on a 2D map with similar sounds close together. This runs in the background and takes a few seconds. A file that cannot be read is left out, and the status line names it.
-2. **Matching.** Every 5.8 ms, the last 23 ms of input is measured the same way, and one of the closest slices starts as a short grain. The grains overlap, so the output is continuous.
-3. **The map.** Each slice is a dot, coloured by its position, so similar sounds share a colour. A puck marks where the live input lands and the dots that answer it flash. Dragging the mouse across the map plays the nearest dot, crossfading from one to the next. Scroll pans, pinch or Shift+scroll zooms around the cursor, and a double-click shows the whole map. With the map focused, the arrow keys move between dots and Return plays and selects one; screen readers announce the focused dot.
-4. **The keyboard.** The keys along the bottom of the map can each be mapped to a dot. A mapped key plays that dot's slice, from the mouse or from a MIDI keyboard. See [Playing slices from keys](#playing-slices-from-keys).
+The recordings you load form a **corpus**. Kit-Cat analyses them in the background, cutting each file into playable sections called **slices**. It can follow the attacks of individual sounds or cut at regular intervals through sustained material. If a file cannot be read, the status line names it.
 
-Live input, the map and the keys can play at the same time.
+**Live input** chooses slices by sound. About every 6 ms, Kit-Cat compares the latest 23 ms of input with the slices. Above the input gate it plays a short grain from a close match. Overlapping grains turn those choices into a continuous sound. Increase **Variation** to hear more alternatives for the same input.
+
+**The map** shows a dot for each slice. Similar sounds tend to sit near each other. A marker follows the live matches and the chosen dots flash. Click a dot to play and select it. Drag across other dots to hear them without changing the selection. Scroll to pan, pinch or use Shift+scroll to zoom around the pointer, and double-click to see the whole map. The arrow keys move focus and Return or Space plays and selects the focused slice.
+
+**The keyboard** lets you return to a sound by assigning its dot to a key. The on-screen piano and incoming MIDI notes use the same [assignments](#playing-slices-from-keys).
 
 ## Getting started
 
-1. Open the standalone app you built, in `build/KitCat_artefacts/Release/Standalone/`.
-2. In **Options → Audio/MIDI Settings**, choose your microphone or interface as the input.
+1. Open the standalone app you built, in `cmake-build-release/KitCat_artefacts/Release/Standalone/`.
+2. In **Audio/MIDI Settings** under **Options**, choose your microphone or interface as the input.
 3. Click **Load a sample or a folder** and pick your samples. The dots appear when analysis finishes.
 4. Set **Match live input** to **On** and make a sound.
 
-Short, varied material makes the best corpus: drums, speech, textures, or an instrument played many ways. A single sustained note leaves little to choose from.
+Try a mix of drum hits, spoken syllables or different ways of playing one instrument. A single sustained note leaves little to choose from.
 
 ## Playing slices from keys
 
-The keyboard along the bottom of the map has a key for each MIDI note. A key mapped to a dot plays that dot's slice, and a MIDI keyboard plays the same keys. A mapped key shows a small dot in its slice's colour. At first the keyboard shows C2 to C6. The two octave buttons beside the range shift the keys shown down or up by one octave. Mappings outside the range stay, and a MIDI note plays its slice whether or not its key is shown.
+Each MIDI key can play one slice. Several keys can share the same slice. A coloured dot marks each assigned key. The octave buttons change the range you see without changing what a MIDI keyboard can play.
 
-**Making a mapping.** Either way round works:
+**Assign a sound with the mouse.** Click a dot and then a key, or click a key and then a dot. The status line confirms the assignment. The pair stays selected. Clicking a different dot changes what the selected key plays. Clicking a different key assigns the selected dot to that key, replacing any previous assignment.
 
-- Click a dot, then click a key or play a key on your MIDI keyboard.
-- Click a key, then click a dot.
+**Learn from MIDI.** With the editor open and **Learn** on, select an unassigned dot so that no key is selected. Play a MIDI note to assign it. If that note already played another sound, you may hear the old sound on this press. Play the note again to hear the new assignment. Turn Learn off to play without making assignments.
 
-The status line beside the range says what happened. The key and the dot stay selected afterwards. Clicking another dot moves the selected key to it. While a dot is selected, clicking any other key maps that key to the dot as well, even a key that already plays another dot, so one dot can have several keys, but a key has only one dot. A MIDI note maps the same way, as long as no key is selected and **Learn** is on; turn **Learn** off to play mapped notes from a MIDI keyboard without mapping any.
+**Listen without editing.** Drag across the on-screen keys to hear existing assignments. An incoming MIDI note starts its slice at the note's velocity. Letting go turns off the key highlight. The sound continues to the end of its slice or the duration set by **Slice length**.
 
-**What a mapped key does.** It plays its slice from the start, at the loudness of the key's velocity. The slice plays to its end, or for **Slice length** if that is set, so letting go of the key does not stop it. Keys can sound together, the dot flashes, and the key lights while you hold it on a MIDI keyboard. With no dot selected, clicking a mapped key with the mouse plays it and selects its dot. Dragging across the keys plays each mapped key the mouse passes over and maps nothing.
-
-**Unmapping.** Right-click a key to unmap it. **Unmap** unmaps the selected key; clicking a mapped dot selects the lowest key that plays it. **Clear all** unmaps every key.
+**Remove an assignment.** Right-click a key, or select it and click **Unmap**. Selecting a mapped dot with no key selected highlights the lowest key that plays it. **Clear all** removes every assignment.
 
 **Undo.** Cmd+Z undoes a mapping, an unmapping or a settings change, and Cmd+Shift+Z redoes it.
 
@@ -62,7 +62,7 @@ The status line beside the range says what happened. The key and the dot stay se
 
 ## Settings
 
-Analysis settings apply when you click **Analyse again with the current settings**; the others apply immediately. Every setting is a plugin parameter saved with the project; the live input and playback settings can also be automated from the host.
+The project saves every setting below. Click **Analyse again with the current settings** to apply analysis changes to the loaded recordings. Live input and playback settings take effect immediately and support host automation.
 
 | Setting | What it does |
 |---|---|
@@ -73,11 +73,11 @@ Analysis settings apply when you click **Analyse again with the current settings
 | Grain size | In Granular mode, how long each grain is (5 to 2000 ms, 60 ms by default). |
 | Grain hop | In Granular mode, how far apart grains start (5 to 2000 ms, 30 ms by default). |
 | MFCC coefficients | How much detail the timbre measurement keeps. |
-| Map neighbours, Map minimum distance | The map's shape: more neighbours keeps the overall layout, a smaller distance packs similar sounds tighter. |
+| Map neighbours, Map minimum distance | More neighbours give the layout a wider view of the collection. A smaller minimum distance lets similar sounds cluster more tightly. |
 | **Live input** | |
 | Match live input | Turns matching on or off. |
 | Input gate | Input below this level, in dB, plays nothing. |
-| Pitch weight | 0 matches timbre only; 1 weighs pitch as much as possible. |
+| Pitch weight | At 0, only timbre matters. At 1, pitch decides between sounds with reliable pitch estimates. If either pitch is uncertain, Kit-Cat compares timbre. |
 | Variation (Top-K) | How many of the closest slices to pick from at random. 1 always plays the closest. |
 | Repetition penalty | How strongly to avoid slices from the last few grains. |
 | **Playback** | |
@@ -88,12 +88,12 @@ The settings button at the top right holds the theme colour and interface zoom, 
 
 ## Patches
 
-A patch is a file holding everything Kit-Cat needs to come back as you left it: the analysis (the slices and the map), the key mappings, every setting and the colour presets. The patch controls at the top right, beside the settings button, work as SequenceTree's do:
+A patch saves the slice boundaries and map, MIDI assignments, control values and colour presets. Keep the original audio files. Kit-Cat reads the samples from those files when you reopen the patch. The patch controls are in the top bar.
 
-- The name is the patch's file name. Click it to rename the patch; the file is renamed with it.
+- The name is the patch's file name. Click it to rename the patch and its file.
 - The save button saves the patch to its file. It is lit only while there are unsaved changes.
-- The arrow opens the patch menu: the six patches opened or saved most recently, then **open from finder...**, **save as...** and **new patch**, which starts again from the default settings with no corpus and no mappings.
+- The patch menu lists recent files and lets you open a file or save a copy. Choose **new patch** to return to the defaults with no recordings or assignments.
 
-New patches are saved in `~/Music/Kit-Cat/Patches`, with the `.kitcat` extension, as Untitled, Untitled (2) and so on. Opening another patch or starting a new one with unsaved changes asks first whether to save them, discard them or save them as another file; closing that dialog stays on the current patch.
+New patches are saved in `~/Music/Kit-Cat/Patches`, with the `.kitcat` extension, as Untitled, Untitled (2) and so on. Opening another patch or starting a new one with unsaved changes asks first whether to save them, discard them or save them as another file. Dismissing the dialog keeps the current patch open.
 
-A patch keeps the analysis, so opening it gives back the same map and the same slice numbers without analysing the corpus again, as long as the corpus files are still there. If they have changed, the corpus is analysed again and the status line says that mapped keys may now play other slices. A host project saves the same state, and the name of the patch it was on.
+If Kit-Cat cannot reuse the saved analysis, it tries to analyse the recordings again at the saved location. Check the status line before playing. After a fresh analysis, an assigned key can point to a different slice. A host project saves the same state and remembers the patch name.

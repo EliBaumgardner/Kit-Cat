@@ -7,8 +7,9 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    SlicePlayer and JuceKit::SnapshotPublisher<CorpusAnalysis::Result> on their own, without a processor. renderBlocks renders
-    blockCount blocks, calling startSounds at the start of each, and returns every sample.
+    PlaybackTests checks the rendered sound when manually triggered slices and live grains overlap.
+    It also checks when playback can release a replaced collection of recordings, including a
+    replacement that arrives while a block still uses the old samples.
 */
 
 namespace

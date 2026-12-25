@@ -6,9 +6,9 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    Live matching through processBlock: a tone after silence, and how long after its onset the
-    first grain sounds, at several host rates and block sizes. The allowed delay is one hop of the
-    44.1 kHz analysis in host samples (hopInHostSamples), plus the resampler's delay.
+    LiveMatchingTests feeds a drum loop through Kit-Cat to check which sounds answer the input and
+    when they start. Varying the sample rate and block size exposes timing errors that would be
+    hidden if the analysis window always lined up with the host's buffers.
 */
 
 struct DrumLoopFolder

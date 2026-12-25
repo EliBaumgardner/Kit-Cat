@@ -23,8 +23,8 @@ import "JuceKit/JuceProcessor.h";
 #include <flucoma/data/TensorTypes.hpp>
 
 /*
-    FluCoMa.h makes the sound analysis functions from FluCoMa and the matrix types from Eigen
-    available through one import. JuceProcessor comes first because JUCE and the analysis
-    libraries use some of the same Apple system headers. Files such as UMAP.hpp that define
-    non-inline functions stay with their one caller to avoid duplicate definitions.
+    FluCoMa.h brings the audio analysis algorithms and Eigen matrix types used by Kit-Cat into one
+    header unit. Importing JUCE first lets both libraries share the same Apple system declarations.
+    The UMAP reference implementation stays in the comparison test because one of its dependencies
+    defines a function that would otherwise be linked twice.
 */

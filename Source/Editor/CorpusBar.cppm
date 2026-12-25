@@ -7,10 +7,10 @@ import std;
 
 
 /*
-    CorpusBar opens recordings and saved patches. Loading a recording starts a new analysis.
-    Opening a patch restores the instrument's settings, key assignments and saved analysis
-    together. The patch name has its own space in the bar so widening the settings panel does not
-    shorten the name field.
+    CorpusBar gives the user two ways to choose the sounds Kit-Cat plays. Loading a recording starts
+    a new analysis. Opening a patch restores the instrument settings and key assignments as well, so
+    Kit-Cat tries to reuse the saved analysis. The bar shows the progress or failure of either
+    request.
 */
 
 export class CorpusBar : public KitUI::Bar

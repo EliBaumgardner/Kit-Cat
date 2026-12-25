@@ -4,10 +4,10 @@ import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    SliceAnalysis cuts a recording into short playable sections called slices. It can start a
-    slice at each new sound or cut at regular intervals for sustained material. A slice may
-    include silence or noise, so only the portions with a reliable pitch estimate contribute to
-    its pitch.
+    SliceAnalysis cuts one recording into playable slices and measures the timbre and pitch of each.
+    Cutting at the start of each new sound can separate individual drum hits. Regularly spaced cuts
+    give Kit-Cat several places to start playing a sustained note even when there is no second
+    attack.
 */
 
 export class SliceAnalysis

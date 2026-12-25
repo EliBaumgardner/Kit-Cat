@@ -3,9 +3,9 @@ import KitCat.Analysis;
 import std;
 
 /*
-    KitCatProbe: runs CorpusAnalysis on the file or folder named on the command line and prints
-    one line per slice (its file, its start in seconds and its map position), so the analysis can
-    be checked without the plugin. Exit status 1 is a usage error and 2 a failed analysis.
+    KitCatProbe lets a developer inspect how Kit-Cat divides a recording or folder into slices
+    without opening the plugin. It prints the source file, start time and map position of each
+    slice. Exit status 1 indicates a missing argument and 2 indicates an analysis failure.
 */
 
 namespace

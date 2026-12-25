@@ -9,20 +9,9 @@ import KitCat.TestSupport;
 import std;
 
 /*
-    The mapping gestures played on the editor, checking that its wiring turns them into edits of
-    the note mappings, the selection it shows and the sound it starts. The editor is built as a
-    host builds it but never put on the desktop, so no window opens and the tests run the same
-    with the screen locked or in CI.
-
-    A click on a dot or a button goes to that component's own mouseDown and mouseUp, with an
-    event made at the point clicked. A key goes in through the keyboard bar's onKeyPressed and
-    onKeyRightClicked, the bar's whole output: which gesture a key press was is the bar's own
-    concern. Cmd+Z goes to the editor's keyPressed, and the map's own keys to the map.
-
-    dot is where a slice's dot is drawn while the view is neither panned nor zoomed: the map's 0
-    to 1 positions fill the map inside its margin, with y pointing up. renderBlock returns one
-    block's output, which holds what the gestures so far started. The fixture closes the editor
-    as a host does, through editorBeingDeleted.
+    EditorWiringTests checks that the map, keyboard and settings panel work together in a Kit-Cat
+    editor without opening a desktop window. Driving the controls through their callbacks exposes a
+    misrouted gesture even when each control and the mapping rules work in isolation.
 */
 
 namespace

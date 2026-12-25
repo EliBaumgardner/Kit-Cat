@@ -5,9 +5,9 @@ import JuceKit.Core;
 import std;
 
 /*
-    SectionBar lets the user choose the analysis, live matching or playback controls in
-    ParameterPanel. Clicking the active icon again hides the controls but leaves the icons in
-    place. The user can see more of the map and reopen any section with one click.
+    SectionBar is the strip of icons that lets the user switch between analysis, live matching and
+    playback controls. Choosing the open section again hides its controls. The strip stays visible
+    so the user can reopen any section directly from the map.
 */
 
 export class SectionBar : public KitUI::Bar
