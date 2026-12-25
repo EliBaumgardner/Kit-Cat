@@ -1,18 +1,13 @@
 export module KitCat.Processor:Parameters;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    Parameters is the one table of Kit-Cat's sixteen host parameters. Each Spec gives a parameter's
-    ID, name, range and default, the decimal places and suffix ParameterPanel shows, and whether a
-    host may automate it. Analysis settings take effect only at the next analysis, so they are not
-    automatable.
-
-    Each range is what the code reading the setting accepts, such as SliceAnalysis::settingsError.
-    createLayout builds the AudioProcessorValueTreeState layout from specs. A parameter's value is
-    the valueProperty of the PARAM child whose idProperty is the parameter's ID, and ParameterPanel
-    binds its controls to that child.
+    Parameters defines the range, units and starting value of each control so the plugin and the
+    music application agree. The application can automate live settings by changing them as a song
+    plays. The controls that divide recordings and build the map are excluded because they take
+    effect only during a new analysis.
 */
 
 export namespace Parameters

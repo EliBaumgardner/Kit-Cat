@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.TestSupport;
 import std;
@@ -96,7 +97,7 @@ TEST_CASE("an analysis asked to stop returns the stopped error", "[slicing]")
 
 TEST_CASE("a 48 kHz file is resampled to the corpus rate at the same length in time and level", "[slicing]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File file = temporary.folder.getChildFile("tone.wav");
 
@@ -113,7 +114,7 @@ TEST_CASE("a 48 kHz file is resampled to the corpus rate at the same length in t
 
 TEST_CASE("a tone above the corpus rate's Nyquist frequency is filtered out instead of folding back", "[slicing]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File file = temporary.folder.getChildFile("ultrasonic.wav");
 
@@ -129,7 +130,7 @@ TEST_CASE("a tone above the corpus rate's Nyquist frequency is filtered out inst
 
 TEST_CASE("a file whose length no longer matches the expected length is refused before it is read", "[slicing]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File file = temporary.folder.getChildFile("tone.wav");
 

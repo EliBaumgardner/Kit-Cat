@@ -1,6 +1,6 @@
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
-import "Support/Catch2.h";
+import "JuceKit/Catch2.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import std;

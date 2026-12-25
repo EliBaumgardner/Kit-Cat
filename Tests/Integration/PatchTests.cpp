@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.Editor;
@@ -29,7 +30,7 @@ void analyseTone(KitCatAudioProcessor& processor, const juce::File& folder)
 
     processor.corpusLoader.analyse(folder);
 
-    REQUIRE(pumpMessagesUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; }));
+    REQUIRE(JuceKit::MessageLoop::pumpUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; }));
     INFO(processor.corpusLoader.statusText);
     REQUIRE(processor.corpusPublisher.published != nullptr);
 }
@@ -38,12 +39,12 @@ void settle()
 {
     const juce::uint32 end = juce::Time::getMillisecondCounter() + 300;
 
-    (void) pumpMessagesUntil([end] { return juce::Time::getMillisecondCounter() >= end; });
+    (void) JuceKit::MessageLoop::pumpUntil([end] { return juce::Time::getMillisecondCounter() >= end; });
 }
 
 bool waitForLoader(KitCatAudioProcessor& processor)
 {
-    return pumpMessagesUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; });
+    return JuceKit::MessageLoop::pumpUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; });
 }
 
 juce::MemoryBlock readFile(const juce::File& file)
@@ -62,40 +63,12 @@ bool hasChanges(KitCatAudioProcessor& processor)
 
 juce::File patchFile(KitCatAudioProcessor& processor)
 {
-    return juce::File(processor.patchFiles.patch[StateIdentifiers::PatchFile].toString());
-}
-
-template <typename ComponentType>
-ComponentType* findChild(juce::Component& parent)
-{
-    for (juce::Component* child : parent.getChildren()) {
-        if (auto* match = dynamic_cast<ComponentType*>(child)) {
-            return match;
-        }
-
-        if (auto* match = findChild<ComponentType>(*child)) {
-            return match;
-        }
-    }
-
-    return nullptr;
+    return juce::File(processor.patchFiles.patch[JuceKit::PatchIdentifiers::PatchFile].toString());
 }
 
 KitUI::IconButton* findButton(juce::Component& parent, const juce::String& tooltip)
 {
-    for (juce::Component* child : parent.getChildren()) {
-        auto* button = dynamic_cast<KitUI::IconButton*>(child);
-
-        if (button != nullptr && button->getTooltip() == tooltip) {
-            return button;
-        }
-
-        if (auto* match = findButton(*child, tooltip)) {
-            return match;
-        }
-    }
-
-    return nullptr;
+    return KitUI::findComponent<KitUI::IconButton>(parent, [&tooltip](KitUI::IconButton& button) { return button.getTooltip() == tooltip; });
 }
 
 struct HeadlessEditor
@@ -105,7 +78,7 @@ struct HeadlessEditor
         editor.reset(processor.createEditorAndMakeActive());
 
         if (editor != nullptr) {
-            patchControls = findChild<PatchControls>(*editor);
+            patchControls = KitUI::findComponent<KitUI::PatchControls>(*editor);
         }
     }
 
@@ -120,13 +93,13 @@ struct HeadlessEditor
 
     std::unique_ptr<juce::AudioProcessorEditor> editor;
 
-    PatchControls* patchControls = nullptr;
+    KitUI::PatchControls* patchControls = nullptr;
 };
 }
 
 TEST_CASE("a saved patch holds the analysis, the note mappings and the settings, and another processor opens all three", "[patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor saved;
 
@@ -143,7 +116,7 @@ TEST_CASE("a saved patch holds the analysis, the note mappings and the settings,
 
     CHECK(file.existsAsFile());
     CHECK(file.getParentDirectory() == saved.patchFiles.patchFolder);
-    CHECK(file.hasFileExtension(PatchFiles::patchExtension));
+    CHECK(file.hasFileExtension(saved.patchFiles.patchExtension));
 
     KitCatAudioProcessor opened;
 
@@ -161,7 +134,7 @@ TEST_CASE("a saved patch holds the analysis, the note mappings and the settings,
 
 TEST_CASE("an edit marks the patch unsaved, saving clears it, and opening a patch is no edit", "[patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
 
@@ -177,7 +150,7 @@ TEST_CASE("an edit marks the patch unsaved, saving clears it, and opening a patc
 
     setParameter(processor, StateIdentifiers::PitchWeight, 0.25f);
 
-    CHECK(pumpMessagesUntil([&processor] { return hasChanges(processor); }));
+    CHECK(JuceKit::MessageLoop::pumpUntil([&processor] { return hasChanges(processor); }));
 
     REQUIRE(processor.savePatchFile());
 
@@ -225,7 +198,7 @@ TEST_CASE("a file that is not a Kit-Cat patch is refused with a reason and chang
 
 TEST_CASE("a new patch starts from the defaults, with no corpus, no analysis and no mappings", "[patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
 
@@ -239,7 +212,7 @@ TEST_CASE("a new patch starts from the defaults, with no corpus, no analysis and
     settle();
 
     CHECK(processor.corpusPublisher.published == nullptr);
-    CHECK(processor.corpusLoader.savedAnalysis().isEmpty());
+    CHECK(processor.corpusLoader.savedAnalysis.isEmpty());
     CHECK(processor.settings[StateIdentifiers::CorpusPath].toString().isEmpty());
     CHECK(processor.noteMappings.sliceFor(60) == NoteMappings::unmapped);
     CHECK(processor.noteMappings.isLearnEnabled());
@@ -267,21 +240,21 @@ TEST_CASE("two open processors are different untitled patches, and a restored pa
     second.setStateInformation(firstState.getData(), static_cast<int>(firstState.getSize()));
 
     CHECK(patchFile(second) != patchFile(first));
-    CHECK(second.patchFiles.patch[StateIdentifiers::PatchName].toString() == patchFile(second).getFileNameWithoutExtension());
+    CHECK(second.patchFiles.patch[JuceKit::PatchIdentifiers::PatchName].toString() == patchFile(second).getFileNameWithoutExtension());
 }
 
 TEST_CASE("the recent patches list puts the newest first, keeps six and leaves out files that are gone", "[patch]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
-    RecentPatches recent;
+    JuceKit::RecentPatches recent;
 
     recent.listFile = temporary.folder.getChildFile("Recent Patches.txt");
 
     std::vector<juce::File> files;
 
-    for (int index = 0; index < RecentPatches::maximumPatchCount + 1; ++index) {
-        const juce::File file = temporary.folder.getChildFile("patch" + juce::String(index) + PatchFiles::patchExtension);
+    for (int index = 0; index < JuceKit::RecentPatches::maximumPatchCount + 1; ++index) {
+        const juce::File file = temporary.folder.getChildFile("patch" + juce::String(index) + ".kitcat");
 
         REQUIRE(file.replaceWithText("patch"));
 
@@ -291,14 +264,14 @@ TEST_CASE("the recent patches list puts the newest first, keeps six and leaves o
 
     juce::Array<juce::File> listed = recent.files();
 
-    REQUIRE(listed.size() == RecentPatches::maximumPatchCount);
+    REQUIRE(listed.size() == JuceKit::RecentPatches::maximumPatchCount);
     CHECK(listed.getFirst() == files.back());
 
     REQUIRE(files.back().deleteFile());
 
     listed = recent.files();
 
-    CHECK(listed.size() == RecentPatches::maximumPatchCount - 1);
+    CHECK(listed.size() == JuceKit::RecentPatches::maximumPatchCount - 1);
     CHECK_FALSE(listed.contains(files.back()));
 }
 
@@ -318,11 +291,11 @@ TEST_CASE("the patch save button is enabled only while there are unsaved changes
 
     editor.processor.noteMappings.map(60, 0);
 
-    CHECK(pumpMessagesUntil([save] { return save->isEnabled(); }));
+    CHECK(JuceKit::MessageLoop::pumpUntil([save] { return save->isEnabled(); }));
 
     REQUIRE(editor.processor.savePatchFile());
 
-    CHECK(pumpMessagesUntil([save] { return ! save->isEnabled(); }));
+    CHECK(JuceKit::MessageLoop::pumpUntil([save] { return ! save->isEnabled(); }));
 }
 
 TEST_CASE("leaving a patch with unsaved changes asks first, and closing the dialog leaves nothing behind and does not leave", "[editor][patch]")

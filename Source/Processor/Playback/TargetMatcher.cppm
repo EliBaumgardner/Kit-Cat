@@ -1,24 +1,17 @@
 export module KitCat.Processor:TargetMatcher;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import KitCat.Analysis;
 import std;
 
 import :TargetAnalyser;
 
 /*
-    TargetMatcher chooses the corpus slice that answers a window of live input. match finds the
-    candidateCount slices closest to the window's TargetFeatures through CorpusIndex::search, then
-    picks one of them at random, closer ones more likely.
-
-    SliceDistance is the distance: MFCC distance, moved toward the pitch difference in octaves by
-    pitchWeight when both sides have a pitch. A slice among the last few chosen has its distance
-    raised by repetitionPenalty, so live matching does not keep repeating one slice. The recent
-    slices are forgotten when the corpus generation changes.
-
-    match runs on the audio thread for each hop above the input gate and never allocates. A
-    sliceIndex of -1 means the corpus cannot be matched (canMatch): it has no index, another rate,
-    or more coefficients than TargetAnalyser::maximumCoefficients.
+    TargetMatcher chooses a short piece of recorded audio that sounds like the live input. Similar
+    tones are more likely to be chosen. Pitch contributes only if both sounds have a reliable
+    pitch estimate. The repetition penalty makes recently played pieces less likely to recur.
+    Loading a new collection clears that history because the same piece numbers can now identify
+    different sounds.
 */
 
 export class TargetMatcher

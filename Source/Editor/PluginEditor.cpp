@@ -73,12 +73,12 @@ void KitCatAudioProcessorEditor::resized()
 
     const int widestPanel = juce::jmax(ParameterPanel::closedWidth, juce::jmin(ParameterPanel::maximumWidth, bounds.getWidth() - minimumMapWidth));
 
-    panelWidth = juce::jlimit(ParameterPanel::closedWidth, widestPanel, panelWidth);
-
     int shownWidth = ParameterPanel::closedWidth;
 
+    parameterPanel.resizer.limits = { ParameterPanel::closedWidth, widestPanel };
+
     if (parameterPanel.shownSection().has_value()) {
-        shownWidth = panelWidth;
+        shownWidth = parameterPanel.resizer.shownSize();
     }
 
     const juce::Rectangle<int> panelBounds = bounds.withLeft(bounds.getRight() - shownWidth);
@@ -103,7 +103,7 @@ void KitCatAudioProcessorEditor::configureInterface()
 {
     juce::PropertiesFile::Options interfaceSettingsOptions;
 
-    const juce::String themeColourKey = KitUI::InterfaceIdentifiers::ThemeColour.toString();
+    const juce::String themeColourKey = JuceKit::InterfaceIdentifiers::ThemeColour.toString();
 
     const int minimumContentWidth  = KitUI::Theme::windowGutter * 3 + ParameterPanel::narrowestWidth + minimumMapWidth;
     const int minimumContentHeight = KitUI::Theme::windowGutter * 4 + KitUI::Theme::barHeight + KeyboardBar::defaultHeight + minimumMapHeight;
@@ -137,13 +137,10 @@ void KitCatAudioProcessorEditor::wireComponents()
 
     corpusMap.onSlicePicked   = [this](int sliceIndex) { (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::Play, sliceIndex }); };
     corpusMap.onSliceSelected = [this](int sliceIndex) { apply(mappingSession.sliceSelected(sliceIndex)); };
+    noteMappings.onChanged    = [this] { showMappings(); };
 
-    noteMappings.onChanged = [this] { showMappings(); };
-
-    parameterPanel.resizer.onWidthDragged = [this](int newWidth) {
-        panelWidth = newWidth;
-
-        if (! parameterPanel.shownSection().has_value() && newWidth > ParameterPanel::closedWidth) {
+    parameterPanel.resizer.onResized = [this] {
+        if (! parameterPanel.shownSection().has_value() && parameterPanel.resizer.shownSize() > ParameterPanel::closedWidth) {
             parameterPanel.openSection(parameterPanel.lastSection());
         }
 

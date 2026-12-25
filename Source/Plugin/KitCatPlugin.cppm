@@ -1,14 +1,13 @@
 export module KitCat.Plugin:KitCatPlugin;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import KitCat.Processor;
 import std;
 
 /*
-    KitCatPlugin is the object the host creates through createPluginFilter: the processor with its
-    editor attached. The processor never names the editor, so it builds and links on its own, and
-    only this class joins the two. createEditor makes a KitCatAudioProcessorEditor over the
-    processor, and hasEditor is true.
+    KitCatPlugin is the instrument a music application loads. It adds createEditor to the audio
+    processor so the application can open the map and keyboard. Keeping window creation here lets
+    tests run the processor and check its sound without creating a window.
 */
 
 export class KitCatPlugin : public KitCatAudioProcessor

@@ -1,18 +1,7 @@
 module KitCat.TestSupport;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
-
-TemporaryFolder::TemporaryFolder(const juce::String& name)
-    : folder(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(name + "-" + juce::Uuid().toString()))
-{
-    folder.createDirectory();
-}
-
-TemporaryFolder::~TemporaryFolder()
-{
-    folder.deleteRecursively();
-}
 
 bool writeWav(const juce::File& file, const std::vector<float>& samples, double sampleRate)
 {

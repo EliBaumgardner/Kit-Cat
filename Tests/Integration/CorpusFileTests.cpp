@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.TestSupport;
 import std;
@@ -30,7 +31,7 @@ juce::var& sliceField(juce::var& json, int slice, const char* field)
 
 TEST_CASE("a saved analysis loads again after its corpus folder has been moved", "[corpus]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File original  = temporary.folder.getChildFile("Recorded");
     const juce::File moved     = temporary.folder.getChildFile("Elsewhere").getChildFile("Recorded");
@@ -57,7 +58,7 @@ TEST_CASE("a saved analysis loads again after its corpus folder has been moved",
 
 TEST_CASE("an audio file with no samples gives no slices", "[corpus]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File audioFile = temporary.folder.getChildFile("empty.wav");
 
@@ -82,7 +83,7 @@ TEST_CASE("an audio file with no samples gives no slices", "[corpus]")
 
 TEST_CASE("a saved analysis that names another corpus rate, an infinite value or too few slices is refused", "[corpus]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     CorpusAnalysis::Result corpus = makeTestCorpus(20, 13);
 
@@ -114,7 +115,7 @@ TEST_CASE("a saved analysis that names another corpus rate, an infinite value or
 
 TEST_CASE("a damaged analysis file is refused with an error rather than a crash", "[corpus]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File broken = temporary.folder.getChildFile("broken.json");
 
@@ -126,7 +127,7 @@ TEST_CASE("a damaged analysis file is refused with an error rather than a crash"
 
 TEST_CASE("the folder scan skips hidden and resource-fork files, and analysis skips a file it cannot read", "[corpus]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     const juce::File good = temporary.folder.getChildFile("good.wav");
 
@@ -151,7 +152,7 @@ TEST_CASE("the folder scan skips hidden and resource-fork files, and analysis sk
 
 TEST_CASE("an analysis with settings out of range is refused before any file is read", "[corpus]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     CorpusAnalysis analysis;
 

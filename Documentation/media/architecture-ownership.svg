@@ -27,7 +27,7 @@
 <rect x="68" y="366" width="316" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
 <text x="78" y="382" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">  MapLayout layout</text>
 <rect x="410" y="236" width="334" height="166" rx="8" fill="#ffffff" stroke="#8a5cc7" stroke-width="1.4"/>
-<text x="422" y="256" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">CorpusPublisher corpusPublisher</text>
+<text x="422" y="256" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f1f1f" text-anchor="start">corpusPublisher corpusPublisher</text>
 <text x="422" y="272" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">Source/Processor/Corpus · read by the audio thread</text>
 <rect x="422" y="282" width="310" height="24" rx="5" fill="#f2ecfb" stroke="#8a5cc7" stroke-width="1.1"/>
 <text x="432" y="298" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">shared_ptr published</text>
@@ -117,7 +117,7 @@
 <rect x="836" y="668" width="388" height="24" rx="5" fill="#ffffff" stroke="#c7783a" stroke-width="1.1"/>
 <text x="846" y="684" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">AudioUIBridge&amp; audioUIBridge</text>
 <rect x="836" y="696" width="388" height="24" rx="5" fill="#ffffff" stroke="#c7783a" stroke-width="1.1"/>
-<text x="846" y="712" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">CorpusPublisher&amp; corpusPublisher</text>
+<text x="846" y="712" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">corpusPublisher&amp; corpusPublisher</text>
 <rect x="836" y="724" width="388" height="24" rx="5" fill="#ffffff" stroke="#c7783a" stroke-width="1.1"/>
 <text x="846" y="740" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#1f1f1f" text-anchor="start">SlicePlayer&amp; slicePlayer</text>
 <rect x="836" y="752" width="388" height="24" rx="5" fill="#ffffff" stroke="#c7783a" stroke-width="1.1"/>

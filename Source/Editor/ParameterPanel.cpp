@@ -6,69 +6,48 @@ ParameterPanel::ParameterPanel(juce::ValueTree settings, juce::UndoManager& undo
       settings   (settings),
       undoManager(undoManager)
 {
-    const std::array<juce::Component*, 22> children { &analysisHeading, &slicingModeLabel, &slicingModeSelector, &thresholdEditor, &metricLabel, &metricSelector,
-                                                      &minimumSliceEditor, &grainSizeEditor, &grainHopEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor,
-                                                      &liveMatchingHeading, &liveMatchingLabel, &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor, &candidateCountEditor,
-                                                      &repetitionPenaltyEditor, &playbackHeading, &fadeEditor, &lengthEditor };
+    resizer.panelSize = defaultWidth;
 
-    configureLabels();
+    addAnalysisRows();
 
-    formatEditors();
+    addLiveMatchingRows();
 
-    fillSelectors();
+    addNumberRow(playbackView, "Crossfade", StateIdentifiers::FadeMilliseconds);
+    addNumberRow(playbackView, "Slice length", StateIdentifiers::LengthMilliseconds);
 
-    configureSwitch();
+    configureSection(analysisView,     "Analysis",            sectionBar.analysisIcon);
+    configureSection(liveMatchingView, "Live input matching", sectionBar.liveMatchingIcon);
+    configureSection(playbackView,     "Playback",            sectionBar.playbackIcon);
 
-    this->settings.addListener(this);
-
-    for (juce::Component* child : children) {
-        content.addAndMakeVisible(child);
+    for (SectionView* const view : { &analysisView, &liveMatchingView, &playbackView }) {
+        content.addChildComponent(view->heading);
+        content.addChildComponent(view->rows);
     }
 
     addAndMakeVisible(content);
     addAndMakeVisible(sectionBar);
     addAndMakeVisible(resizer);
 
-    configureSections();
+    openSection(Section::Analysis);
 }
 
 void ParameterPanel::resized()
 {
-    const int rowHeight = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuRowHeightRatio);
-    const int spacing   = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuSpacingRatio);
-
-    const int controlIndent = labelWidth + spacing;
-
     const int gutter = KitUI::Theme::windowGutter;
 
     juce::Rectangle<int> bounds = getLocalBounds();
 
-    resizer.setBounds(bounds.removeFromLeft(resizerWidth));
+    resizer.setBounds(bounds.removeFromLeft(KitUI::PanelResizer::thickness));
     sectionBar.setBounds(bounds.removeFromLeft(sectionBarWidth));
     content.setBounds(bounds);
 
     const juce::Rectangle<int> visibleArea = content.getLocalBounds().withTrimmedLeft(sectionGap).withTrimmedRight(gutter).reduced(0, gutter);
 
-    const int layoutWidth = juce::jmax(visibleArea.getWidth(), narrowestSectionWidth);
+    const int sectionWidth   = juce::jmax(visibleArea.getWidth(), narrowestSectionWidth);
+    const int greatestOffset = juce::jmax(0, contentHeight - visibleArea.getHeight());
 
-    const juce::Rectangle<int> area = visibleArea.withLeft(visibleArea.getRight() - layoutWidth);
-
-    const int greatestOffset = juce::jmax(0, contentHeight - area.getHeight());
-
-    scrollOffset = juce::jlimit(0, greatestOffset, scrollOffset);
-
-    contentHeight = placeSection(area, rowHeight, spacing);
-
-    slicingModeLabel.setVisible(slicingModeSelector.isVisible());
-    metricLabel.setVisible(metricSelector.isVisible());
-    liveMatchingLabel.setVisible(liveMatchingSwitch.isVisible());
-
-    slicingModeLabel.setBounds(slicingModeSelector.getBounds().withWidth(labelWidth));
-    slicingModeSelector.setBounds(slicingModeSelector.getBounds().withTrimmedLeft(controlIndent));
-    metricLabel.setBounds(metricSelector.getBounds().withWidth(labelWidth));
-    metricSelector.setBounds(metricSelector.getBounds().withTrimmedLeft(controlIndent));
-    liveMatchingLabel.setBounds(liveMatchingSwitch.getBounds().withWidth(labelWidth));
-    liveMatchingSwitch.setBounds(liveMatchingSwitch.getBounds().withTrimmedLeft(controlIndent).withWidth(toggleWidth));
+    scrollOffset  = juce::jlimit(0, greatestOffset, scrollOffset);
+    contentHeight = placeSection(visibleArea.withLeft(visibleArea.getRight() - sectionWidth));
 }
 
 void ParameterPanel::openSection(std::optional<Section> section)
@@ -98,28 +77,22 @@ void ParameterPanel::openSection(std::optional<Section> section)
 
 void ParameterPanel::paintOverBar(juce::Graphics& graphics)
 {
-    if (! shown.has_value()) {
-        return;
-    }
-
     KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
 
     const juce::Rectangle<float> pane = shownBounds.translated(content.getX(), content.getY()).toFloat();
 
-    const float thickness = KitUI::Theme::borderThickness;
-    const float offsetY   = static_cast<float>(content.getY());
+    const float headerDividerY = pane.getY() + KitUI::Theme::barHeight;
+
+    if (! shown.has_value()) {
+        return;
+    }
 
     graphics.reduceClipRegion(content.getBounds());
 
     lookAndFeel.drawPane(graphics, pane);
 
     graphics.setColour(lookAndFeel.borderColour);
-
-    graphics.fillRect(pane.getX(), offsetY + static_cast<float>(headerDividerY), pane.getWidth(), thickness);
-
-    for (const int dividerY : rowDividers) {
-        graphics.fillRect(pane.getX() + sectionInset, offsetY + static_cast<float>(dividerY), pane.getWidth() - sectionInset * 2.0f, thickness);
-    }
+    graphics.fillRect(pane.getX(), headerDividerY, pane.getWidth(), KitUI::Theme::borderThickness);
 }
 
 void ParameterPanel::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
@@ -154,146 +127,102 @@ void ParameterPanel::valueTreePropertyChanged(juce::ValueTree& tree, const juce:
     }
 }
 
-void ParameterPanel::configureLabels()
+void ParameterPanel::addAnalysisRows()
 {
-    const std::array<KitUI::CaptionLabel*, 3> headings { &analysisHeading, &liveMatchingHeading, &playbackHeading };
+    addSelectorRow(analysisView, "Slicing mode", slicingModeSelector, StateIdentifiers::SlicingMode);
 
-    const std::array<KitUI::CaptionLabel*, 16> softLabels { &slicingModeLabel, &metricLabel, &liveMatchingLabel, &thresholdEditor.label, &minimumSliceEditor.label, &grainSizeEditor.label, &grainHopEditor.label, &coefficientEditor.label, &neighbourEditor.label, &minimumDistanceEditor.label, &gateThresholdEditor.label, &pitchWeightEditor.label, &candidateCountEditor.label, &repetitionPenaltyEditor.label, &fadeEditor.label, &lengthEditor.label };
+    addNumberRow(analysisView, "Onset threshold", StateIdentifiers::OnsetThreshold);
 
-    analysisHeading.setText("Analysis", juce::dontSendNotification);
-    slicingModeLabel.setText("Slicing mode", juce::dontSendNotification);
-    thresholdEditor.label.setText("Onset threshold", juce::dontSendNotification);
-    metricLabel.setText("Onset metric", juce::dontSendNotification);
-    minimumSliceEditor.label.setText("Shortest slice (hops)", juce::dontSendNotification);
-    grainSizeEditor.label.setText("Grain size", juce::dontSendNotification);
-    grainHopEditor.label.setText("Grain hop", juce::dontSendNotification);
-    coefficientEditor.label.setText("MFCC coefficients", juce::dontSendNotification);
-    neighbourEditor.label.setText("Map neighbours", juce::dontSendNotification);
-    minimumDistanceEditor.label.setText("Map minimum distance", juce::dontSendNotification);
+    addSelectorRow(analysisView, "Onset metric", metricSelector, StateIdentifiers::OnsetMetric);
 
-    liveMatchingHeading.setText("Live input matching", juce::dontSendNotification);
-    liveMatchingLabel.setText("Match live input", juce::dontSendNotification);
-    gateThresholdEditor.label.setText("Input gate", juce::dontSendNotification);
-    pitchWeightEditor.label.setText("Pitch weight", juce::dontSendNotification);
-    candidateCountEditor.label.setText("Variation (Top-K)", juce::dontSendNotification);
-    repetitionPenaltyEditor.label.setText("Repetition penalty", juce::dontSendNotification);
+    addNumberRow(analysisView, "Shortest slice (hops)", StateIdentifiers::MinimumSliceFrames);
+    addNumberRow(analysisView, "Grain size", StateIdentifiers::GrainSizeMilliseconds, "How long each slice is in Granular mode");
+    addNumberRow(analysisView, "Grain hop", StateIdentifiers::GrainHopMilliseconds, "How far apart slices start in Granular mode");
+    addNumberRow(analysisView, "MFCC coefficients", StateIdentifiers::CoefficientCount);
+    addNumberRow(analysisView, "Map neighbours", StateIdentifiers::NeighbourCount);
+    addNumberRow(analysisView, "Map minimum distance", StateIdentifiers::MinimumDistance);
 
-    playbackHeading.setText("Playback", juce::dontSendNotification);
-    fadeEditor.label.setText("Crossfade", juce::dontSendNotification);
-    lengthEditor.label.setText("Slice length", juce::dontSendNotification);
-
-    for (KitUI::CaptionLabel* heading : headings) {
-        heading->fontStyle = KitUI::Theme::FontStyle::SemiBold;
-        heading->tone      = KitUI::CaptionLabel::Tone::Strong;
-    }
-
-    for (KitUI::CaptionLabel* caption : softLabels) {
-        caption->tone = KitUI::CaptionLabel::Tone::Soft;
-    }
+    metricSelector.setTooltip("How onsets are detected");
 }
 
-void ParameterPanel::formatEditors()
+void ParameterPanel::addLiveMatchingRows()
 {
-    const int spacing = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuSpacingRatio);
+    KitUI::PropertyPanel::Row& switchRow = liveMatchingView.rows.addRow("Match live input", liveMatchingSwitch);
 
-    const std::array<std::pair<KitUI::LabeledEditor*, const juce::Identifier*>, 13> bindings { {
-        { &thresholdEditor, &StateIdentifiers::OnsetThreshold },
-        { &minimumSliceEditor, &StateIdentifiers::MinimumSliceFrames },
-        { &grainSizeEditor, &StateIdentifiers::GrainSizeMilliseconds },
-        { &grainHopEditor, &StateIdentifiers::GrainHopMilliseconds },
-        { &coefficientEditor, &StateIdentifiers::CoefficientCount },
-        { &neighbourEditor, &StateIdentifiers::NeighbourCount },
-        { &minimumDistanceEditor, &StateIdentifiers::MinimumDistance },
-        { &gateThresholdEditor, &StateIdentifiers::InputGateThreshold },
-        { &pitchWeightEditor, &StateIdentifiers::PitchWeight },
-        { &candidateCountEditor, &StateIdentifiers::CandidateCount },
-        { &repetitionPenaltyEditor, &StateIdentifiers::RepetitionPenalty },
-        { &fadeEditor, &StateIdentifiers::FadeMilliseconds },
-        { &lengthEditor, &StateIdentifiers::LengthMilliseconds },
-    } };
+    switchRow.caption.tone      = KitUI::CaptionLabel::Tone::Soft;
+    switchRow.placement         = KitUI::PropertyPanel::Placement::BesideCaption;
+    switchRow.controlWidth      = toggleWidth;
+    switchRow.controlIndent     = KitUI::PropertyPanel::rowInset;
+    liveMatchingSwitch.isOn     = parameterValue(StateIdentifiers::LiveMatchingEnabled) > Parameters::onThreshold;
+    liveMatchingSwitch.onToggle = [this](bool enabled) { writeParameter(StateIdentifiers::LiveMatchingEnabled, static_cast<float>(enabled)); };
 
-    for (const auto& [editor, id] : bindings) {
-        bindEditor(*editor, *id, spacing);
-    }
-
-    grainSizeEditor.editor.setTooltip("How long each slice is in Granular mode");
-    grainHopEditor.editor.setTooltip("How far apart slices start in Granular mode");
+    addNumberRow(liveMatchingView, "Input gate", StateIdentifiers::InputGateThreshold);
+    addNumberRow(liveMatchingView, "Pitch weight", StateIdentifiers::PitchWeight);
+    addNumberRow(liveMatchingView, "Variation (Top-K)", StateIdentifiers::CandidateCount);
+    addNumberRow(liveMatchingView, "Repetition penalty", StateIdentifiers::RepetitionPenalty);
 }
 
-void ParameterPanel::bindEditor(KitUI::LabeledEditor& editor, const juce::Identifier& id, int spacing)
+void ParameterPanel::configureSection(SectionView& view, const juce::String& heading, KitUI::IconButton& icon)
+{
+    view.rows.captionWidth = captionWidth;
+    view.heading.fontStyle = KitUI::Theme::FontStyle::SemiBold;
+    view.heading.tone      = KitUI::CaptionLabel::Tone::Strong;
+    view.heading.setText(heading, juce::dontSendNotification);
+
+    icon.onClick = [this, section = view.section] {
+        if (shown == section) {
+            openSection(std::nullopt);
+        } else {
+            openSection(section);
+        }
+    };
+}
+
+void ParameterPanel::addSelectorRow(SectionView& view, const juce::String& caption, KitUI::ItemSelector& selector, const juce::Identifier& id)
+{
+    const juce::StringArray choices = Parameters::choicesFor(id);
+
+    KitUI::PropertyPanel::Row& row = view.rows.addRow(caption, selector);
+
+    row.caption.tone  = KitUI::CaptionLabel::Tone::Soft;
+    row.controlIndent = KitUI::PropertyPanel::rowInset;
+
+    for (int choice = 0; choice < choices.size(); ++choice) {
+        selector.addItem(choice + 1, choices[choice]);
+    }
+
+    selector.look = KitUI::ItemSelector::Look::Flat;
+
+    selector.onItemSelected = [this, &id](int itemId) {
+        const float choice = static_cast<float>(itemId - 1);
+
+        writeParameter(id, choice);
+    };
+
+    showChoice(id);
+}
+
+void ParameterPanel::addNumberRow(SectionView& view, const juce::String& caption, const juce::Identifier& id, const juce::String& tooltip)
 {
     const Parameters::Spec& spec = Parameters::find(id);
 
     const juce::ValueTree parameter = settings.getChildWithProperty(Parameters::idProperty, id.toString());
 
-    std::unique_ptr<KitUI::NumberFormat> format = std::make_unique<KitUI::NumberFormat>(spec.lowest, spec.highest, spec.decimalPlaces);
+    const int selectorInset = juce::roundToInt(KitUI::PropertyPanel::rowHeight * KitUI::ItemSelector::selectorInsetRatio);
 
-    format->suffix = spec.suffix;
+    const KitUI::NumberRange range { .minimum = spec.lowest, .maximum = spec.highest, .decimalPlaces = spec.decimalPlaces, .suffix = spec.suffix };
 
-    editor.editor.setFormat(std::move(format));
-    editor.editor.bindEditor(parameter, Parameters::valueProperty);
-    editor.editor.setFontHeight(KitUI::Theme::textHeight);
-    editor.editor.backdrop = KitUI::ValueEditor::Backdrop::None;
-    editor.editor.setJustification(juce::Justification::centredLeft);
+    KitUI::ValueEditor& editor = *numberEditors.emplace_back(std::make_unique<KitUI::ValueEditor>(undoManager));
+
+    KitUI::PropertyPanel::Row& row = view.rows.addNumberRow(caption, editor, range);
+
+    row.caption.tone  = KitUI::CaptionLabel::Tone::Soft;
+    row.controlIndent = KitUI::PropertyPanel::rowInset + selectorInset;
+
+    editor.bindEditor(parameter, Parameters::valueProperty);
+    editor.setJustification(juce::Justification::centredLeft);
     editor.setTitle(spec.name);
-
-    const int rowHeight     = juce::roundToInt(KitUI::Theme::barHeight * KitUI::Theme::menuRowHeightRatio);
-    const int selectorInset = juce::roundToInt(rowHeight * KitUI::ItemSelector::selectorInsetRatio);
-
-    editor.labelWidth = labelWidth;
-    editor.gap        = spacing + selectorInset;
-}
-
-void ParameterPanel::configureSwitch()
-{
-    liveMatchingSwitch.isOn = parameterValue(StateIdentifiers::LiveMatchingEnabled) > Parameters::onThreshold;
-    liveMatchingSwitch.setTitle("Match live input");
-
-    liveMatchingSwitch.onToggle = [this](bool enabled) {
-        float value = 0.0f;
-
-        if (enabled) {
-            value = 1.0f;
-        }
-
-        writeParameter(StateIdentifiers::LiveMatchingEnabled, value);
-    };
-}
-
-void ParameterPanel::fillSelectors()
-{
-    const juce::StringArray modeNames   = Parameters::choicesFor(StateIdentifiers::SlicingMode);
-    const juce::StringArray metricNames = Parameters::choicesFor(StateIdentifiers::OnsetMetric);
-
-    for (int modeIndex = 0; modeIndex < modeNames.size(); ++modeIndex) {
-        slicingModeSelector.addItem(modeIndex + 1, modeNames[modeIndex]);
-    }
-
-    for (int metricIndex = 0; metricIndex < metricNames.size(); ++metricIndex) {
-        metricSelector.addItem(metricIndex + 1, metricNames[metricIndex]);
-    }
-
-    slicingModeSelector.look = KitUI::ItemSelector::Look::Flat;
-    metricSelector.look      = KitUI::ItemSelector::Look::Flat;
-
-    slicingModeSelector.setTitle("Slicing mode");
-    metricSelector.setTitle("Onset metric");
-    metricSelector.setTooltip("How onsets are detected");
-
-    slicingModeSelector.onItemSelected = [this](int itemId) {
-        const float choice = static_cast<float>(itemId - 1);
-
-        writeParameter(StateIdentifiers::SlicingMode, choice);
-    };
-
-    metricSelector.onItemSelected = [this](int itemId) {
-        const float choice = static_cast<float>(itemId - 1);
-
-        writeParameter(StateIdentifiers::OnsetMetric, choice);
-    };
-
-    showChoice(StateIdentifiers::SlicingMode);
-    showChoice(StateIdentifiers::OnsetMetric);
+    editor.setTooltip(tooltip);
 }
 
 void ParameterPanel::showChoice(const juce::Identifier& id)
@@ -312,80 +241,33 @@ void ParameterPanel::writeParameter(const juce::Identifier& id, float value)
     juce::ValueTree parameter = settings.getChildWithProperty(Parameters::idProperty, id.toString());
 
     if (parameter.isValid()) {
-        parameter.setProperty(Parameters::valueProperty, value, &undoManager);
+        parameter.setProperty(Parameters::valueProperty, value, JuceKit::Edit::join(undoManager));
     }
 }
 
-void ParameterPanel::configureSections()
+int ParameterPanel::placeSection(juce::Rectangle<int> bounds)
 {
-    const std::array<std::pair<KitUI::IconButton*, Section>, 3> icons { {
-        { &sectionBar.analysisIcon, Section::Analysis },
-        { &sectionBar.liveMatchingIcon, Section::LiveMatching },
-        { &sectionBar.playbackIcon, Section::Playback },
-    } };
+    int height = 0;
 
-    sectionRows = { std::vector<juce::Component*> { &analysisHeading, &slicingModeSelector, &thresholdEditor, &metricSelector, &minimumSliceEditor, &grainSizeEditor,
-                                                    &grainHopEditor, &coefficientEditor, &neighbourEditor, &minimumDistanceEditor },
-                    std::vector<juce::Component*> { &liveMatchingHeading, &liveMatchingSwitch, &gateThresholdEditor, &pitchWeightEditor, &candidateCountEditor,
-                                                    &repetitionPenaltyEditor },
-                    std::vector<juce::Component*> { &playbackHeading, &fadeEditor, &lengthEditor } };
+    shownBounds = {};
 
-    for (const auto& [icon, section] : icons) {
-        icon->onClick = [this, section] {
-            if (shown == section) {
-                openSection(std::nullopt);
-            } else {
-                openSection(section);
-            }
-        };
-    }
+    for (SectionView* const view : { &analysisView, &liveMatchingView, &playbackView }) {
+        const bool isShown = shown == view->section;
 
-    openSection(Section::Analysis);
-}
+        view->heading.setVisible(isShown);
+        view->rows.setVisible(isShown);
 
-int ParameterPanel::placeSection(juce::Rectangle<int> bounds, int rowHeight, int spacing)
-{
-    for (std::size_t section = 0; section < sectionRows.size(); ++section) {
-        const bool isShown = shown.has_value() && static_cast<std::size_t>(*shown) == section;
-
-        for (juce::Component* row : sectionRows[section]) {
-            row->setVisible(isShown);
-        }
-    }
-
-    rowDividers.clear();
-
-    if (! shown.has_value()) {
-        shownBounds = {};
-
-        return 0;
-    }
-
-    const std::vector<juce::Component*>& rows = sectionRows[static_cast<std::size_t>(*shown)];
-
-    const int rowCount = static_cast<int>(rows.size()) - 1;
-    const int height   = KitUI::Theme::barHeight + sectionInset * 2 + rowCount * rowHeight + (rowCount - 1) * spacing;
-
-    juce::Rectangle<int> paneArea = bounds.withY(bounds.getY() - scrollOffset).withHeight(height);
-
-    shownBounds = paneArea;
-
-    const juce::Rectangle<int> header = paneArea.removeFromTop(KitUI::Theme::barHeight);
-
-    rows.front()->setBounds(header.reduced(sectionInset, 0));
-
-    headerDividerY = header.getBottom();
-
-    juce::Rectangle<int> rowArea = paneArea.reduced(sectionInset);
-
-    for (std::size_t row = 1; row < rows.size(); ++row) {
-        if (row > 1) {
-            rowDividers.push_back(rowArea.getY() + spacing / 2);
-
-            rowArea.removeFromTop(spacing);
+        if (! isShown) {
+            continue;
         }
 
-        rows[row]->setBounds(rowArea.removeFromTop(rowHeight));
+        height      = KitUI::Theme::barHeight + sectionInset * 2 + view->rows.fullHeight();
+        shownBounds = bounds.withY(bounds.getY() - scrollOffset).withHeight(height);
+
+        juce::Rectangle<int> pane = shownBounds;
+
+        view->heading.setBounds(pane.removeFromTop(KitUI::Theme::barHeight).reduced(sectionInset, 0));
+        view->rows.setBounds(pane.reduced(sectionInset));
     }
 
     return height;

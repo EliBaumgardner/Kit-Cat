@@ -1,5 +1,5 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.TestSupport;
@@ -133,6 +133,28 @@ TEST_CASE("MIDI learn is on by default and survives saving and restoring", "[sta
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
 
     CHECK_FALSE(restored.noteMappings.isLearnEnabled());
+}
+
+TEST_CASE("a state a host saves from its own thread holds the edits made so far and the parameters as they are now", "[state]")
+{
+    KitCatAudioProcessor processor;
+    KitCatAudioProcessor restored;
+
+    juce::MemoryBlock state;
+
+    processor.noteMappings.map(60, 3);
+    processor.stateCopy.handleAsyncUpdate();
+
+    setParameter(processor, StateIdentifiers::OnsetThreshold, 2.5f);
+
+    std::thread host([&processor, &state] { processor.getStateInformation(state); });
+
+    host.join();
+
+    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+
+    CHECK(restored.noteMappings.sliceFor(60) == 3);
+    CHECK(std::abs(parameterValue(restored, StateIdentifiers::OnsetThreshold) - 2.5f) < 1e-4f);
 }
 
 TEST_CASE("the tail covers the longest sound a note can start plus its fade", "[state]")

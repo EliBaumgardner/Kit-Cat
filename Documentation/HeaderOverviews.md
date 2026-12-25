@@ -1,95 +1,58 @@
 # Writing C++ header overviews
 
-Write for a developer who knows C++ and the basics of audio but is new to Kit-Cat. After reading the block, the developer should understand the header's purpose, how the relevant parts of the program work together and where to look next.
+Write for a developer who knows C++ and basic audio but is new to Kit-Cat. A contributor should understand the block before reading the declarations.
 
-This is SequenceTree's standard (`SequenceTree/Documentation/HeaderOverviews.md`), with Kit-Cat's paths and examples.
+## Write from the code
 
-## When and where
+Read the entire header, including the declarations below the overview. Follow an ordinary use through the implementation and a caller or test. Check the original change or design discussion if the reason is unclear, then check that it still applies. Keep the investigation and change history outside the block.
 
-Every `.h` and every module interface (`.cppm`) gets one `/* ... */` block after the includes, the module declaration and the imports, and before the first declaration. Put the delimiters on separate lines at the left margin. Indent the text four spaces and wrap near 100 columns. No other code comments are allowed. A header or module interface speaks for its `.cpp` too.
-
-Write the overview with a new header. Whenever behaviour changes, check the responsible header even if only a `.cpp` changed. Correct a misleading or incomplete explanation in the same edit. Leave an accurate overview alone.
-
-## Decide what belongs
-
-1. **Trace one ordinary use.** Read the declarations, implementation and relevant callers. Follow the input or user action to its result. Verify who makes each decision. Check exceptions before claiming something always happens.
-2. **Lead with purpose.** Name the class and the result it provides in Kit-Cat. For a header of related types or values, explain what connects them and which distinction matters to code using them.
-3. **Explain the essential relationship.** Identify who supplies what, what the class does with it and who receives the result. Explain why a mechanism matters through its effect. Include ownership, threading or a constraint when omitting it would give a reader the wrong understanding of the class.
-4. **Keep the scope local.** Document decisions where they are made. Explain a consequence elsewhere only when the reader needs it there. Omit declaration inventories, private tuning values, change history, plans and walkthroughs of individual branches.
-
-## Make the explanation explicit and searchable
-
-- Name the actor and the action. Introduce each object before referring to it. If a reader could infer two meanings, repeat the specific noun. Use one term per concept. Remove repeated information and keep repeated terminology when it clarifies a relationship.
-- Pair plain language with the exact code name that lets a reader investigate further. Name a function when it identifies where behaviour starts or passes between classes. Explain what the function does in that relationship.
-- Define unfamiliar terms at first use. If the definition takes the reader away from the header's purpose, reconsider the detail. Never compress an explanation into shorthand the reader cannot look up.
-- Give each sentence one main idea. Shorten the overview by removing secondary details. Keep every step needed to understand the remaining explanation.
+- Start with what the type represents and the job it does. A particular use can illustrate that job.
+- Name the object doing the work and what it acts on. Introduce a project term in ordinary words where it first appears. Explain each name in a pair, including who owns a value or which event changes it. If the reader needs more detail, point to the exact function or guide section.
+- Explain the decision a maintainer might question. Give the concrete consequence of the alternative. Keep constraints on timing, ownership, threads and failure when they affect what a caller can rely on.
 
 ## Examples
 
-```cpp
-/*
-    CorpusPublisher hands each finished corpus to the audio thread, so a new analysis can replace
-    the corpus while audio plays without the audio thread ever freeing one. The message thread keeps
-    published, a shared_ptr, and the audio thread reads the same CorpusAnalysis::Result through an
-    atomic pointer.
+The keyboard assigns a short section of recorded audio to a key. Show how a key press changes that assignment and how playback reads it.
 
-    processBlock holds a BlockScope, which makes blockEpoch odd while the block runs. publish frees
-    the outgoing corpus at once when the epoch is even, and otherwise parks it in retiredCorpora.
-    collectRetired, on the message thread, frees each parked corpus once the block that could read
-    it has ended. CorpusLoader calls it after each publish and from a timer while a corpus is
-    parked.
-
-    Each published corpus gets a new generation, which tells SlicePlayer and TargetMatcher to forget
-    the one before.
-*/
-```
-
-The first sentence gives the result and the constraint that shapes the class. The second paragraph names each step a reader would search for (`BlockScope`, `publish`, `collectRetired`) and what it does in the hand-off. The memory ordering, the copy rules of `BlockScope` and the members that are not part of the hand-off are left to the declarations.
+[KeyboardBar](../Source/Editor/KeyboardBar.cppm)
 
 ```cpp
 /*
-    CommandFifo passes plain structs from one thread to another in the order they were pushed. Each
-    queue has one writer and one reader, and every message between the audio thread and the others
-    crosses through one. SlicePlayer receives its Commands through a CommandFifo, and AudioUIBridge
-    holds one for each kind of message to the editor.
-
-    When the queue is full, push drops the command, counts it and returns false, so the writer
-    never waits. takeDroppedCount lets the reader find out that something was lost. The queue holds
-    exactly Capacity commands.
+    KeyboardBar lets the user assign a recorded sound to a MIDI key. Pressing a key can change its
+    assignment. Dragging across other keys plays the sounds already assigned to them. Treating
+    each crossing as a new press would overwrite those assignments while the user was listening to
+    them.
 */
 ```
 
-A caller needs to know a command can be lost. Why the `juce::AbstractFifo` inside is one slot larger than `Capacity` does not change how a caller uses the queue. Choose details by their consequences. Neither example sets a length or paragraph count.
+[NoteMappings](../Source/Processor/Document/NoteMappings.cppm)
 
-## Common failures
+```cpp
+/*
+    NoteMappings records which numbered section of audio each MIDI key plays. It saves the
+    assignments as text in MidiMappings so undo and restore can replace them together. A listener
+    also updates one atomic integer per key. During playback, sliceFor can then read a single
+    number without parsing text or waiting for the editor.
+*/
+```
 
-- **Opening with a noun phrase** ("The player of corpus audio: 24 slots, each ...") instead of the class's name and the result it gives.
-- **Inventories.** Naming every private helper in passing (`readSlices`, `readSlice`, `sliceError`, `filesToJson`), which the declarations below already show.
-- **Branch walkthroughs and tuning values.** Formulas, thresholds, the random generator or the filter's form, none of which changes how a caller uses the class.
-- **Other classes' behaviour.** Telling the steps of `processBlock` again in `SlicePlayer`, or the mapping rules again in `KeyboardBar`. A fact belongs where the decision is made.
-- **Long sentences.** Several ideas joined by semicolons, so the reader holds a list before reaching the point.
-- **Growth by accretion.** Adding a clause for each change instead of rewriting the sentence it affects. An overview grows only when the class's purpose or relationships grow.
+## Review in isolation
 
-## Review the whole block
+Read the block on its own. For each unfamiliar word, name or abbreviation, point to the words in this block that explain it. A reader who has to remember a neighbouring file is missing context. Explain both sides of a distinction, such as the two positions of a switch or the data private to one voice and the data available to several. If the detail does not help a contributor understand this file, cut it.
 
-First read the draft without the source. Use only the draft to answer the applicable questions.
+Use one main idea per sentence. At 80 words, reread for secondary details. Keep necessary constraints even when they take more space.
 
-- What does this header contribute to Kit-Cat?
-- Who does what, and where does the result go? For related values, what distinguishes them?
-- Which exact name would I search for to follow the explanation? Does the prose explain that name's role?
-- Could a term or reference mean something else to a newcomer?
+Give each sentence one main idea. Replace vague phrases before adding sentences. At 80 words, reread for secondary details. Keep essential constraints even when they take more space.
 
-Then check the answers against the current source. Verify each named symbol, relationship, timing claim and guarantee against its declaration, implementation or caller. Keep the evidence outside the header.
+When behaviour changes, check the responsible header even if only its implementation changed. Rewrite the affected explanation and verify the complete block again.
 
-For each problem, identify the exact phrase and the missing fact, competing interpretation or conflicting code. Rewrite the affected sentence before adding a paragraph. Read the entire block again. Cut any sentence whose removal would leave the reader with the same understanding and the same ability to investigate.
+## Placement and check
 
-## Run the check
+Each `.h` and `.cppm` under `Source/` and `Tests/` has one `/* ... */` block after includes, module declarations and imports, before the first declaration. Put the delimiters on separate lines at the left margin. Indent prose four spaces and wrap near 100 columns. No other code comments are allowed.
 
-From the repository root, the first command checks every header and module interface under `Source/` and `Tests/`; the second checks one. ctest runs the first as `HeaderOverviews`. The checker is JuceKit's, and JuceKit tests it.
+Run the structural check on all headers or on one file. It checks placement and formatting. The reader must still verify accuracy and relevance.
 
 ```bash
 python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source Tests
-python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source/Processor/Corpus/CorpusPublisher.cppm
+python3 External/JuceKit/Tools/CheckHeaderOverviews.py Source/Processor/Corpus/CorpusLoader.cppm
 ```
-
-You can also pass a directory or a `.cpp` file; the checker selects the module interface beside it. The check is structural: one block, in the right place, with the right delimiters and indent. It cannot tell whether the prose is clear or accurate. For that, give a reader the overview alone and ask the questions above.

@@ -1,30 +1,22 @@
 export module KitCat.Processor:NoteMappings;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
 import :StateIdentifiers;
 
 /*
-    NoteMappings is the table of which corpus slice each of the 128 MIDI notes plays. It is saved as
-    the MidiMappings property of the settings tree, as note:slice pairs ("60:4,64:9"), and copied
-    into 128 atomics because the audio thread can read neither a tree nor a string. processBlock
-    reads a note's slice through sliceFor, which gives unmapped for none.
-
-    map, unmapNote, unmapSlice and clear write the property through the UndoManager. Only the
-    listener on that property updates the atomics and calls onChanged, so an edit, an undo, a redo
-    and a restored state all arrive the same way.
-
-    A mapping names a slice by its index, so after another corpus loads, a note plays whichever
-    slice has that index there. isLearnEnabled and setLearnEnabled read and write MidiLearn: whether
-    a MIDI note-on maps to the selected slice.
+    NoteMappings records which numbered section of audio each MIDI key plays. It saves the
+    assignments as text in MidiMappings so undo and restore can replace them together. A listener
+    also updates one atomic integer per key. During playback, sliceFor can then read a single
+    number without parsing text or waiting for the editor.
 */
 
 export class NoteMappings : private juce::ValueTree::Listener
 {
 public:
     NoteMappings(juce::ValueTree settings, juce::UndoManager& undoManager);
-    ~NoteMappings() override;
 
     void map        (int noteNumber, int sliceIndex);
     void unmapNote  (int noteNumber);
@@ -57,4 +49,6 @@ private:
     juce::UndoManager& undoManager;
 
     std::array<std::atomic<int>, noteCount> slices;
+
+    JuceKit::TreeWatcher settingsWatcher { *this, settings };
 };

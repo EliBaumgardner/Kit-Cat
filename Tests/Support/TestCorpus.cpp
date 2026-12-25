@@ -1,6 +1,6 @@
 module KitCat.TestSupport;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import KitCat.Analysis;
 import std;
 

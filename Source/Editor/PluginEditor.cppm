@@ -1,6 +1,7 @@
 export module KitCat.Editor:PluginEditor;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.Processor;
 import std;
@@ -12,20 +13,10 @@ import :MappingSession;
 import :ParameterPanel;
 
 /*
-    KitCatAudioProcessorEditor is the plugin's window: CorpusBar along the top, CorpusMap with
-    KeyboardBar beneath it, and ParameterPanel lying over the map's right side, so resizing the
-    panel slides it across the map and never resizes the map. It exists only while the window is
-    open and reaches the processor through references taken in its constructor.
-
-    The editor connects the views to the processor. The corpus bar's file buttons call CorpusLoader,
-    its PatchControls save and open patches through the processor, and a slice picked on the map goes to SlicePlayer as a Play command. Gestures on the map and the
-    keyboard bar go to MappingSession, and apply shows each Result. showMappings, set as
-    NoteMappings::onChanged, redraws the mapped keys after every edit, undo or restored state.
-
-    As a change listener on CorpusLoader, the editor hands CorpusMap each published corpus and
-    freezes the map while an analysis runs. Its 60 Hz timer drains AudioUIBridge into the map and
-    the keyboard. Interface zoom and theme colour are saved per computer in interfaceSettings, not
-    in the project. The window resizes from its edges, as SequenceTree's does, with no corner grip.
+    KitCatAudioProcessorEditor displays short sections of recorded sound as dots on a map and lets
+    the user assign each sound to a key. The settings panel slides over the map because shrinking
+    the map would move the dots while the user adjusts a setting. The editor reads AudioUIBridge
+    to highlight the sounds that playback chose.
 */
 
 
@@ -59,7 +50,7 @@ private:
     void timerCallback          () override;
 
     AudioUIBridge&     audioUIBridge;
-    CorpusPublisher&   corpusPublisher;
+    JuceKit::SnapshotPublisher<CorpusAnalysis::Result>&   corpusPublisher;
     SlicePlayer&       slicePlayer;
     CorpusLoader&      corpusLoader;
     NoteMappings&      noteMappings;
@@ -84,8 +75,6 @@ private:
     CorpusMap      corpusMap;
     KeyboardBar    keyboardBar;
     MappingSession mappingSession;
-
-    int panelWidth = ParameterPanel::defaultWidth;
 
     static constexpr int minimumMapWidth  = 240;
     static constexpr int minimumMapHeight = 200;

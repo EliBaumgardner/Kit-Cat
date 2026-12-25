@@ -35,15 +35,17 @@ The settings are what a project saves. `parameters` is a `juce::AudioProcessorVa
 
 `getStateInformation` also saves the published corpus's analysis as JSON (`AnalysisData`), so a project reopens the corpus it was saved with instead of analysing it again.
 
-A patch is that same saved state in a file. `patchFiles` (`PatchFiles`) names the file the state belongs to, keeps the recent list (`RecentPatches`) and tracks unsaved edits (`UnsavedChanges`, a listener on `settings` and `colourPresets`). `savePatchFile`, `loadPatchData` and `clearState` are the processor's file operations; the editor's `PatchControls` calls them, as SequenceTree's do.
+A host may ask for the state on a thread of its own while the message thread edits it. `stateCopy` (`JuceKit::StateCopy`) keeps a copy built on the message thread, and `getStateInformation` hands that thread the copy with the parameters' current values written into it.
+
+A patch is that same saved state in a file. `patchFiles` (`JuceKit::PatchFiles`) names the file the state belongs to, keeps the recent list and tracks unsaved edits to `settings` and `colourPresets`. `savePatchFile`, `loadPatchData` and `clearState` are the processor's file operations, declared by `JuceKit::PatchStore`; `KitUI::PatchControls` in the editor calls them. SequenceTree uses the same classes.
 
 ### 2.2 Corpus
 
 The audio thread cannot wait for an analysis or read a corpus that is still being built. This layer analyses on a worker thread and hands the audio thread only finished corpora.
 
-1. `CorpusLoader::startJob` reads the analysis settings into a `CorpusAnalysis`, fades playback out, stops any earlier job and queues the new one on a single worker thread.
+1. `CorpusLoader::startJob` reads the analysis settings into a `CorpusAnalysis`, fades playback out and gives the job to a `JuceKit::LatestJob`, which stops any earlier job and runs the new one on a single worker thread.
 2. `CorpusAnalysis::analyse` runs on that thread. `SliceAnalysis` reads each file to mono at 44.1 kHz, the one corpus rate, and cuts it into slices at onsets or as grains, each with its mean MFCCs and pitch. `MapLayout`, a port of FluCoMa's UMAP, places the slices on a 2D map. `finish` builds the `CorpusIndex` that live matching searches and checks the result.
-3. The finished `Result` returns to the message thread. `CorpusLoader` publishes it through `CorpusPublisher` unless a newer job has started since. A failed analysis leaves the last corpus in place.
+3. The finished `Result` returns to the message thread. `CorpusLoader` publishes it through `corpusPublisher`, a `JuceKit::SnapshotPublisher`. A job that a newer one replaced is never reported. A failed analysis leaves the last corpus in place.
 
 Restoring a saved analysis reads the audio again but skips slicing and UMAP, so the map comes back exactly as saved. A superseded job stops early, because every step checks `shouldStop`.
 
@@ -51,7 +53,7 @@ Restoring a saved analysis reads the audio again but skips slicing and UMAP, so 
 
 The live engine runs inside `processBlock`, which is declared `noexcept [[clang::nonblocking]]`: it never allocates, locks or waits. An **audio block** is the stretch of audio the host passes in one call. One block, in order:
 
-1. `CorpusPublisher::BlockScope` loads the current corpus and keeps it alive until the block ends.
+1. The publisher's `BlockScope` loads the current corpus and keeps it alive until the block ends.
 2. `SlicePlayer::beginBlock` takes the corpus, the crossfade and slice length, and the commands the message thread queued.
 3. `runSamples` walks the block in time order. MIDI events due at a sample are handled first: a note-on that `NoteMappings` maps starts its slice. With live matching on, each input sample, mixed to mono, then goes into `LiveInput`.
 4. When `LiveInput` completes a hop (256 samples at 44.1 kHz), `TargetAnalyser` describes the last 1024 samples. Above the input gate, `TargetMatcher` picks a slice and `SlicePlayer` starts it as a grain at that sample.
@@ -61,7 +63,7 @@ Because each sound starts at its own sample, the block size never changes when a
 
 ### 2.4 Output channels
 
-The `AudioBuffer` goes back to the host. `AudioUIBridge` carries what was played to the editor through three `CommandFifo` queues: pucks, flashes and MIDI note events. A full queue drops what follows rather than block, which is what happens while no editor is open.
+The `AudioBuffer` goes back to the host. `AudioUIBridge` carries what was played to the editor through three `JuceKit::CommandFifo` queues: pucks, flashes and MIDI note events. A full queue drops what follows rather than block, which is what happens while no editor is open.
 
 ## 3. The editor
 
@@ -69,7 +71,7 @@ The `AudioBuffer` goes back to the host. `AudioUIBridge` carries what was played
 
 | Member | Job |
 |---|---|
-| `corpusBar` (`CorpusBar`) | load, analyse again, settings, the loader's status, and `PatchControls` to name, save and open patches |
+| `corpusBar` (`CorpusBar`) | load, analyse again, settings, the loader's status, and KitUI's `PatchControls` to name, save and open patches |
 | `parameterPanel` (`ParameterPanel`) | every parameter, in three sections shown one at a time from its `SectionBar`, with a resizable width |
 | `corpusMap` (`CorpusMap`) | the map: one dot per slice, the live puck and flashes, mouse and keyboard playback |
 | `keyboardBar` (`KeyboardBar`) | the keys, octave buttons, status, Learn, Unmap and Clear all |
@@ -81,21 +83,21 @@ The editor's 60 Hz timer drains `AudioUIBridge`: pucks and flashes into the map,
 
 ## 4. How the parts talk
 
-The threads never call into each other. Each crossing goes through an atomic, a lock-free queue, or `callAsync` from the worker thread.
+The threads never call into each other. Each crossing goes through an atomic, a lock-free queue, or a finished job's ready flag, which the message thread watches.
 
 <img src="media/architecture-dataflow.svg" alt="Data flow across the worker thread, the message thread, the lock-free hand-off and the audio thread" width="100%">
 
 *Figure 2. The paths between the worker thread, the message thread and the audio thread.*
 
-1. **Load to analysis.** `CorpusBar` calls `CorpusLoader`, which queues a job on the worker. The worker posts the finished `Result` back with `callAsync`.
-2. **Analysis to sound.** `CorpusPublisher::publish` stores the new corpus behind an atomic pointer, and the next block loads it. The editor hands the map the same corpus.
+1. **Load to analysis.** `CorpusBar` calls `CorpusLoader`, which queues a job on the worker. `LatestJob` picks up the finished `Result` on the message thread.
+2. **Analysis to sound.** `corpusPublisher.publish` stores the new corpus behind an atomic pointer, and the next block loads it. The editor hands the map the same corpus.
 3. **Settings to sound.** A parameter's raw value is an atomic that `processBlock` reads each block, whether the panel or host automation set it.
 4. **Map or key to sound.** The editor pushes `Play` into `SlicePlayer`'s `commands` queue; `CorpusLoader` pushes `FadeOutAll` when a job starts.
 5. **MIDI note to sound.** `processBlock` reads `NoteMappings::sliceFor` and starts the slice itself, at the note's sample in the block it arrived in.
 6. **Mapping edits.** `NoteMappings` writes `MidiMappings` through `undoManager`; its listener updates the atomics `processBlock` reads and calls `onChanged`, which redraws the keys.
 7. **Sound to screen.** `processBlock` pushes into `AudioUIBridge`, and the editor's timer drains it.
 
-The audio thread never frees a corpus. `blockEpoch` is odd while a block runs. `publish` frees a replaced corpus at once when the epoch is even, and otherwise parks it until `collectRetired`, on the message thread, sees the block has ended. `CorpusPublisher`'s overview gives the details; the RealtimeSanitizer test enforces the rule (section 8).
+The audio thread never frees a corpus. `blockEpoch` is odd while a block runs. `publish` frees a replaced corpus at once when the epoch is even, and otherwise parks it until `collectRetired`, on the message thread, sees the block has ended. The overview of `JuceKit::SnapshotPublisher` gives the details; the RealtimeSanitizer test enforces the rule (section 8).
 
 ## 5. What FluCoMa does, and what is written here
 
@@ -122,24 +124,19 @@ The audio thread never frees a corpus. `blockEpoch` is odd while a block runs. `
 
 Kit-Cat is built from C++23 named modules with Homebrew's LLVM clang. Each module is one static library, and a library links only the libraries below it, so the compiler refuses an import against the direction.
 
-| Module | Folder | Holds | Imports |
-|---|---|---|---|
-| `KitCat.Plugin` | `Source/Plugin/` | `KitCatPlugin` and `createPluginFilter` | `Editor`, `Processor`, `JuceInterface.h` |
-| `KitCat.Editor` | `Source/Editor/` | the editor, `MappingSession` and the four views | `Processor`, `Analysis`, `JuceInterface.h` |
-| `KitCat.Processor` | `Source/Processor/` | `KitCatAudioProcessor` and its four layers | `Analysis`, `JuceProcessor.h`, `FluCoMa.h` |
-| `KitCat.Analysis` | `Source/Processor/Corpus/Analysis/` | what a corpus is and how it is made | `JuceProcessor.h`, `FluCoMa.h` |
+[Modules](Modules.md) says what each module holds and imports.
 
-No module includes a JUCE, KitUI or FluCoMa header. They come from three headers in `Source/Libraries/`, which JuceKit compiles once each as header units because a file imports them:
+No module includes a JUCE or FluCoMa header. They come from three headers, which JuceKit compiles once each as header units because a file imports them:
 
 | Header | Holds | Imported by |
 |---|---|---|
-| `JuceProcessor.h` | JUCE's core, data, graphics, audio and audio-format modules and KitUI's `InterfaceIdentifiers` | the analysis and the processor |
-| `JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules and every KitUI header | the editor, the plugin and the tests |
-| `FluCoMa.h` | the FluCoMa algorithms and Eigen headers Kit-Cat uses | the analysis, `TargetAnalyser` and their tests |
+| `JuceKit/JuceProcessor.h` | JUCE's core, data, graphics, audio and audio-format modules | the analysis and the processor |
+| `JuceKit/JuceInterface.h` | everything in `JuceProcessor.h`, plus JUCE's interface modules | the editor, the plugin and the tests |
+| `Libraries/FluCoMa.h` | the FluCoMa algorithms and Eigen headers Kit-Cat uses | the analysis, `TargetAnalyser` and their tests |
 
-A file imports one with `import "Libraries/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The layer check holds a file to the library headers its imports reach, so a processor or analysis file that imports `JuceInterface.h` fails `SourceLayers`. The tests take Catch2 from `Tests/Support/Catch2.h` and CoreFoundation from `Tests/Support/System.h` the same way; nothing in `CMakeLists.txt` names a header unit. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
+A file imports one with `import "JuceKit/JuceProcessor.h";`. The import carries JUCE's macros (`jassert`) and constants (`juce::Colours`) as well as its declarations. The layer check holds a file to the library headers its imports reach, so a processor or analysis file that imports `JuceInterface.h` fails `SourceLayers`. The processor may import `JuceKit.Core`, but the check refuses it every `KitUI::` name. The tests take Catch2 from `JuceKit/Catch2.h` the same way; nothing in `CMakeLists.txt` names a header unit. `FluCoMa.h` imports `JuceProcessor.h` before its includes: FluCoMa's FFT includes Apple's Accelerate, which reaches the same system headers JUCE does, and an include guard already set keeps them declared once.
 
-`JuceKit.json` lists the modules, and the build finds each module's files by their module lines. The primary interface (`<Module>.cppm`) is `export import :Exports;`, a partition the build writes from the module's exported partitions. Adding a class is writing its `.cppm` and `.cpp`. The `.cpp` receives everything the module's `.cppm` files import, so it imports only what they do not supply, such as a header whose macros it uses, and `SourceLayers` reports a module import that repeats; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
+`JuceKit.json` lists the modules, and the build finds each module's files by their module lines. It writes each module's primary interface, the file `import KitCat.Processor;` reads, from the module's exported partitions, and CMake stops with an error if a file declares that interface by hand. Adding a class is writing its `.cppm` and `.cpp`. The `.cpp` receives everything the module's `.cppm` files import, so it imports only what they do not supply, such as a header whose macros it uses, and `SourceLayers` reports a module import that repeats; a new test file under `Tests/Unit/` or `Tests/Integration/` is compiled by the next build.
 
 `KitCatProbe` links only `KitCatAnalysis`, so it runs an analysis from the command line with no plugin, editor or audio code.
 
@@ -155,11 +152,10 @@ Catch2 unit tests, each checking one class, are in `Tests/Unit/`; integration te
 | `LiveMatchingTests` | grains answer a drum loop, never before the onset and within one hop, at three rates and three block sizes |
 | `TargetAnalyserTests` | level and nearest note of sines, silence, and the live pitch step against FluCoMa's `YINFFT` |
 | `SliceAnalysisTests` | settings ranges, granular and onset slicing, stopping, resampling and anti-aliasing, a changed file |
-| `BridgeTests` | `CommandFifo` across two threads: order, drop count, exact capacity |
 | `CorpusFileTests` | saving and loading an analysis, a moved folder, damaged or mismatched files, skipped files |
 | `PatchTests` | a patch round trip of analysis, mappings and settings; unsaved changes; refused files; a new patch; untitled names; the recent list; the save button and the leave prompt |
 | `CorpusLoaderTests` | publishing, a failed or superseded analysis, restoring a project, falling back to analysing again |
-| `StateTests` | every parameter round trip, a version-1 state, bad values, a foreign state, undo, MIDI learn, the tail |
+| `StateTests` | every parameter round trip, a save from another thread, a version-1 state, bad values, a foreign state, undo, MIDI learn, the tail |
 | `MapLayoutTests` | the ported UMAP against FluCoMa's `UMAP::train` with the same seed, and stopping part-way |
 | `MappingSessionTests` | every mapping gesture, a new corpus, learn |
 | `MidiMappingTests` | `NoteMappings` text, undo and saved state; note-ons in `processBlock`; `KitUI::PianoKeyboard` |

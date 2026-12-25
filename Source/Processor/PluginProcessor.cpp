@@ -1,6 +1,6 @@
 module KitCat.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
 KitCatAudioProcessor::KitCatAudioProcessor()
     : AudioProcessor(BusesProperties()
@@ -11,6 +11,8 @@ KitCatAudioProcessor::KitCatAudioProcessor()
       corpusLoader  (settings, parameters, corpusPublisher, slicePlayer),
       noteMappings  (settings, undoManager)
 {
+    juce::ValueTree::Listener& settingsListener = *this;
+
     const auto raw = [this](const juce::Identifier& id) { return parameters.getRawParameterValue(id.toString()); };
 
     liveMatchingEnabled  = raw(StateIdentifiers::LiveMatchingEnabled);
@@ -25,14 +27,26 @@ KitCatAudioProcessor::KitCatAudioProcessor()
     settings.setProperty(StateIdentifiers::MidiMappings, juce::String(), nullptr);
     settings.setProperty(StateIdentifiers::MidiLearn, true, nullptr);
 
-    settings.addListener(this);
-    settings.addListener(&patchFiles.unsavedChanges);
-    colourPresets.addListener(&patchFiles.unsavedChanges);
+    patchFiles.unsavedChanges.ignoredProperties = { StateIdentifiers::CorpusPath };
+
+    treeWatchers.emplace_back(settingsListener, settings);
+    treeWatchers.emplace_back(patchFiles.unsavedChanges, settings);
+    treeWatchers.emplace_back(patchFiles.unsavedChanges, colourPresets);
+
+    for (juce::ValueTree* const savedTree : { &settings, &colourPresets, &patchFiles.patch }) {
+        treeWatchers.emplace_back(stateCopy, *savedTree);
+    }
+
+    stateCopy.buildState = [this] { return createState(); };
+
+    stateCopy.handleAsyncUpdate();
 
     corpusLoader.onPublished = [this](bool restored) {
         if (! restored) {
             patchFiles.unsavedChanges.setHasChanges(true);
         }
+
+        ++stateCopy.changes;
 
         updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
     };
@@ -41,17 +55,13 @@ KitCatAudioProcessor::KitCatAudioProcessor()
 KitCatAudioProcessor::~KitCatAudioProcessor()
 {
     corpusLoader.onPublished = nullptr;
-
-    colourPresets.removeListener(&patchFiles.unsavedChanges);
-    settings.removeListener(&patchFiles.unsavedChanges);
-    settings.removeListener(this);
 }
 
 void KitCatAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     const TargetAnalyser::Settings analyserSettings { SliceAnalysis::sampleRate, LiveInput::windowSize, LiveInput::hopSize, SliceAnalysis().bandCount, TargetAnalyser::maximumCoefficients };
 
-    juce::ignoreUnused(samplesPerBlock);
+    hostReadings.recordPrepare(sampleRate, samplesPerBlock);
 
     hostSampleRate = SliceAnalysis::sampleRate;
 
@@ -76,17 +86,19 @@ void KitCatAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
 {
     juce::ScopedNoDenormals noDenormals;
 
-    CorpusPublisher::BlockScope scope { corpusPublisher };
+    JuceKit::SnapshotPublisher<CorpusAnalysis::Result>::BlockScope scope { corpusPublisher };
 
     const int inputChannels = std::min(getTotalNumInputChannels(), buffer.getNumChannels());
 
     const BlockSettings block = readBlockSettings(inputChannels);
 
+    recordHostBlock(buffer.getNumSamples());
+
     switchLiveMatching(block.liveMatching);
 
-    slicePlayer.beginBlock(buffer, scope.corpus, block.fadeSeconds, block.lengthSeconds);
+    slicePlayer.beginBlock(buffer, scope.snapshot, block.fadeSeconds, block.lengthSeconds);
 
-    runSamples(buffer, midiMessages, block, scope.corpus);
+    runSamples(buffer, midiMessages, block, scope.snapshot);
 
     slicePlayer.endBlock();
 }
@@ -101,18 +113,13 @@ void KitCatAudioProcessor::changeProgramName(int index, const juce::String& newN
 
 void KitCatAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
-    juce::ValueTree state = parameters.copyState();
+    juce::ValueTree state;
 
-    const juce::String analysis = corpusLoader.savedAnalysis();
-
-    state.setProperty(StateIdentifiers::StateVersion, StateIdentifiers::stateVersion, nullptr);
-
-    if (analysis.isNotEmpty()) {
-        state.setProperty(StateIdentifiers::AnalysisData, analysis, nullptr);
+    if (juce::MessageManager::existsAndIsCurrentThread()) {
+        state = createState();
+    } else {
+        state = stateForOtherThread();
     }
-
-    state.addChild(colourPresets.createCopy(), -1, nullptr);
-    state.addChild(patchFiles.patch.createCopy(), -1, nullptr);
 
     const std::unique_ptr<juce::XmlElement> xml = state.createXml();
 
@@ -145,6 +152,8 @@ void KitCatAudioProcessor::setStateInformation(const void* data, int sizeInBytes
             processor->restoreProperties(restored);
         }
     });
+
+    ++stateCopy.changes;
 }
 
 bool KitCatAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -253,25 +262,11 @@ juce::String KitCatAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
 
 bool KitCatAudioProcessor::savePatchFile()
 {
-    const juce::File patchFile(patchFiles.patch[StateIdentifiers::PatchFile].toString());
-
     juce::MemoryBlock patchState;
 
     getStateInformation(patchState);
 
-    if (! patchFile.hasFileExtension(PatchFiles::patchExtension) || patchFile.isSymbolicLink()
-        || patchFile.getParentDirectory().createDirectory().failed()) {
-        return false;
-    }
-
-    const bool written = patchFile.replaceWithData(patchState.getData(), patchState.getSize());
-
-    if (written) {
-        patchFiles.unsavedChanges.setHasChanges(false);
-        patchFiles.recentPatches.record(patchFile);
-    }
-
-    return written;
+    return patchFiles.write(patchState);
 }
 
 void KitCatAudioProcessor::clearState()
@@ -287,7 +282,7 @@ void KitCatAudioProcessor::clearState()
 
     corpusLoader.clear();
 
-    syncParameterTree();
+    writeParameterValues(settings);
 
     undoManager.clearUndoHistory();
 }
@@ -326,7 +321,7 @@ void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    const juce::ValueTree restoredPresets = restored.getChildWithName(KitUI::InterfaceIdentifiers::ColourPresets);
+    const juce::ValueTree restoredPresets = restored.getChildWithName(JuceKit::InterfaceIdentifiers::ColourPresets);
 
     settings.setProperty(StateIdentifiers::CorpusPath, restored[StateIdentifiers::CorpusPath].toString(), nullptr);
     settings.setProperty(StateIdentifiers::MidiMappings, restored[StateIdentifiers::MidiMappings].toString(), nullptr);
@@ -339,24 +334,67 @@ void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored)
     undoManager.clearUndoHistory();
 
     corpusLoader.restore(restored[StateIdentifiers::AnalysisData].toString());
+    patchFiles.restore(restored.getChildWithName(JuceKit::PatchIdentifiers::Patch));
 
-    patchFiles.restore(restored.getChildWithName(StateIdentifiers::Patch));
-
-    syncParameterTree();
+    writeParameterValues(settings);
 
     patchFiles.unsavedChanges.setHasChanges(false);
 }
 
-void KitCatAudioProcessor::syncParameterTree()
+void KitCatAudioProcessor::writeParameterValues(const juce::ValueTree& state) const
 {
     for (const Parameters::Spec& spec : Parameters::specs) {
         const juce::RangedAudioParameter* parameter = parameters.getParameter(spec.id.toString());
 
-        juce::ValueTree parameterState = settings.getChildWithProperty(Parameters::idProperty, spec.id.toString());
+        juce::ValueTree parameterState = state.getChildWithProperty(Parameters::idProperty, spec.id.toString());
 
         if (parameter != nullptr && parameterState.isValid()) {
             parameterState.setProperty(Parameters::valueProperty, parameter->convertFrom0to1(parameter->getValue()), nullptr);
         }
+    }
+}
+
+juce::ValueTree KitCatAudioProcessor::createState()
+{
+    juce::ValueTree state = parameters.copyState();
+
+    state.setProperty(StateIdentifiers::StateVersion, StateIdentifiers::stateVersion, nullptr);
+
+    if (corpusLoader.savedAnalysis.isNotEmpty()) {
+        state.setProperty(StateIdentifiers::AnalysisData, corpusLoader.savedAnalysis, nullptr);
+    }
+
+    state.addChild(colourPresets.createCopy(), -1, nullptr);
+    state.addChild(patchFiles.patch.createCopy(), -1, nullptr);
+
+    return state;
+}
+
+juce::ValueTree KitCatAudioProcessor::stateForOtherThread()
+{
+    const juce::ValueTree state = stateCopy.copyForOtherThread();
+
+    writeParameterValues(state);
+
+    return state;
+}
+
+void KitCatAudioProcessor::recordHostBlock(int numSamples) noexcept
+{
+    const juce::AudioPlayHead* const playHead = getPlayHead();
+
+    juce::Optional<juce::AudioPlayHead::PositionInfo> position;
+
+    if (playHead != nullptr) {
+        position = playHead->getPosition();
+    }
+
+    if (position.hasValue()) {
+        hostPlaying.store(position->getIsPlaying(), std::memory_order_relaxed);
+
+        hostReadings.recordBlock(numSamples, position->getBpm().orFallback(0.0));
+    } else {
+        hostReadings.recordBlock(numSamples, 0.0);
     }
 }
 

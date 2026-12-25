@@ -1,24 +1,16 @@
 export module KitCat.Analysis:CorpusIndex;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 import :SliceAnalysis;
 
 /*
-    CorpusIndex is the index live matching searches for the slices that sound most like the input.
-    It holds each slice's mean MFCCs standardised across the corpus (standardisedMfccs), each
-    slice's pitch as a MIDI note (pitchNotes), and a KD-tree (nodes) over coefficients 1 and up.
-    Coefficient 0 mostly follows loudness, so the tree leaves it out.
-
-    CorpusAnalysis::finish builds the index once. On the audio thread, standardise maps a live
-    frame's MFCCs into the same space, and search finds the nearest slices into a CandidateList
-    without allocating.
-
-    search takes its distance from the caller and stays exact while that distance is never below
-    planeScale times the squared standardised MFCC distance. Under that rule a branch whose
-    splitting plane is farther than the worst slice kept cannot hold a nearer one, so search skips
-    it. standardise and search are templates, defined in CorpusIndexSearch.
+    CorpusIndex finds recorded sounds that resemble the live input. It compares a series of
+    numbers describing the shape of each sound's frequency spectrum. The first number mostly
+    reflects loudness, so the search skips it. standardise measures the others relative to their
+    average and spread across the recordings. This keeps a measurement with a wide range from
+    dominating the result just because of its scale.
 */
 
 export class CorpusIndex

@@ -21,7 +21,7 @@ The app lands in `build/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `
 
 Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files, patches and the plugin's audio processing.
 
-The live engine runs on the audio thread without allocating, locking or waiting, which a RealtimeSanitizer test checks. [Documentation/Architecture.md](Documentation/Architecture.md) covers the threads, the matching, latency and tests.
+The live engine runs on the audio thread without allocating, locking or waiting, which a RealtimeSanitizer test checks. [Documentation/Architecture.md](Documentation/Architecture.md) covers the threads, the matching, latency and tests, and [Documentation/Modules.md](Documentation/Modules.md) says what each part of the source code is for.
 
 ## How it works
 

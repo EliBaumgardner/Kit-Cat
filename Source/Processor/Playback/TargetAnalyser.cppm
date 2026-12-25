@@ -1,20 +1,15 @@
 export module KitCat.Processor:TargetAnalyser;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
 import KitCat.Analysis;
 import std;
 
 /*
-    TargetAnalyser describes one window of live input as TargetFeatures: its level (rms), its MFCCs,
-    of the same kind SliceAnalysis keeps for each slice, and its pitch as a fractional MIDI note
-    with a confidence. KitCatAudioProcessor calls processFrame on the audio thread once for each hop
-    of LiveInput.
-
-    prepare sizes every buffer from its Settings, so processFrame never allocates. The pitch step,
-    detectPitch, is a port of FluCoMa's YINFFT onto those buffers, because FluCoMa's own version
-    allocates on every frame; TargetAnalyserTests keeps the two identical. The processor prepares it
-    for maximumCoefficients, so the live window has every coefficient a corpus can have.
+    TargetAnalyser measures the level, pitch and tone of a short section of live audio.
+    TargetMatcher compares those measurements with the ones saved for the recordings. prepare
+    reserves room for the largest supported set of measurements before playback. Switching
+    recordings then needs no new analysis buffers during an audio callback.
 */
 
 export class TargetAnalyser

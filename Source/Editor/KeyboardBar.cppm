@@ -1,23 +1,14 @@
 export module KitCat.Editor:KeyboardBar;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import std;
 
 /*
-    KeyboardBar is the bar along the bottom of the map where the user maps MIDI notes to slices. It
-    holds a KitUI::PianoKeyboard, two octave buttons, a status line and the Learn, Unmap and
-    Clear all buttons.
-
-    Its button groups are drawn flat, without outlines, with a short divider between the octave
-    controls, the status line and the action buttons, as in SequenceTree's bars. It keeps the top
-    bar's padding, contentInset, rather than one scaled to its own height, so its height is that
-    padding, a toolbar row of Theme::barHeight and keys of keyboardHeight.
-
-    KeyboardBar holds no mapping logic. A key press calls onKeyPressed with KeyGesture::Pressed, and
-    each key a drag reaches afterwards calls it with KeyGesture::Dragged. PressTracker tells the two
-    apart, which relies on JUCE calling the keyboard's own mouse handler before its listeners.
-    KitCatAudioProcessorEditor passes each callback to MappingSession and draws the result into the
-    public pianoKeyboard, statusLabel, learnButton and unmapButton.
+    KeyboardBar lets the user assign a recorded sound to a MIDI key. Pressing a key can change its
+    assignment. Dragging across other keys plays the sounds already assigned to them. Treating
+    each crossing as a new press would overwrite those assignments while the user was listening to
+    them.
 */
 
 export class KeyboardBar : public KitUI::Bar

@@ -8,14 +8,7 @@ NoteMappings::NoteMappings(juce::ValueTree settings, juce::UndoManager& undoMana
         slice.store(unmapped, std::memory_order_relaxed);
     }
 
-    this->settings.addListener(this);
-
     valueTreePropertyChanged(this->settings, StateIdentifiers::MidiMappings);
-}
-
-NoteMappings::~NoteMappings()
-{
-    settings.removeListener(this);
 }
 
 void NoteMappings::map(int noteNumber, int sliceIndex)

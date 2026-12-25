@@ -1,16 +1,17 @@
 export module KitCat.Analysis:CorpusIndexSearch;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 import :CorpusIndex;
 import :SliceAnalysis;
 
 /*
-    CorpusIndexSearch defines CorpusIndex's templates standardise, search and CandidateList::offer,
-    which the CorpusIndex partition declares and describes. They are templates over the sizes of the
-    caller's arrays and, for search, the distance, so TargetMatcher, their one caller, instantiates
-    them from these bodies.
+    CorpusIndex::search finds the nearest sounds without checking every recorded slice. It can
+    skip a group only when even its closest possible match would lose to a result already found.
+    The caller supplies planeScale, the smallest weight the distance calculation gives to
+    differences in tone. Setting it too high could hide a better match. TargetMatcher::match shows
+    how the pitch setting changes that weight.
 */
 
 template <std::size_t Dimensions>

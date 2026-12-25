@@ -1,20 +1,27 @@
 module KitCat.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
-CorpusLoader::CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTreeState& parameters, CorpusPublisher& corpusPublisher, SlicePlayer& slicePlayer)
+CorpusLoader::CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTreeState& parameters, JuceKit::SnapshotPublisher<CorpusAnalysis::Result>& corpusPublisher, SlicePlayer& slicePlayer)
     : settings       (settings),
       parameters     (parameters),
       corpusPublisher(corpusPublisher),
-      slicePlayer    (slicePlayer)
-{
-}
+      slicePlayer    (slicePlayer),
+      analysisQueue  (
+          [](const JobRequest& request, const std::function<bool()>& isAbandoned) {
+              CorpusAnalysis analysis = request.analysis;
 
-CorpusLoader::~CorpusLoader()
-{
-    stopTimer();
+              analysis.shouldStop = isAbandoned;
 
-    analysisPool.removeAllJobs(true, 0);
+              return request.job(analysis);
+          },
+          failedOutcome)
+{
+    latestJob.onFinished = [this](const std::shared_ptr<JuceKit::JobQueue<JobRequest, JobOutcome>::Ticket>& finished) {
+        const std::shared_ptr<CorpusAnalysis::Result> corpus(finished, &finished->output.result);
+
+        finishJob(corpus, finished->output);
+    };
 }
 
 void CorpusLoader::analyse(const juce::File& fileOrFolder)
@@ -73,27 +80,17 @@ void CorpusLoader::clear()
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    latestRequest += 1;
-
-    analysisPool.removeAllJobs(true, 0);
+    latestJob.cancel();
 
     (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
 
-    {
-        const juce::ScopedLock lock(analysisJsonLock);
-
-        analysisJson.clear();
-    }
+    savedAnalysis.clear();
 
     longestSliceSeconds.store(0.0);
 
     settings.setProperty(StateIdentifiers::CorpusPath, juce::String(), nullptr);
 
     corpusPublisher.withdraw();
-
-    if (corpusPublisher.collectRetired()) {
-        startTimer(collectionIntervalMilliseconds);
-    }
 
     statusText = emptyStatus;
     state      = AnalysisState::Idle;
@@ -121,51 +118,25 @@ CorpusAnalysis CorpusLoader::readSettings() const
     return analysis;
 }
 
-juce::String CorpusLoader::savedAnalysis() const
-{
-    const juce::ScopedLock lock(analysisJsonLock);
-
-    return analysisJson;
-}
-
 void CorpusLoader::startJob(const juce::String& status, Job job)
 {
-    juce::WeakReference<CorpusLoader> loader(this);
-
-    CorpusAnalysis analysis = readSettings();
-
-    latestRequest += 1;
     statusText = status;
     state      = AnalysisState::Analysing;
-
-    analysis.shouldStop = [] { return juce::ThreadPoolJob::getCurrentThreadPoolJob()->shouldExit(); };
 
     (void) slicePlayer.commands.push({ SlicePlayer::CommandKind::FadeOutAll, -1 });
 
     sendChangeMessage();
 
-    analysisPool.removeAllJobs(true, 0);
-
-    analysisPool.addJob([loader, job = std::move(job), analysis = std::move(analysis), request = latestRequest] {
-        std::shared_ptr<JobOutcome> outcome = std::make_shared<JobOutcome>(runJob(job, analysis));
-
-        juce::MessageManager::callAsync([loader, outcome, request] {
-            if (loader != nullptr && request == loader->latestRequest) {
-                loader->finishJob(outcome);
-            }
-        });
-    });
+    latestJob.run({ std::move(job), readSettings() });
 }
 
-void CorpusLoader::finishJob(std::shared_ptr<JobOutcome> outcome)
+void CorpusLoader::finishJob(std::shared_ptr<CorpusAnalysis::Result> corpus, const JobOutcome& outcome)
 {
-    std::shared_ptr<CorpusAnalysis::Result> corpus(outcome, &outcome->result);
-
-    statusText = describe(*outcome);
+    statusText = describe(outcome);
     state      = AnalysisState::Idle;
 
     if (corpus->error.isEmpty()) {
-        publishCorpus(corpus, outcome->restored);
+        publishCorpus(std::move(corpus), outcome.restored);
     }
 
     sendChangeMessage();
@@ -185,47 +156,26 @@ void CorpusLoader::publishCorpus(std::shared_ptr<CorpusAnalysis::Result> corpus,
         longest = std::max(longest, sliceSeconds);
     }
 
-    {
-        const juce::ScopedLock lock(analysisJsonLock);
+    jassert(CorpusAnalysis::validate(*corpus).isEmpty());
 
-        analysisJson = jsonText;
-    }
+    savedAnalysis = jsonText;
 
     longestSliceSeconds.store(longest);
 
     settings.setProperty(StateIdentifiers::CorpusPath, corpus->source.getFullPathName(), nullptr);
 
-    corpusPublisher.publish(corpus);
-
-    if (corpusPublisher.collectRetired()) {
-        startTimer(collectionIntervalMilliseconds);
-    }
+    corpusPublisher.publish(std::move(corpus));
 
     if (onPublished != nullptr) {
         onPublished(restored);
     }
 }
 
-void CorpusLoader::timerCallback()
-{
-    if (! corpusPublisher.collectRetired()) {
-        stopTimer();
-    }
-}
-
-CorpusLoader::JobOutcome CorpusLoader::runJob(const Job& job, const CorpusAnalysis& analysis)
+CorpusLoader::JobOutcome CorpusLoader::failedOutcome(const juce::String& reason)
 {
     JobOutcome outcome;
 
-    try {
-        outcome = job(analysis);
-    } catch (const std::exception& exception) {
-        outcome.result       = {};
-        outcome.result.error = "The analysis failed: " + juce::String(exception.what());
-    } catch (...) {
-        outcome.result       = {};
-        outcome.result.error = "The analysis failed";
-    }
+    outcome.result.error = "The analysis failed: " + reason;
 
     return outcome;
 }

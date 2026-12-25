@@ -37,46 +37,27 @@ SectionBar::SectionBar()
     liveMatchingIcon.setTitle("Live input matching");
     playbackIcon    .setTitle("Playback");
 
+    markedIcons = { &analysisIcon, &liveMatchingIcon, &playbackIcon };
+    markerEdge  = MarkerEdge::Right;
+
     addAndMakeVisible(analysisIcon);
     addAndMakeVisible(liveMatchingIcon);
     addAndMakeVisible(playbackIcon);
 }
 
-void SectionBar::paintOverBar(juce::Graphics& graphics)
-{
-    KitUI::CustomLookAndFeel& lookAndFeel = KitUI::CustomLookAndFeel::get(*this);
-
-    graphics.setColour(lookAndFeel.accentColour);
-
-    for (const KitUI::IconButton* icon : { &analysisIcon, &liveMatchingIcon, &playbackIcon }) {
-        if (icon->state.isSelected) {
-            const juce::Rectangle<float> iconBounds = icon->getBounds().toFloat();
-
-            const float markerInset  = iconBounds.getHeight() * markerInsetRatio;
-            const float markerRadius = KitUI::Theme::selectedMarkerWidth * 0.5f;
-            const float markerX      = static_cast<float>(getWidth()) - KitUI::Theme::selectedMarkerWidth;
-
-            const juce::Rectangle<float> marker = juce::Rectangle<float>(markerX, iconBounds.getY(), KitUI::Theme::selectedMarkerWidth, iconBounds.getHeight())
-                                                      .reduced(0.0f, markerInset);
-
-            graphics.fillRoundedRectangle(marker, markerRadius);
-        }
-    }
-}
-
 void SectionBar::resized()
 {
-    const juce::Rectangle<int> bounds = getContentBounds();
+    const juce::Rectangle<int> content = getContentBounds();
 
-    const int iconWidth  = bounds.getWidth();
-    const int iconHeight = juce::roundToInt(iconWidth * KitUI::Theme::buttonAspectRatio);
-    const int iconGap    = juce::roundToInt(iconWidth * KitUI::Theme::iconGapRatio);
+    const int iconHeight = juce::roundToInt(content.getWidth() * KitUI::Theme::buttonAspectRatio);
 
-    int iconY = KitUI::Theme::windowGutter;
+    const KitUI::Bar::Group icons { { &analysisIcon, iconHeight }, { &liveMatchingIcon, iconHeight }, { &playbackIcon, iconHeight } };
 
-    for (KitUI::IconButton* icon : { &analysisIcon, &liveMatchingIcon, &playbackIcon }) {
-        icon->setBounds(bounds.getX(), iconY, iconWidth, iconHeight);
+    KitUI::Bar::Layout layout;
 
-        iconY += iconHeight + iconGap;
-    }
+    layout.start        = { icons };
+    layout.startPadding = KitUI::Theme::windowGutter - content.getY();
+    layout.itemGap      = juce::roundToInt(content.getWidth() * KitUI::Theme::iconGapRatio);
+
+    placeLayout(layout);
 }

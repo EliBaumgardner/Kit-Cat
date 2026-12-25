@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -36,34 +36,11 @@ jobs:
           auval -v aumf Kcat Arnv
 
   # The whole test suite runs here and only here, built with AddressSanitizer and
-  # UndefinedBehaviorSanitizer. The realtime test needs a build of its own, in the same job.
+  # UndefinedBehaviorSanitizer. The realtime test is a second job of the same shared workflow.
   tests:
-    runs-on: macos-15
-    timeout-minutes: 90
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - name: Install Ninja and upstream clang
-        run: brew install ninja llvm
-
-      - name: Configure with the address and undefined-behavior sanitizers
-        run: cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_ADDRESS_SANITIZER=ON -DKITCAT_WARNINGS_AS_ERRORS=ON
-
-      - name: Build the tests
-        run: cmake --build build-asan --target KitCat_Tests
-
-      - name: Run the tests
-        run: ctest --test-dir build-asan --parallel "$(sysctl -n hw.ncpu)" --output-on-failure
-
-      - name: Build the realtime test with RealtimeSanitizer
-        if: success() || failure()
-        run: |
-          cmake -B build-rtsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKITCAT_REALTIME_SANITIZER=ON
-          cmake --build build-rtsan --target KitCat_RealtimeTests
-
-      - name: Run the realtime test
-        if: success() || failure()
-        run: build-rtsan/KitCat_RealtimeTests
+    uses: EliBaumgardner/JuceKit/.github/workflows/plugin-tests.yml@main
+    with:
+      targets: KitCat_Tests
+      options: -DKITCAT_WARNINGS_AS_ERRORS=ON
+      realtime-option: KITCAT_REALTIME_SANITIZER
+      realtime-target: KitCat_RealtimeTests

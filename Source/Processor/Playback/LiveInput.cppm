@@ -1,20 +1,16 @@
 export module KitCat.Processor:LiveInput;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import KitCat.Analysis;
 import std;
 
 import :TargetAnalyser;
 
 /*
-    LiveInput brings the live input to the corpus rate for TargetAnalyser, whatever the host rate
-    is. push takes one host-rate sample, low-passes it when the host rate is higher, resamples it
-    into a ring, and returns true each time a hop of hopSize corpus-rate samples completes. window
-    then copies the last windowSize samples, oldest first.
-
-    KitCatAudioProcessor calls reset when live matching is turned on, so no input from before
-    reaches a window. push, window and reset never allocate or lock, so they run on the audio
-    thread.
+    LiveInput converts the incoming audio to the sample rate used for the recordings. A fixed
+    number of samples then represents the same length of time in both signals. push reports when
+    another group of samples is ready for comparison. Resetting when matching starts keeps earlier
+    audio out of the first result.
 */
 
 export class LiveInput

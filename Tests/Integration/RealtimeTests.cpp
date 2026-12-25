@@ -1,5 +1,5 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.TestSupport;

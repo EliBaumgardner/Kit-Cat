@@ -1,13 +1,16 @@
 {
   "modules": {
+    "JuceKit.Core": {
+      "privateUses": ["KitCatPluginDefinitions"]
+    },
     "KitCat.Analysis": {
       "folder": "Source/Processor/Corpus/Analysis",
-      "uses": ["KitCatLibraryHeaders", "FLUID_DECOMPOSITION"],
+      "uses": ["JuceKitCoreHeaders", "FLUID_DECOMPOSITION"],
       "privateUses": ["KitCatPluginDefinitions"]
     },
     "KitCat.Processor": {
       "folder": "Source/Processor",
-      "uses": ["KitCat.Analysis"],
+      "uses": ["KitCat.Analysis", "JuceKit.Core"],
       "privateUses": ["KitCatPluginDefinitions"]
     },
     "KitCat.Editor": {
@@ -35,9 +38,9 @@
           "juce_gui_extra/",
           "juce_audio_utils/",
           "juce_audio_plugin_client/",
-          "UI/"
-        ],
-        "allow": ["UI/Theme/InterfaceIdentifiers.h"]
+          "JuceKit/JuceInterface.h",
+          "KitUI::"
+        ]
       }
     }
   }

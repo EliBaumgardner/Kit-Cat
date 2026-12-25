@@ -1,6 +1,6 @@
 module KitCat.Processor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 
 namespace Parameters
 {

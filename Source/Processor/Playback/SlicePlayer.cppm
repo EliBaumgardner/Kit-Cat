@@ -1,28 +1,16 @@
 export module KitCat.Processor:SlicePlayer;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import std;
 
-import :CommandFifo;
 
 /*
-    SlicePlayer plays corpus audio into the output on the audio thread. It has 24 slots, each
-    playing one slice's span of a corpus file. A slot plays either a slice, started from the map, a
-    key or a mapped MIDI note, or a grain, started by live matching (SlotKind).
-
-    A slice fades in and out over the crossfade. A grain is shaped by a Hann window over its whole
-    length. Where the windows of overlapping grains add up to more than 1, the grains are divided by
-    that sum, so dense grains sound at the level of one.
-
-    Each block runs beginBlock, any number of start calls in time order, then endBlock. start
-    renders the block up to its sample before starting the sound, so each sound begins at its own
-    sample. When no slot is free, start takes over a slot of its own kind, so grains never cut off a
-    slice a MIDI note started. The sound it takes over fades out over takeoverFadeSeconds.
-
-    The message thread sends Play and FadeOutAll through the commands FIFO. Each command fades out
-    the slices playing, so mouse and key playback sounds one slice at a time. beginBlock empties
-    every slot when the corpus generation changes, so no slot reads a corpus that has been replaced.
+    SlicePlayer mixes sounds triggered by keys or clicks with short overlapping pieces of recorded
+    audio called grains. A grain plays when Kit-Cat finds a match for the live input. If all
+    playback slots are busy, a new grain replaces another grain when possible so it does not cut
+    off a manually played note. Starting sounds in sample order keeps each at its requested time.
 */
 
 export class SlicePlayer
@@ -58,7 +46,7 @@ public:
         int sliceIndex = -1;
     };
 
-    CommandFifo<Command, 64> commands;
+    JuceKit::CommandFifo<Command, 64> commands;
 
     static constexpr int slotCount       = 24;
     static constexpr int hannTableSize   = 1024;

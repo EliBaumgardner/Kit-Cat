@@ -1,24 +1,19 @@
 export module KitCat.Editor:MappingSession;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
 import KitCat.Processor;
 import std;
 
 import :KeyboardBar;
 
 /*
-    MappingSession holds the rules for editing NoteMappings from the keyboard bar, the map and
-    received MIDI notes. It holds no widgets, so every rule can be tested on its own. Each call
-    returns a Result, which KitCatAudioProcessorEditor shows on the keyboard bar and the map, and
-    describe turns into status text.
+    MappingSession pairs a recorded slice with the key that plays it. The user can choose either
+    first. With Learn on, an incoming MIDI note can complete the assignment when a slice is
+    selected and no key is selected. With Learn off, incoming notes only play existing
+    assignments.
 
-    A key and a slice become a mapping whichever the user chooses first. selectedKey and
-    selectedSlice hold the choice in progress, -1 for none. A key reached by dragging only plays its
-    slice. noteReceived maps a MIDI note only when MIDI learn is on, a slice is selected and no key
-    is. Every edit is one undo step on undoManager.
-
-    corpusChanged clears selectedSlice, because a slice index names a slice only within the corpus
-    it came from. A slice outside the corpus is never selected or mapped.
+    Loading another recording clears the selected slice because the same number can identify a
+    different sound.
 */
 
 export class MappingSession

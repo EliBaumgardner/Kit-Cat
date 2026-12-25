@@ -1,5 +1,6 @@
-import "Libraries/JuceInterface.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceInterface.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.Editor;
@@ -26,22 +27,6 @@ import std;
 
 namespace
 {
-    template <typename ComponentType>
-    ComponentType* findChild(juce::Component& parent)
-    {
-        for (juce::Component* child : parent.getChildren()) {
-            if (auto* match = dynamic_cast<ComponentType*>(child)) {
-                return match;
-            }
-
-            if (auto* match = findChild<ComponentType>(*child)) {
-                return match;
-            }
-        }
-
-        return nullptr;
-    }
-
     juce::MouseEvent mouseEventAt(juce::Component& target, juce::Point<float> position, juce::ModifierKeys buttons)
     {
         const juce::Time now = juce::Time::getCurrentTime();
@@ -78,9 +63,9 @@ namespace
 
             editor.reset(processor.createEditorAndMakeActive());
 
-            map      = findChild<CorpusMap>(*editor);
-            keyboard = findChild<KeyboardBar>(*editor);
-            panel    = findChild<ParameterPanel>(*editor);
+            map      = KitUI::findComponent<CorpusMap>(*editor);
+            keyboard = KitUI::findComponent<KeyboardBar>(*editor);
+            panel    = KitUI::findComponent<ParameterPanel>(*editor);
 
             if (keyboard != nullptr) {
                 keys  = &keyboard->pianoKeyboard;
@@ -329,7 +314,7 @@ TEST_CASE("The panel's section bar shows one section at a time, and closing it l
     CHECK(panel.resizer.isVisible());
     CHECK(panel.getWidth() == ParameterPanel::closedWidth);
 
-    panel.resizer.onWidthDragged(ParameterPanel::defaultWidth);
+    panel.resizer.dragTo(ParameterPanel::defaultWidth);
 
     CHECK(panel.shownSection() == ParameterPanel::Section::Playback);
     CHECK(panel.getWidth() == ParameterPanel::defaultWidth);
@@ -345,7 +330,7 @@ TEST_CASE("With the panel retracted, the settings button keeps its look and size
 
     REQUIRE(editor.panel != nullptr);
 
-    CorpusBar* corpusBar = findChild<CorpusBar>(*editor.editor);
+    CorpusBar* corpusBar = KitUI::findComponent<CorpusBar>(*editor.editor);
 
     REQUIRE(corpusBar != nullptr);
 
@@ -389,7 +374,7 @@ TEST_CASE("Resizing the panel leaves the patch controls and the settings button 
 
     REQUIRE(editor.panel != nullptr);
 
-    CorpusBar* corpusBar = findChild<CorpusBar>(*editor.editor);
+    CorpusBar* corpusBar = KitUI::findComponent<CorpusBar>(*editor.editor);
 
     REQUIRE(corpusBar != nullptr);
 
@@ -416,11 +401,11 @@ TEST_CASE("Resizing the panel leaves the patch controls and the settings button 
     REQUIRE(defaultBounds.size() == 2);
     REQUIRE(! defaultBounds.front().isEmpty());
 
-    editor.panel->resizer.onWidthDragged(ParameterPanel::maximumWidth);
+    editor.panel->resizer.dragTo(ParameterPanel::maximumWidth);
 
     CHECK(buttonBounds() == defaultBounds);
 
-    editor.panel->resizer.onWidthDragged(ParameterPanel::narrowestWidth);
+    editor.panel->resizer.dragTo(ParameterPanel::narrowestWidth);
 
     CHECK(buttonBounds() == defaultBounds);
 }

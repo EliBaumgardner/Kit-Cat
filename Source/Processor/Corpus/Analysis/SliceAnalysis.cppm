@@ -1,26 +1,13 @@
 export module KitCat.Analysis:SliceAnalysis;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    SliceAnalysis cuts one audio file into slices and describes each slice's sound. A Slice holds
-    its start and end sample, its MFCCs averaged over the frames it covers, and its pitch with a
-    confidence. The public members are the analysis settings, with FluCoMa's defaults, and
-    settingsError names the first one outside its range.
-
-    analyse reads the file to mono at sampleRate, the one corpus rate (readMonoSamples). A file at a
-    higher rate is low-passed forward and backward first (filterBothWays), so nothing folds back and
-    no onset moves. A FrameAnalyser then describes every frame on one shared grid (analyseFrames).
-
-    SlicingMode::Onset cuts at every onset above threshold, at least minimumSliceFrames apart.
-    SlicingMode::Granular cuts grains of grainSizeMilliseconds every grainHopMilliseconds, which
-    overlap when the hop is shorter. A slice's pitch averages only the frames whose confidence is
-    above voicedConfidence (measurePitch).
-
-    CorpusAnalysis holds one as slicing and runs it on each file on CorpusLoader's worker thread.
-    Loading a saved analysis calls readMonoSamples with the saved length, and a file whose length
-    has changed fails with its name followed by changedSuffix.
+    SliceAnalysis cuts a recording into short playable sections called slices. It can start a
+    slice at each new sound or cut at regular intervals for sustained material. A slice may
+    include silence or noise, so only the portions with a reliable pitch estimate contribute to
+    its pitch.
 */
 
 export class SliceAnalysis

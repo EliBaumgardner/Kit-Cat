@@ -1,25 +1,16 @@
 export module KitCat.Editor:CorpusMap;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import std;
 
 /*
-    CorpusMap draws a corpus as a map the user plays with the mouse or the keyboard. Each slice of a
-    CorpusAnalysis::Result is a dot at its map position, coloured by where it sits (sliceColour).
-    The live input's puck and a fading ring on each slice just played show what live matching is
-    doing. The map holds the corpus by shared_ptr, so the corpus stays alive while the map draws it.
-
-    Pressing or dragging plays the nearest dot through onSlicePicked. Pressing a dot also calls
-    onSliceSelected, but the map never selects by itself: KitCatAudioProcessorEditor shows
-    MappingSession's choice through showSelection. The arrow keys move focusedSlice to the nearest
-    slice in that direction, and Return or Space presses it, which also gives screen readers a press
-    action.
-
-    Every dot and the puck go through mapToScreen, so panning and zooming keep the dots and the pick
-    radius at their on-screen size. The background is plain, with no grid, since the map's axes
-    carry no units and a grid would only drift under the zoom. While an analysis runs the state is
-    Frozen: the dots turn grey and the map plays nothing.
+    CorpusMap draws each short section of recorded audio as a dot. Similar sounds appear close
+    together. The axes have no fixed units, so the map has no numbered grid. The first arrow key
+    focuses the selected dot or the first available one. Further presses move in the chosen
+    direction. Return or Space plays the focused sound. The map ignores these actions during
+    analysis.
 */
 
 export class CorpusMap : public juce::Component

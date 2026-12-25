@@ -1,52 +1,27 @@
 export module KitCat.Processor:PluginProcessor;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import std;
 
 import :AudioUIBridge;
-import :CommandFifo;
 import :CorpusLoader;
-import :CorpusPublisher;
 import :LiveInput;
 import :NoteMappings;
-import :PatchFiles;
 import :SlicePlayer;
 import :StateIdentifiers;
 import :TargetAnalyser;
 import :TargetMatcher;
 
 /*
-    KitCatAudioProcessor is the Kit-Cat plugin instance without its window. It owns everything the
-    sound depends on, so playback, saving and analysis go on while no editor is open. The host
-    creates KitCatPlugin, which derives from it and adds the editor.
-
-    The saved state is settings, the state tree of the AudioProcessorValueTreeState parameters. Each
-    host parameter is a PARAM child of settings, and CorpusPath, MidiMappings and MidiLearn are
-    properties of the tree. setStateInformation sets the parameters at once from any thread, then
-    restoreProperties copies the properties on the message thread and calls CorpusLoader::restore to
-    reopen the saved corpus.
-
-    A patch is the same saved state in a file that patchFiles names. savePatchFile writes it,
-    loadPatchData checks a file's data before restoring it and gives the reason it cannot, and
-    clearState empties the state for a new patch. Each of them, and every restore, writes the
-    parameters' values into settings at once, so the tree's later catching up is no edit, and clears
-    patchFiles.unsavedChanges. A corpus the user asks for marks a change when it is published; one
-    only reopened does not.
-
-    Each call to processBlock handles one audio block, the stretch of audio the host passes in one
-    call. runSamples walks the block in time order, so each MIDI note-on and each completed hop of
-    live input starts its sound at its own sample. A note-on that noteMappings maps starts its slice
-    in SlicePlayer. With live matching on, LiveInput, TargetAnalyser and TargetMatcher turn the
-    input into grains. The output holds only what SlicePlayer plays, and AudioUIBridge tells the
-    editor what was played.
-
-    processBlock is declared nonblocking: it never allocates, locks or waits. It holds a
-    CorpusPublisher::BlockScope for the whole block, so the corpus it reads stays alive until the
-    block ends.
+    KitCatAudioProcessor responds to live input and MIDI notes by playing short sections of the
+    loaded recordings. processBlock keeps the same recordings and analysis throughout one block of
+    audio. The matcher returns a section number. If a new collection took effect before
+    SlicePlayer read that number, it could play the wrong sound.
 */
 
-export class KitCatAudioProcessor : public juce::AudioProcessor, private juce::ValueTree::Listener
+export class KitCatAudioProcessor : public juce::AudioProcessor, public JuceKit::PatchStore, private juce::ValueTree::Listener
 {
 public:
     KitCatAudioProcessor();
@@ -76,19 +51,19 @@ public:
     int getNumPrograms    () override;
     int getCurrentProgram () override;
 
-    [[nodiscard]] juce::String loadPatchData (const juce::MemoryBlock& data);
-    [[nodiscard]] bool         savePatchFile ();
+    [[nodiscard]] juce::String loadPatchData (const juce::MemoryBlock& data) override;
+    [[nodiscard]] bool         savePatchFile () override;
 
-    void clearState ();
+    void clearState () override;
 
     juce::UndoManager undoManager;
 
     juce::AudioProcessorValueTreeState parameters;
 
     juce::ValueTree settings;
-    juce::ValueTree colourPresets { KitUI::InterfaceIdentifiers::ColourPresets };
+    juce::ValueTree colourPresets { JuceKit::InterfaceIdentifiers::ColourPresets };
 
-    CorpusPublisher corpusPublisher;
+    JuceKit::SnapshotPublisher<CorpusAnalysis::Result> corpusPublisher;
 
     SlicePlayer slicePlayer;
 
@@ -98,17 +73,29 @@ public:
 
     NoteMappings noteMappings;
 
-    PatchFiles patchFiles;
+    JuceKit::PatchFiles patchFiles { JucePlugin_Name, ".kitcat", JuceKit::PatchFiles::SharedFiles::Allowed };
+
+    JuceKit::StateCopy stateCopy;
+
+    std::atomic<bool> hostPlaying { false };
+
+    JuceKit::HostTestPort::Readings hostReadings;
+
+    JuceKit::HostTestPort hostTestPort { *this, hostReadings, hostPlaying };
 
 private:
     struct BlockSettings;
 
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
 
-    void restoreParameters (const juce::ValueTree& restored);
-    void restoreProperties (const juce::ValueTree& restored);
-    void syncParameterTree ();
+    void restoreParameters    (const juce::ValueTree& restored);
+    void restoreProperties    (const juce::ValueTree& restored);
+    void writeParameterValues (const juce::ValueTree& state) const;
 
+    [[nodiscard]] juce::ValueTree createState         ();
+    [[nodiscard]] juce::ValueTree stateForOtherThread ();
+
+    void recordHostBlock    (int numSamples) noexcept;
     void switchLiveMatching (bool liveMatching) noexcept;
     void runSamples         (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages, const BlockSettings& block, const CorpusAnalysis::Result* corpus) noexcept;
     void handleMidiEvent    (const juce::MidiMessageMetadata& metadata, const CorpusAnalysis::Result* corpus) noexcept;
@@ -145,6 +132,8 @@ private:
     std::atomic<float>* repetitionPenalty    = nullptr;
     std::atomic<float>* fadeMilliseconds     = nullptr;
     std::atomic<float>* lengthMilliseconds   = nullptr;
+
+    std::deque<JuceKit::TreeWatcher> treeWatchers;
 
     double hostSampleRate = SliceAnalysis::sampleRate;
 

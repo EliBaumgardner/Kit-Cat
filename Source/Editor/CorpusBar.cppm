@@ -1,32 +1,16 @@
 export module KitCat.Editor:CorpusBar;
 
-import "Libraries/JuceInterface.h";
+import "JuceKit/JuceInterface.h";
+import JuceKit.Core;
 import KitCat.Processor;
 import std;
 
-import :PatchControls;
 
 /*
-    CorpusBar is the bar along the top of the window. Its buttons load a sample or a folder, analyse
-    it again and open the settings menu, patchControls names, saves and opens patches, and
-    statusLabel shows CorpusLoader's status.
-
-    The button groups are drawn flat, without outlines, and a short divider stands in the gap
-    between neighbouring groups, as in SequenceTree's bars.
-
-    The buttons hold no logic. Each calls a callback that KitCatAudioProcessorEditor assigns:
-    onLoad, onAnalyse or onSettings. PatchControls works the patch files through the processor
-    itself, as it does in SequenceTree's title bar.
-
-    The load and analyse buttons start the bar, patchControls follows them, and statusLabel takes
-    the space between patchControls and the settings button. patchControls keeps its own width,
-    set by the longest untitled name, whatever ParameterPanel's width: it belongs to this bar, not
-    to the panel. The settings button ends a window gutter from the bar's right edge, level with
-    the panel's sections.
-
-    When the panel is fully retracted to its SectionBar, the editor sets retractedSettingsColumn to
-    the span of the bar's icons in this bar's coordinates. The settings button keeps its pane and
-    size and is centred on that span, so it sits in the icons' column.
+    CorpusBar opens recordings and saved patches. Loading a recording starts a new analysis.
+    Opening a patch restores the instrument's settings, key assignments and saved analysis
+    together. The patch name has its own space in the bar so widening the settings panel does not
+    shorten the name field.
 */
 
 export class CorpusBar : public KitUI::Bar
@@ -42,7 +26,7 @@ public:
 
     juce::Label statusLabel;
 
-    PatchControls patchControls;
+    KitUI::PatchControls patchControls;
 
     std::optional<juce::Range<int>> retractedSettingsColumn;
 

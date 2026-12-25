@@ -1,18 +1,16 @@
 export module KitCat.Analysis:FrameAnalyser;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
 import std;
 
 import :SliceAnalysis;
 
 /*
-    FrameAnalyser runs FluCoMa's steps over one frame of a file for SliceAnalysis: MFCCs through
-    STFT, MelBands and DCT, pitch through YINFFT, and in SlicingMode::Onset, onsets through
-    OnsetSegmentation. analyse appends what it finds to a SliceAnalysis::Frames.
-
-    SliceAnalysis::analyseFrames sets one up for each file on the worker thread. FrameAnalyser
-    allocates, so it never runs on the audio thread; TargetAnalyser is the live counterpart.
+    FrameAnalyser measures pitch and tone over one frame, a short window of samples from a
+    recording. It can also detect where a new sound starts so SliceAnalysis knows where to cut.
+    The file analysis runs in the background and can request memory as it works. Live input uses
+    TargetAnalyser because it needs its buffers ready before playback.
 */
 
 export class FrameAnalyser

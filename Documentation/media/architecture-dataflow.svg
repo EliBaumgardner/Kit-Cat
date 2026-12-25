@@ -38,7 +38,7 @@
 <text x="342" y="232" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">newest request wins;</text>
 <text x="342" y="246" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">fades out what is playing</text>
 <rect x="620" y="196" width="230" height="64" rx="8" fill="#ffffff" stroke="#4a78c2" stroke-width="1.4"/>
-<text x="632" y="216" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" fill="#1f1f1f" text-anchor="start">CorpusPublisher::publish</text>
+<text x="632" y="216" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" fill="#1f1f1f" text-anchor="start">corpusPublisher::publish</text>
 <text x="632" y="232" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">swaps the pointer, frees</text>
 <text x="632" y="246" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#555" text-anchor="start">retired corpora here</text>
 <rect x="930" y="196" width="250" height="64" rx="8" fill="#ffffff" stroke="#4a78c2" stroke-width="1.4"/>

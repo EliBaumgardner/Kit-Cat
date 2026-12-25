@@ -1,25 +1,14 @@
 export module KitCat.Analysis:MapLayout;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
 import std;
 
 /*
-    MapLayout places points on a 2D map so that points with similar descriptors land near each
-    other. CorpusAnalysis calls train with each slice's standardised MFCCs and scales the returned
-    positions to 0 to 1.
-
-    The method is UMAP, and train is a port of FluCoMa's UMAP::train made so that a layout can stop
-    part-way. FluCoMa's version runs to the end once started, and the layout takes most of an
-    analysis's time. train asks shouldStop for every point of the neighbour graph and on every
-    round, and returns an empty matrix when it answers true.
-
-    neighbourCount, minimumDistance, iterationCount, learningRate and seed are UMAP's settings, and
-    settingsError names the first one outside its range. train runs UMAP's phases in FluCoMa's
-    order, so the random choices come in the same sequence and MapLayoutTests can check it against
-    UMAP::train with the same seed. MapLayout never includes FluCoMa's UMAP.hpp or
-    DistanceFuncs.hpp: DistanceFuncs.hpp defines a function that is not inline, and MapLayoutTests
-    already includes it.
+    MapLayout turns measurements of recorded sounds into positions on a two-dimensional map. It
+    uses UMAP to keep similar sounds near each other. Building the map can take several seconds.
+    If the user chooses another recording, train checks shouldStop during the calculation and
+    returns an empty result so work on the next map can start.
 */
 
 export class MapLayout

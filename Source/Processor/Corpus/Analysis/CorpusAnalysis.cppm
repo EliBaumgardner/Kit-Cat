@@ -1,6 +1,6 @@
 export module KitCat.Analysis:CorpusAnalysis;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import "Libraries/FluCoMa.h";
 import std;
 
@@ -9,20 +9,11 @@ import :MapLayout;
 import :SliceAnalysis;
 
 /*
-    CorpusAnalysis turns a sample, or a folder of samples, into a corpus. Its Result holds each
-    file's audio at the corpus rate, the slices cut from it with their map positions, and the
-    CorpusIndex live matching searches. CorpusLoader runs it on a worker thread, and the audio
-    thread reads a Result only after CorpusPublisher has published it.
-
-    analyse cuts every readable file with slicing, places the slices with layout, then calls finish,
-    which builds the index and checks the Result (validate). A file that cannot be read is left out
-    and named in skippedFiles rather than failing the folder. Fewer than minimumSliceCount slices is
-    an error, because UMAP needs at least 7 points.
-
-    save writes a Result as JSON and load reads one back. Loading reads each file's audio again,
-    from the saved path or else from the path relative to the analysis file, refuses a file whose
-    length has changed, and keeps the saved map. shouldStop is passed to every step, so a superseded
-    analysis ends early with stoppedError.
+    CorpusAnalysis divides recordings into short playable sections called slices. It measures each
+    slice's pitch and tone, places similar slices near one another on the map and builds a search
+    index for matching live audio. The saved analysis records where each slice starts and ends.
+    Loading it still requires the original audio files. A change in file length can invalidate
+    those positions.
 */
 
 export class CorpusAnalysis

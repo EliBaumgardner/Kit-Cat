@@ -1,19 +1,15 @@
 export module KitCat.Processor:AudioUIBridge;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
+import JuceKit.Core;
 import std;
 
-import :CommandFifo;
 
 /*
-    AudioUIBridge carries what the audio thread played to the editor, which shows live matching and
-    MIDI input. It holds three CommandFifo queues: pucks (LivePuck, where the input matched on the
-    map and its level), flashes (SliceFlash, a slice that just started) and midiNotes
-    (MidiNoteEvent, every note-on and note-off).
-
-    KitCatAudioProcessor::processBlock pushes into the queues, and the editor's 60 Hz timer drains
-    them on the message thread. With no editor open the queues fill and drop what follows, so the
-    audio thread never waits.
+    AudioUIBridge tells the editor which recorded sound matched the live input, which sound just
+    started and which MIDI keys changed. The audio thread writes these updates to queues that the
+    editor reads on a timer. Closing the window stops the timer, so a full queue drops new display
+    updates instead of making the sound wait.
 */
 
 export class AudioUIBridge
@@ -50,7 +46,7 @@ public:
 
     static constexpr int queueCapacity = 64;
 
-    CommandFifo<LivePuck, queueCapacity>      pucks;
-    CommandFifo<SliceFlash, queueCapacity>    flashes;
-    CommandFifo<MidiNoteEvent, queueCapacity> midiNotes;
+    JuceKit::CommandFifo<LivePuck, queueCapacity>      pucks;
+    JuceKit::CommandFifo<SliceFlash, queueCapacity>    flashes;
+    JuceKit::CommandFifo<MidiNoteEvent, queueCapacity> midiNotes;
 };

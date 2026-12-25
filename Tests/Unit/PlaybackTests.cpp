@@ -1,12 +1,13 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.TestSupport;
 import std;
 
 /*
-    SlicePlayer and CorpusPublisher on their own, without a processor. renderBlocks renders
+    SlicePlayer and JuceKit::SnapshotPublisher<CorpusAnalysis::Result> on their own, without a processor. renderBlocks renders
     blockCount blocks, calling startSounds at the start of each, and returns every sample.
 */
 
@@ -271,7 +272,7 @@ TEST_CASE("a new corpus generation silences every slot", "[playback]")
 
 TEST_CASE("a corpus replaced while a block runs stays alive until the block ends and is freed at the next collection", "[publisher]")
 {
-    CorpusPublisher publisher;
+    JuceKit::SnapshotPublisher<CorpusAnalysis::Result> publisher;
 
     std::shared_ptr<CorpusAnalysis::Result> first  = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 1));
     std::shared_ptr<CorpusAnalysis::Result> second = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 2));
@@ -281,7 +282,7 @@ TEST_CASE("a corpus replaced while a block runs stays alive until the block ends
     publisher.publish(std::move(first));
 
     {
-        const CorpusPublisher::BlockScope block { publisher };
+        const JuceKit::SnapshotPublisher<CorpusAnalysis::Result>::BlockScope block { publisher };
 
         publisher.publish(std::move(second));
 
@@ -296,7 +297,7 @@ TEST_CASE("a corpus replaced while a block runs stays alive until the block ends
 
 TEST_CASE("a corpus replaced between blocks is freed at once", "[publisher]")
 {
-    CorpusPublisher publisher;
+    JuceKit::SnapshotPublisher<CorpusAnalysis::Result> publisher;
 
     std::shared_ptr<CorpusAnalysis::Result> first = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 1));
 

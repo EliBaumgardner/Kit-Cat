@@ -1,5 +1,6 @@
-import "Libraries/JuceProcessor.h";
-import "Support/Catch2.h";
+import "JuceKit/JuceProcessor.h";
+import "JuceKit/Catch2.h";
+import JuceKit.Core;
 import KitCat.Analysis;
 import KitCat.Processor;
 import KitCat.TestSupport;
@@ -31,13 +32,13 @@ void useGrains(KitCatAudioProcessor& processor)
 
 bool waitForLoader(KitCatAudioProcessor& processor)
 {
-    return pumpMessagesUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; });
+    return JuceKit::MessageLoop::pumpUntil([&processor] { return processor.corpusLoader.state == CorpusLoader::AnalysisState::Idle; });
 }
 }
 
 TEST_CASE("an analysed folder is published, its path recorded and its analysis kept for the saved state", "[loader]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
 
@@ -54,14 +55,14 @@ TEST_CASE("an analysed folder is published, its path recorded and its analysis k
 
     CHECK(processor.corpusPublisher.published->files.size() == 2);
     CHECK(processor.settings[StateIdentifiers::CorpusPath].toString() == temporary.folder.getFullPathName());
-    CHECK(processor.corpusLoader.savedAnalysis().isNotEmpty());
+    CHECK(processor.corpusLoader.savedAnalysis.isNotEmpty());
     CHECK(processor.corpusLoader.longestSliceSeconds.load() > 0.0);
     CHECK(processor.corpusLoader.statusText.isEmpty());
 }
 
 TEST_CASE("a failed analysis keeps the last corpus and its path", "[loader]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
 
@@ -88,7 +89,7 @@ TEST_CASE("a failed analysis keeps the last corpus and its path", "[loader]")
 
 TEST_CASE("a newer request supersedes one still running", "[loader]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
 
@@ -109,7 +110,7 @@ TEST_CASE("a newer request supersedes one still running", "[loader]")
 
 TEST_CASE("a restored project reopens its saved analysis with the same map", "[loader][state]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
     KitCatAudioProcessor restored;
@@ -143,7 +144,7 @@ TEST_CASE("a restored project reopens its saved analysis with the same map", "[l
 
 TEST_CASE("a saved analysis that cannot be reopened is made again from the corpus path, with a notice", "[loader][state]")
 {
-    TemporaryFolder temporary;
+    JuceKit::TemporaryFolder temporary;
 
     KitCatAudioProcessor processor;
 

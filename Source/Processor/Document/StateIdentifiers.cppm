@@ -1,18 +1,13 @@
 export module KitCat.Processor:StateIdentifiers;
 
-import "Libraries/JuceProcessor.h";
+import "JuceKit/JuceProcessor.h";
 import std;
 
 /*
-    StateIdentifiers names every key of Kit-Cat's saved state, the settings tree of type
-    KitCatState. Each host parameter's ID names a PARAM child of the tree (see Parameters).
-    CorpusPath, MidiMappings and MidiLearn are properties of the tree itself. StateVersion and
-    AnalysisData exist only in a saved state: the format version and the published corpus's analysis
-    as JSON. A saved state also holds a Patch child, whose PatchName and PatchFile name the patch
-    file it belongs to (see PatchFiles).
-
-    Every saved project contains these strings, so renaming a key loses its value from projects
-    saved before.
+    StateIdentifiers names the fields in a saved Kit-Cat project. Each control exposed to the
+    music application has its own entry. The path to the recordings and the list of key
+    assignments are stored on the settings tree itself. If a field moves or changes spelling, the
+    loader must still know where older projects saved it.
 */
 
 export class StateIdentifiers
@@ -40,9 +35,6 @@ public:
     static const juce::Identifier MidiLearn;
     static const juce::Identifier StateVersion;
     static const juce::Identifier AnalysisData;
-    static const juce::Identifier Patch;
-    static const juce::Identifier PatchName;
-    static const juce::Identifier PatchFile;
 
     static constexpr int stateVersion = 2;
 };

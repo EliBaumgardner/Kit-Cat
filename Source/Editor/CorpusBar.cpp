@@ -2,7 +2,7 @@ module KitCat.Editor;
 
 CorpusBar::CorpusBar(KitCatAudioProcessor& processor)
     : KitUI::Bar   (Orientation::Horizontal, KitUI::Theme::contentInsetRatio),
-      patchControls(processor, processor.patchFiles.patch, processor.patchFiles.patchFolder)
+      patchControls(processor, processor.patchFiles)
 {
     filePane    .addButton(KitUI::IconLibrary::get().import, "Load a sample or a folder",                   [this] { onLoad    (); });
     filePane    .addButton(KitUI::IconLibrary::get().reload, "Analyse again with the current settings",     [this] { onAnalyse (); });
