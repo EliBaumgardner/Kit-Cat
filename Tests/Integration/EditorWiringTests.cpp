@@ -153,7 +153,7 @@ TEST_CASE("Clicking a dot and then pressing keys maps each key pressed to the do
     editor.clickDot(3);
 
     CHECK(editor.map->selectedSlice == 3);
-    CHECK(editor.keys->selectedKey == -1);
+    CHECK_FALSE(editor.keys->selectedKey.has_value());
 
     editor.pressKey(62);
 

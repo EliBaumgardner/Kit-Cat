@@ -98,7 +98,7 @@ TEST_CASE("PianoKeyboard reports no selected key after its selection is cleared"
     keyboard.setSelectedKey(60);
     keyboard.clearSelection();
 
-    CHECK(keyboard.selectedKey == -1);
+    CHECK_FALSE(keyboard.selectedKey.has_value());
 }
 
 TEST_CASE("NoteMappings starts with every note unmapped", "[midi]")
@@ -440,6 +440,8 @@ TEST_CASE("A note-on with velocity 0 is a note-off, and short or system messages
 
     const juce::uint8 sysex[] = { 0xf0, 0x7e, 0x00, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0xf7 };
 
+    const int sysexSize = static_cast<int>(sizeof(sysex));
+
     int noteOns  = 0;
     int noteOffs = 0;
 
@@ -451,7 +453,7 @@ TEST_CASE("A note-on with velocity 0 is a note-off, and short or system messages
 
     midiMessages.addEvent(juce::MidiMessage(0x90, 60, 0), 0);
     midiMessages.addEvent(juce::MidiMessage::programChange(1, 5), 1);
-    midiMessages.addEvent(sysex, static_cast<int>(sizeof(sysex)), 2);
+    midiMessages.addEvent(sysex, sysexSize, 2);
 
     processor.processBlock(buffer, midiMessages);
 
