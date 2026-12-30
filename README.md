@@ -8,18 +8,45 @@ It runs as a standalone app, an AU and a VST3, written in C++23 modules with [JU
 
 ## Building
 
-Requires macOS, CMake 3.28 or later, Ninja, and Homebrew's LLVM with Clang 23 or later, since Kit-Cat is built from C++ modules, which Apple's compiler does not build. FluCoMa's dependencies download on the first configure.
+Kit-Cat builds on macOS and Linux with LLVM's Clang 23 or later, CMake 3.28 or later, Ninja and Python 3.9 or later. Windows has not been tried. FluCoMa's dependencies download on the first configure.
 
 ```bash
-brew install llvm ninja
 git clone https://github.com/EliBaumgardner/Kit-Cat.git
 cd Kit-Cat
 git submodule update --init
+```
+
+### macOS
+
+Install the Xcode command line tools, then LLVM and Ninja from Homebrew. Kit-Cat is built from C++ modules, which Apple's compiler does not build, so the build uses Homebrew's LLVM without further settings.
+
+```bash
+brew install llvm ninja
 cmake -B cmake-build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build cmake-build-release --target KitCat_Standalone
 ```
 
-The app lands in `cmake-build-release/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`. Build `KitCat_Tests`, then run `ctest --test-dir cmake-build-release --parallel`.
+The app lands in `cmake-build-release/KitCat_artefacts/Release/Standalone/`. `KitCat_AU` and `KitCat_VST3` also install into `~/Library/Audio/Plug-Ins`.
+
+### Linux
+
+The commands are for Ubuntu 26.04. They install Clang 23 and its C++ library from LLVM's apt repository, then build the standalone app. `g++` is in the list because JUCE builds its own helper tool with the system's default compiler.
+
+```bash
+curl -fsSL https://apt.llvm.org/llvm.sh -o llvm.sh
+sudo bash llvm.sh 23
+sudo apt-get install -y cmake python3 g++ clang-tools-23 libc++-23-dev libc++abi-23-dev ninja-build \
+  libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype6-dev libx11-dev libxcomposite-dev \
+  libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+cmake -B cmake-build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build cmake-build-release --target KitCat_Standalone
+```
+
+The app is `cmake-build-release/KitCat_artefacts/Release/Standalone/Kit-Cat`. `KitCat_VST3` also installs into `~/.vst3`. The AU is a macOS format.
+
+### Tests
+
+Build `KitCat_Tests`, then run `ctest --test-dir cmake-build-release --parallel`. On Linux one test, of the patch save button, fails for now: the loop the tests run does not yet deliver queued messages there, and the app itself is not affected.
 
 Unit tests in `Tests/Unit/` check single parts on their own, such as the slice matcher, the live analyser and the map layout. Integration tests in `Tests/Integration/` check those parts working together, through corpus analysis, saved analysis files, patches and the plugin's audio processing.
 
@@ -56,7 +83,7 @@ Each MIDI key can play one slice. Several keys can share the same slice. A colou
 
 **Remove an assignment.** Right-click a key, or select it and click **Unmap**. Selecting a mapped dot with no key selected highlights the lowest key that plays it. **Clear all** removes every assignment.
 
-**Undo.** Cmd+Z undoes a mapping, an unmapping or a settings change, and Cmd+Shift+Z redoes it.
+**Undo.** Cmd+Z on macOS, or Ctrl+Z on Linux, undoes a mapping, an unmapping or a settings change. The same keys with Shift redo it.
 
 **Slice numbers.** A mapping names a slice by its number in the corpus. If you load another corpus, or analyse again with different settings, each key keeps its number and may now play a different sound. Loading another corpus also clears the selected dot. Mappings are saved with the project and in patches.
 
