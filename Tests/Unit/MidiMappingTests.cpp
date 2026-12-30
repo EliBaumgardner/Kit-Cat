@@ -305,7 +305,7 @@ TEST_CASE("A note-on for a mapped note produces sound, a flash for its slice and
 
     KitCatAudioProcessor processor;
 
-    std::shared_ptr<CorpusAnalysis::Result> corpus = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42));
+    std::unique_ptr<CorpusAnalysis::Result> corpus = std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(8, 42));
 
     juce::AudioBuffer<float> buffer(2, blockSize);
     juce::MidiBuffer         midiMessages;
@@ -315,7 +315,7 @@ TEST_CASE("A note-on for a mapped note produces sound, a flash for its slice and
 
     processor.prepareToPlay(44100.0, blockSize);
 
-    processor.corpusPublisher.publish(corpus);
+    processor.corpusPublisher.publish(std::move(corpus));
 
     processor.noteMappings.map(60, 2);
 
@@ -348,7 +348,7 @@ TEST_CASE("A note-on for an unmapped note produces silence and no flash and stil
 
     KitCatAudioProcessor processor;
 
-    std::shared_ptr<CorpusAnalysis::Result> corpus = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42));
+    std::unique_ptr<CorpusAnalysis::Result> corpus = std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(8, 42));
 
     juce::AudioBuffer<float> buffer(2, blockSize);
     juce::MidiBuffer         midiMessages;
@@ -358,7 +358,7 @@ TEST_CASE("A note-on for an unmapped note produces silence and no flash and stil
 
     processor.prepareToPlay(44100.0, blockSize);
 
-    processor.corpusPublisher.publish(corpus);
+    processor.corpusPublisher.publish(std::move(corpus));
 
     buffer.clear();
 
@@ -414,7 +414,7 @@ TEST_CASE("A note mapped to a slice the corpus does not have plays nothing and f
     bool flashReceived = false;
 
     processor.prepareToPlay(44100.0, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
     processor.noteMappings.map(60, 50);
 
     buffer.clear();
@@ -446,7 +446,7 @@ TEST_CASE("A note-on with velocity 0 is a note-off, and short or system messages
     int noteOffs = 0;
 
     processor.prepareToPlay(44100.0, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
     processor.noteMappings.map(60, 2);
 
     buffer.clear();
@@ -481,7 +481,7 @@ TEST_CASE("A note-on late in the block starts its slice at its own sample", "[mi
     juce::MidiBuffer         midiMessages;
 
     processor.prepareToPlay(44100.0, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(8, 42)));
     processor.noteMappings.map(60, 2);
 
     buffer.clear();

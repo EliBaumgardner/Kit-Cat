@@ -114,7 +114,7 @@ TEST_CASE("a drum loop analysed as a corpus answers the same drums with grains",
     REQUIRE(! corpus.index.nodes.empty());
 
     processor.prepareToPlay(sampleRate, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(std::move(corpus)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(std::move(corpus)));
     setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
     for (std::size_t start = 0; start + blockSize <= drums.size(); start += blockSize) {
@@ -159,7 +159,7 @@ TEST_CASE("a grain starts no earlier than the input that triggered it and within
     int firstSound = -1;
 
     processor.prepareToPlay(sampleRate, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
     setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
     for (int block = 0; block < silentBlocks + 8192 / blockSize + 2 && firstSound < 0; ++block) {
@@ -212,7 +212,7 @@ TEST_CASE("switching live matching off takes the live puck off the map", "[live]
     bool puckActive = false;
 
     processor.prepareToPlay(sampleRate, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(200, 3)));
     setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
     for (int block = 0; block <= toneBlocks; ++block) {

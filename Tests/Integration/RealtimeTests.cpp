@@ -23,7 +23,7 @@ TEST_CASE("processBlock stays realtime-safe while matching live input, playing M
     float loudest = 0.0f;
 
     processor.prepareToPlay(sampleRate, blockSize);
-    processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(300, 5)));
+    processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(300, 5)));
     setParameter(processor, StateIdentifiers::LiveMatchingEnabled, 1.0f);
 
     for (int note = 48; note < 72; ++note) {
@@ -60,7 +60,7 @@ TEST_CASE("processBlock stays realtime-safe while matching live input, playing M
         }
 
         if (block == blockCount / 2) {
-            processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(400, 9)));
+            processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(400, 9)));
         }
 
         if (block % 25 == 0) {

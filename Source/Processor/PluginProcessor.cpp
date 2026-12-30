@@ -140,16 +140,22 @@ void KitCatAudioProcessor::setStateInformation(const void* data, int sizeInBytes
         return;
     }
 
+    const std::size_t byteCount = static_cast<std::size_t>(sizeInBytes);
+
+    const juce::MemoryBlock stateBytes(data, byteCount);
+
+    const juce::String stateVersion = JuceKit::PatchFiles::versionOf(stateBytes);
+
     restoreParameters(restored);
 
     if (juce::MessageManager::existsAndIsCurrentThread()) {
-        restoreProperties(restored);
+        restoreProperties(restored, stateVersion);
         return;
     }
 
-    juce::MessageManager::callAsync([processor = juce::WeakReference<KitCatAudioProcessor>(this), restored] {
+    juce::MessageManager::callAsync([processor = juce::WeakReference<KitCatAudioProcessor>(this), restored, stateVersion] {
         if (processor != nullptr) {
-            processor->restoreProperties(restored);
+            processor->restoreProperties(restored, stateVersion);
         }
     });
 
@@ -229,7 +235,7 @@ int KitCatAudioProcessor::getCurrentProgram()
     return 0;
 }
 
-juce::String KitCatAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
+juce::String KitCatAudioProcessor::loadPatchData(const juce::MemoryBlock& data, const juce::File& file)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
@@ -255,18 +261,25 @@ juce::String KitCatAudioProcessor::loadPatchData(const juce::MemoryBlock& data)
         return "The patch was made by a newer version of Kit-Cat.";
     }
 
-    setStateInformation(data.getData(), size);
+    const juce::String stateVersion = JuceKit::PatchFiles::versionOf(data);
+
+    juce::ValueTree openedPatch = restored.getOrCreateChildWithName(JuceKit::PatchIdentifiers::Patch, nullptr);
+
+    openedPatch.setProperty(JuceKit::PatchIdentifiers::PatchFile, file.getFullPathName(), nullptr);
+
+    restoreParameters(restored);
+    restoreProperties(restored, stateVersion);
 
     return {};
 }
 
-bool KitCatAudioProcessor::savePatchFile()
+JuceKit::PatchFiles::WriteResult KitCatAudioProcessor::savePatchFile(JuceKit::PatchFiles::Replacing replacing)
 {
     juce::MemoryBlock patchState;
 
     getStateInformation(patchState);
 
-    return patchFiles.write(patchState);
+    return patchFiles.write(patchState, replacing);
 }
 
 void KitCatAudioProcessor::clearState()
@@ -317,11 +330,12 @@ void KitCatAudioProcessor::restoreParameters(const juce::ValueTree& restored)
     }
 }
 
-void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored)
+void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored, const juce::String& stateVersion)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
     const juce::ValueTree restoredPresets = restored.getChildWithName(JuceKit::InterfaceIdentifiers::ColourPresets);
+    const juce::ValueTree restoredPatch   = restored.getChildWithName(JuceKit::PatchIdentifiers::Patch);
 
     settings.setProperty(StateIdentifiers::CorpusPath, restored[StateIdentifiers::CorpusPath].toString(), nullptr);
     settings.setProperty(StateIdentifiers::MidiMappings, restored[StateIdentifiers::MidiMappings].toString(), nullptr);
@@ -334,11 +348,11 @@ void KitCatAudioProcessor::restoreProperties(const juce::ValueTree& restored)
     undoManager.clearUndoHistory();
 
     corpusLoader.restore(restored[StateIdentifiers::AnalysisData].toString());
-    patchFiles.restore(restored.getChildWithName(JuceKit::PatchIdentifiers::Patch));
+    patchFiles.restore(restoredPatch);
 
     writeParameterValues(settings);
 
-    patchFiles.unsavedChanges.setHasChanges(false);
+    patchFiles.finishRestore(restoredPatch, stateVersion);
 }
 
 void KitCatAudioProcessor::writeParameterValues(const juce::ValueTree& state) const

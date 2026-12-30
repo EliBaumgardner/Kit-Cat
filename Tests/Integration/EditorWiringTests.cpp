@@ -48,7 +48,7 @@ namespace
         HeadlessEditor()
         {
             processor.prepareToPlay(sampleRate, blockSize);
-            processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeSpreadTestCorpus()));
+            processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeSpreadTestCorpus()));
 
             editor.reset(processor.createEditorAndMakeActive());
 
@@ -249,7 +249,7 @@ TEST_CASE("A new corpus drops the selected dot, so the next key pressed is not m
 
     REQUIRE(editor.map->selectedSlice == 3);
 
-    editor.processor.corpusPublisher.publish(std::make_shared<CorpusAnalysis::Result>(makeSpreadTestCorpus()));
+    editor.processor.corpusPublisher.publish(std::make_unique<CorpusAnalysis::Result>(makeSpreadTestCorpus()));
     editor.processor.corpusLoader.sendSynchronousChangeMessage();
 
     CHECK(editor.map->selectedSlice == -1);

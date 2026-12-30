@@ -106,7 +106,7 @@ TEST_CASE("a saved patch holds the analysis, the note mappings and the settings,
 
     setParameter(saved, StateIdentifiers::FadeMilliseconds, 25.0f);
 
-    REQUIRE(saved.savePatchFile());
+    REQUIRE(saved.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     const juce::File file = patchFile(saved);
 
@@ -116,7 +116,7 @@ TEST_CASE("a saved patch holds the analysis, the note mappings and the settings,
 
     KitCatAudioProcessor opened;
 
-    CHECK(opened.loadPatchData(readFile(file)).isEmpty());
+    CHECK(opened.loadPatchData(readFile(file), file).isEmpty());
 
     REQUIRE(waitForLoader(opened));
     REQUIRE(opened.corpusPublisher.published != nullptr);
@@ -140,7 +140,7 @@ TEST_CASE("an edit marks the patch unsaved, saving clears it, and opening a patc
 
     CHECK(hasChanges(processor));
 
-    REQUIRE(processor.savePatchFile());
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     CHECK_FALSE(hasChanges(processor));
 
@@ -148,17 +148,19 @@ TEST_CASE("an edit marks the patch unsaved, saving clears it, and opening a patc
 
     CHECK(JuceKit::MessageLoop::pumpUntil([&processor] { return hasChanges(processor); }));
 
-    REQUIRE(processor.savePatchFile());
+    REQUIRE(processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     processor.noteMappings.map(62, 1);
 
     CHECK(hasChanges(processor));
 
-    const juce::MemoryBlock data = readFile(patchFile(processor));
+    const juce::File file = patchFile(processor);
+
+    const juce::MemoryBlock data = readFile(file);
 
     setParameter(processor, StateIdentifiers::PitchWeight, 0.75f);
 
-    CHECK(processor.loadPatchData(data).isEmpty());
+    CHECK(processor.loadPatchData(data, file).isEmpty());
 
     REQUIRE(waitForLoader(processor));
 
@@ -169,6 +171,47 @@ TEST_CASE("an edit marks the patch unsaved, saving clears it, and opening a patc
     CHECK(parameterValue(processor, StateIdentifiers::PitchWeight) == 0.25f);
 }
 
+TEST_CASE("a patch restored from a song saves over its own file, and reports a file that holds other contents until told to replace it", "[patch]")
+{
+    JuceKit::TemporaryFolder temporary;
+
+    juce::MemoryBlock songState;
+
+    juce::File file;
+
+    {
+        KitCatAudioProcessor saved;
+
+        analyseTone(saved, temporary.folder);
+
+        REQUIRE(saved.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
+
+        file = patchFile(saved);
+
+        saved.getStateInformation(songState);
+    }
+
+    const int songStateSize = static_cast<int>(songState.getSize());
+
+    KitCatAudioProcessor restored;
+
+    restored.setStateInformation(songState.getData(), songStateSize);
+
+    REQUIRE(waitForLoader(restored));
+
+    settle();
+
+    CHECK(patchFile(restored) == file);
+    CHECK_FALSE(hasChanges(restored));
+    CHECK(restored.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
+
+    REQUIRE(file.replaceWithText("another patch's contents"));
+
+    CHECK(restored.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::ChangedOnDisk);
+    CHECK(file.loadFileAsString() == "another patch's contents");
+    CHECK(restored.savePatchFile(JuceKit::PatchFiles::Replacing::AnyVersion) == JuceKit::PatchFiles::WriteResult::Written);
+}
+
 TEST_CASE("a file that is not a Kit-Cat patch is refused with a reason and changes nothing", "[patch]")
 {
     KitCatAudioProcessor processor;
@@ -176,6 +219,8 @@ TEST_CASE("a file that is not a Kit-Cat patch is refused with a reason and chang
     processor.noteMappings.map(60, 2);
 
     const juce::String text = "not a patch";
+
+    const juce::File file = patchFile(processor);
 
     juce::XmlElement newer("KitCatState");
 
@@ -185,9 +230,9 @@ TEST_CASE("a file that is not a Kit-Cat patch is refused with a reason and chang
 
     juce::AudioProcessor::copyXmlToBinary(newer, newerData);
 
-    CHECK(processor.loadPatchData({}).isNotEmpty());
-    CHECK(processor.loadPatchData(juce::MemoryBlock(text.toRawUTF8(), text.getNumBytesAsUTF8())) == "This file is not a Kit-Cat patch.");
-    CHECK(processor.loadPatchData(newerData).contains("newer version"));
+    CHECK(processor.loadPatchData({}, file).isNotEmpty());
+    CHECK(processor.loadPatchData(juce::MemoryBlock(text.toRawUTF8(), text.getNumBytesAsUTF8()), file) == "This file is not a Kit-Cat patch.");
+    CHECK(processor.loadPatchData(newerData, file).contains("newer version"));
 
     CHECK(processor.noteMappings.sliceFor(60) == 2);
 }
@@ -289,7 +334,7 @@ TEST_CASE("the patch save button is enabled only while there are unsaved changes
 
     CHECK(JuceKit::MessageLoop::pumpUntil([save] { return save->isEnabled(); }));
 
-    REQUIRE(editor.processor.savePatchFile());
+    REQUIRE(editor.processor.savePatchFile(JuceKit::PatchFiles::Replacing::KnownVersion) == JuceKit::PatchFiles::WriteResult::Written);
 
     CHECK(JuceKit::MessageLoop::pumpUntil([save] { return ! save->isEnabled(); }));
 }

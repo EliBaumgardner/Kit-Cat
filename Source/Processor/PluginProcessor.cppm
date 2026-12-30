@@ -51,8 +51,9 @@ public:
     int getNumPrograms    () override;
     int getCurrentProgram () override;
 
-    [[nodiscard]] juce::String loadPatchData (const juce::MemoryBlock& data) override;
-    [[nodiscard]] bool         savePatchFile () override;
+    [[nodiscard]] juce::String loadPatchData (const juce::MemoryBlock& data, const juce::File& file) override;
+
+    [[nodiscard]] JuceKit::PatchFiles::WriteResult savePatchFile (JuceKit::PatchFiles::Replacing replacing) override;
 
     void clearState () override;
 
@@ -89,7 +90,7 @@ private:
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
 
     void restoreParameters    (const juce::ValueTree& restored);
-    void restoreProperties    (const juce::ValueTree& restored);
+    void restoreProperties    (const juce::ValueTree& restored, const juce::String& stateVersion);
     void writeParameterValues (const juce::ValueTree& state) const;
 
     [[nodiscard]] juce::ValueTree createState         ();

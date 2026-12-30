@@ -18,9 +18,7 @@ CorpusLoader::CorpusLoader(juce::ValueTree settings, juce::AudioProcessorValueTr
           failedOutcome)
 {
     latestJob.onFinished = [this](const std::shared_ptr<JuceKit::JobQueue<JobRequest, JobOutcome>::Ticket>& finished) {
-        const std::shared_ptr<CorpusAnalysis::Result> corpus(finished, &finished->output.result);
-
-        finishJob(corpus, finished->output);
+        finishJob(finished->output);
     };
 }
 
@@ -130,19 +128,21 @@ void CorpusLoader::startJob(const juce::String& status, Job job)
     latestJob.run({ std::move(job), readSettings() });
 }
 
-void CorpusLoader::finishJob(std::shared_ptr<CorpusAnalysis::Result> corpus, const JobOutcome& outcome)
+void CorpusLoader::finishJob(JobOutcome& outcome)
 {
     statusText = describe(outcome);
     state      = AnalysisState::Idle;
 
-    if (corpus->error.isEmpty()) {
+    if (outcome.result.error.isEmpty()) {
+        std::unique_ptr<CorpusAnalysis::Result> corpus = std::make_unique<CorpusAnalysis::Result>(std::move(outcome.result));
+
         publishCorpus(std::move(corpus), outcome.restored);
     }
 
     sendChangeMessage();
 }
 
-void CorpusLoader::publishCorpus(std::shared_ptr<CorpusAnalysis::Result> corpus, bool restored)
+void CorpusLoader::publishCorpus(std::unique_ptr<CorpusAnalysis::Result> corpus, bool restored)
 {
     const juce::var json = CorpusAnalysis::toJson(*corpus, corpus->source.getParentDirectory());
 

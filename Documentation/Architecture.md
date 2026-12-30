@@ -41,7 +41,7 @@ A key assignment has two readers. Undo and project restore need the whole set of
 
 A host can request a save from another thread. `JuceKit::StateCopy` keeps a copy built on the message thread, where the editable document lives. A save can fall back to the previous complete copy if a refresh takes too long. The processor writes the current parameter values into the copy before serialising it.
 
-A patch uses the same state as a host project. `KitUI::PatchControls` handles the user's file choices and prompts. `JuceKit::PatchFiles` remembers the destination and tracks unsaved edits. The processor implements `JuceKit::PatchStore` because only Kit-Cat knows how to validate and restore its own contents.
+A patch uses the same state as a host project. `KitUI::PatchControls` handles the user's file choices and prompts. `JuceKit::PatchFiles` remembers the destination, tracks unsaved edits and keeps a version of the file contents the patch last read or wrote, so a save that finds other contents on disk is reported before anything is replaced. A restore hands it the version of the bytes it was given, which is how a song reopened later tells its own file from one another song has replaced. The processor implements `JuceKit::PatchStore` because only Kit-Cat knows how to validate and restore its own contents.
 
 ### 2.2 Corpus
 
@@ -147,7 +147,7 @@ Start in `Tests/Unit/` for a decision one component makes. Use `Tests/Integratio
 | `TargetAnalyserTests` | level and nearest note of sines, silence, and the live pitch step against FluCoMa's `YINFFT` |
 | `SliceAnalysisTests` | settings ranges, granular and onset slicing, stopping, resampling and anti-aliasing, a changed file |
 | `CorpusFileTests` | saving and loading an analysis, a moved folder, damaged or mismatched files, skipped files |
-| `PatchTests` | a patch round trip of analysis, mappings and settings; unsaved changes; refused files; a new patch; untitled names; the recent list; the save button and the leave prompt |
+| `PatchTests` | a patch round trip of analysis, mappings and settings; unsaved changes; a patch restored from a song and a file replaced on disk; refused files; a new patch; untitled names; the recent list; the save button and the leave prompt |
 | `CorpusLoaderTests` | publishing, a failed or superseded analysis, restoring a project, falling back to analysing again |
 | `StateTests` | every parameter round trip, a save from another thread, a version-1 state, bad values, a foreign state, undo, MIDI learn, the tail |
 | `MapLayoutTests` | the ported UMAP against FluCoMa's `UMAP::train` with the same seed, and stopping part-way |

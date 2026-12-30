@@ -275,12 +275,12 @@ TEST_CASE("a corpus replaced while a block runs stays alive until the block ends
 {
     JuceKit::SnapshotPublisher<CorpusAnalysis::Result> publisher;
 
-    std::shared_ptr<CorpusAnalysis::Result> first  = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 1));
-    std::shared_ptr<CorpusAnalysis::Result> second = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 2));
-
-    const std::weak_ptr<CorpusAnalysis::Result> firstCorpus = first;
+    std::unique_ptr<CorpusAnalysis::Result> first  = std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(10, 1));
+    std::unique_ptr<CorpusAnalysis::Result> second = std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(10, 2));
 
     publisher.publish(std::move(first));
+
+    const std::weak_ptr<const CorpusAnalysis::Result> firstCorpus = publisher.published;
 
     {
         const JuceKit::SnapshotPublisher<CorpusAnalysis::Result>::BlockScope block { publisher };
@@ -300,12 +300,13 @@ TEST_CASE("a corpus replaced between blocks is freed at once", "[publisher]")
 {
     JuceKit::SnapshotPublisher<CorpusAnalysis::Result> publisher;
 
-    std::shared_ptr<CorpusAnalysis::Result> first = std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 1));
-
-    const std::weak_ptr<CorpusAnalysis::Result> firstCorpus = first;
+    std::unique_ptr<CorpusAnalysis::Result> first = std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(10, 1));
 
     publisher.publish(std::move(first));
-    publisher.publish(std::make_shared<CorpusAnalysis::Result>(makeTestCorpus(10, 2)));
+
+    const std::weak_ptr<const CorpusAnalysis::Result> firstCorpus = publisher.published;
+
+    publisher.publish(std::make_unique<CorpusAnalysis::Result>(makeTestCorpus(10, 2)));
 
     CHECK(firstCorpus.expired());
     CHECK(publisher.published->generation == 2);

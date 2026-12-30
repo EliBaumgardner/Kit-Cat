@@ -52,8 +52,8 @@ private:
     using Job = std::function<JobOutcome(const CorpusAnalysis&)>;
 
     void startJob      (const juce::String& status, Job job);
-    void finishJob     (std::shared_ptr<CorpusAnalysis::Result> corpus, const JobOutcome& outcome);
-    void publishCorpus (std::shared_ptr<CorpusAnalysis::Result> corpus, bool restored);
+    void finishJob     (JobOutcome& outcome);
+    void publishCorpus (std::unique_ptr<CorpusAnalysis::Result> corpus, bool restored);
 
     [[nodiscard]] static JobOutcome   failedOutcome (const juce::String& reason);
     [[nodiscard]] static juce::String describe      (const JobOutcome& outcome);
